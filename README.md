@@ -8,7 +8,7 @@ Construir um protótipo em Unreal Engine 5 com combate em tempo real, combos, ha
 
 ## Tecnologias
 
-- Unreal Engine 5.6 (referência inicial, ainda não validada localmente)
+- Unreal Engine 5.8 (versão instalada pelo desenvolvedor, compilação pendente)
 - C++ e Blueprints
 - Input nativo clássico (Enhanced Input planejado)
 - Gameplay Ability System e Niagara (etapas futuras)
@@ -16,7 +16,7 @@ Construir um protótipo em Unreal Engine 5 com combate em tempo real, combos, ha
 
 ## Estado atual
 
-v0.0.1: estrutura C++ e personagem provisório com câmera, movimento, salto e corrida enviados. Compilação e teste ainda pendentes; nenhum mapa binário ou executável foi gerado. Consulte [o roteiro](docs/ROADMAP.md).
+v0.0.2: protótipo C++ de movimento e combate offline: ataques em três golpes, quatro habilidades, guarda frontal, esquiva, vigor, vida, alvo de treino e HUD. Código enviado, ainda não compilado/testado na Unreal 5.8. Nenhum mapa binário ou executável foi gerado. Consulte [o roteiro](docs/ROADMAP.md).
 
 ## Primeiro teste local
 
