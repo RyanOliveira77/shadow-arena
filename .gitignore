@@ -1,0 +1,24 @@
+# Unreal Engine: arquivos gerados localmente
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+.idea/
+.vscode/
+Build/Receipts/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.xcodeproj
+*.xcworkspace
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+# Manter Config, Content, Source, Plugins e .uproject versionados.
