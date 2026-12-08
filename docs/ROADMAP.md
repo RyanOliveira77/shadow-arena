@@ -7,11 +7,13 @@
 - [ ] Compilar o projeto localmente e salvar mapa básico de teste.
 - [ ] Validar câmera, movimento, salto e desempenho.
 - [x] Implementar código inicial de corrida, esquiva, bloqueio e stamina (teste pendente).
-- [ ] Criar guerreiro original de espada e escudo.
+- [x] Criar guerreiro provisório articulado de espada e escudo com poses procedurais (teste pendente).
+- [ ] Substituir geometria provisória por modelo esquelético realista, texturas e animações licenciadas.
 - [x] Implementar código inicial de ataques básicos, combos, quatro habilidades, recarga e dano (teste pendente).
-- [x] Adicionar HUD de vida/vigor/recargas e alvo estático que contra-ataca (teste pendente).
+- [x] Adicionar HUD de vida/vigor/recargas e inimigo com perseguição direta, aviso de golpe e reação a impacto (teste pendente).
 - [ ] Validar equilíbrio e janelas de golpe, esquiva e guarda no editor.
-- [ ] Adicionar inimigo de teste, IA, reação ao impacto e arena simples.
+- [ ] Validar perseguição, interrupção, respawn e colisões na arena.
+- [ ] Adicionar navegação por NavMesh, áudio, VFX finais e mapa de arena.
 - [ ] Gerar build Windows jogável e testar.
 
 ## v0.2 — Arena PvE
