@@ -6,9 +6,11 @@
 - [x] Adicionar estrutura inicial do projeto C++ e código de personagem em terceira pessoa.
 - [ ] Compilar o projeto localmente e salvar mapa básico de teste.
 - [ ] Validar câmera, movimento, salto e desempenho.
-- [ ] Implementar corrida, esquiva, bloqueio e stamina.
+- [x] Implementar código inicial de corrida, esquiva, bloqueio e stamina (teste pendente).
 - [ ] Criar guerreiro original de espada e escudo.
-- [ ] Implementar ataques básicos, combos, quatro habilidades, recarga e dano.
+- [x] Implementar código inicial de ataques básicos, combos, quatro habilidades, recarga e dano (teste pendente).
+- [x] Adicionar HUD de vida/vigor/recargas e alvo estático que contra-ataca (teste pendente).
+- [ ] Validar equilíbrio e janelas de golpe, esquiva e guarda no editor.
 - [ ] Adicionar inimigo de teste, IA, reação ao impacto e arena simples.
 - [ ] Gerar build Windows jogável e testar.
 
