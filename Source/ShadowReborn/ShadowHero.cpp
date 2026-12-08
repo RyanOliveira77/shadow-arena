@@ -42,35 +42,71 @@ AShadowHero::AShadowHero()
     FollowCamera->bUsePawnControlRotation = false;
     FollowCamera->FieldOfView = 85.f;
 
-    // Geometria provisoria da propria engine: nenhum asset do jogo original.
+    // Rig articulado com formas da engine, sem assets externos.
+    VisualRoot = CreateDefaultSubobject<USceneComponent>(TEXT("VisualRoot"));
+    VisualRoot->SetupAttachment(GetRootComponent());
     Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PrototypeBody"));
-    Body->SetupAttachment(GetRootComponent());
-    Body->SetRelativeLocation(FVector(0.f, 0.f, -20.f));
-    Body->SetRelativeScale3D(FVector(0.48f, 0.34f, 1.1f));
+    Body->SetupAttachment(VisualRoot);
+    Body->SetRelativeLocation(FVector(0.f, 0.f, 15.f));
+    Body->SetRelativeScale3D(FVector(0.38f, 0.56f, 0.65f));
     Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     if (Cube.Succeeded()) Body->SetStaticMesh(Cube.Object);
 
     Head = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PrototypeHead"));
-    Head->SetupAttachment(GetRootComponent());
-    Head->SetRelativeLocation(FVector(0.f, 0.f, 58.f));
+    Head->SetupAttachment(VisualRoot);
+    Head->SetRelativeLocation(FVector(0.f, 0.f, 66.f));
     Head->SetRelativeScale3D(FVector(0.35f));
     Head->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     if (Sphere.Succeeded()) Head->SetStaticMesh(Sphere.Object);
 
+    auto MakePivot = [this](FName Name, FVector Location)
+    {
+        USceneComponent* Pivot = CreateDefaultSubobject<USceneComponent>(Name);
+        Pivot->SetupAttachment(VisualRoot);
+        Pivot->SetRelativeLocation(Location);
+        return Pivot;
+    };
+    auto MakePart = [this](FName Name, USceneComponent* Parent, FVector Location, FVector Scale, UStaticMesh* Mesh)
+    {
+        UStaticMeshComponent* Part = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+        Part->SetupAttachment(Parent);
+        Part->SetRelativeLocation(Location);
+        Part->SetRelativeScale3D(Scale);
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetStaticMesh(Mesh);
+        return Part;
+    };
+    UStaticMesh* CubeMesh = Cube.Succeeded() ? Cube.Object : nullptr;
+    RightArm = MakePivot(TEXT("RightArm"), FVector(0,36,40));
+    LeftArm = MakePivot(TEXT("LeftArm"), FVector(0,-36,40));
+    RightLeg = MakePivot(TEXT("RightLeg"), FVector(0,15,-18));
+    LeftLeg = MakePivot(TEXT("LeftLeg"), FVector(0,-15,-18));
+    MakePart(TEXT("RightGauntlet"),RightArm,FVector(0,0,-27),FVector(.18,.18,.54),CubeMesh);
+    MakePart(TEXT("LeftGauntlet"),LeftArm,FVector(0,0,-27),FVector(.18,.18,.54),CubeMesh);
+    MakePart(TEXT("RightPauldron"),RightArm,FVector(0,0,-5),FVector(.27,.27,.20),CubeMesh);
+    MakePart(TEXT("LeftPauldron"),LeftArm,FVector(0,0,-5),FVector(.27,.27,.20),CubeMesh);
+    MakePart(TEXT("RightGreave"),RightLeg,FVector(0,0,-32),FVector(.23,.23,.66),CubeMesh);
+    MakePart(TEXT("LeftGreave"),LeftLeg,FVector(0,0,-32),FVector(.23,.23,.66),CubeMesh);
+    MakePart(TEXT("RightBoot"),RightLeg,FVector(8,0,-70),FVector(.36,.25,.16),CubeMesh);
+    MakePart(TEXT("LeftBoot"),LeftLeg,FVector(8,0,-70),FVector(.36,.25,.16),CubeMesh);
+    MakePart(TEXT("Belt"),VisualRoot,FVector(0,0,-14),FVector(.42,.59,.12),CubeMesh);
+    MakePart(TEXT("Visor"),Head,FVector(35,0,0),FVector(.25,.85,.20),CubeMesh);
+
     WeaponPivot = CreateDefaultSubobject<USceneComponent>(TEXT("WeaponPivot"));
-    WeaponPivot->SetupAttachment(GetRootComponent());
-    WeaponPivot->SetRelativeLocation(FVector(12.f, 48.f, 5.f));
+    WeaponPivot->SetupAttachment(RightArm);
+    WeaponPivot->SetRelativeLocation(FVector(0.f, 0.f, -53.f));
     Sword = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Sword"));
     Sword->SetupAttachment(WeaponPivot);
     Sword->SetRelativeLocation(FVector(53.f,0.f,0.f));
     Sword->SetRelativeScale3D(FVector(1.05f,0.09f,0.05f));
     Sword->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     if (Cube.Succeeded()) Sword->SetStaticMesh(Cube.Object);
+    MakePart(TEXT("Crossguard"),WeaponPivot,FVector(6,0,0),FVector(.10,.30,.09),CubeMesh);
     Shield = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Shield"));
-    Shield->SetupAttachment(GetRootComponent());
-    Shield->SetRelativeLocation(FVector(24.f,-42.f,0.f));
+    Shield->SetupAttachment(LeftArm);
+    Shield->SetRelativeLocation(FVector(13.f,-12.f,-35.f));
     Shield->SetRelativeScale3D(FVector(0.12f,0.58f,0.70f));
     Shield->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     if (Cube.Succeeded()) Shield->SetStaticMesh(Cube.Object);
@@ -183,6 +219,7 @@ void AShadowHero::BasicAttack()
     ComboStep = Now <= ComboExpires && ComboStep < 3 ? ComboStep + 1 : 1;
     const float Damage[] = {24.f,30.f,42.f};
     const float Durations[] = {0.42f,0.48f,0.64f};
+    AttackStyle = ComboStep-1;
     BeginAttack(Damage[ComboStep-1],155.f,62.f,0.16f,Durations[ComboStep-1]);
     ComboExpires = AttackEnds + 0.50f;
 }
@@ -211,6 +248,7 @@ void AShadowHero::UseSkill(int32 Index)
     NextSkill[Index] = GetWorld()->GetTimeSeconds() + Cooldowns[Index];
     ComboStep = 0;
     bComboQueued = false;
+    AttackStyle = Index+3;
     BeginAttack(Damage[Index],Reach[Index],Radius[Index],Windups[Index],Durations[Index]);
 }
 
@@ -261,7 +299,7 @@ void AShadowHero::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     const float Now = GetWorld()->GetTimeSeconds();
-    if (Health <= 0.f) return;
+    if (Health <= 0.f) { UpdatePrototypePose(DeltaSeconds,Now); return; }
     if (bGuarding)
     {
         FaceCamera();
@@ -277,8 +315,6 @@ void AShadowHero::Tick(float DeltaSeconds)
     }
     if (bAttacking)
     {
-        const float Alpha = FMath::Clamp((Now-AttackStart)/FMath::Max(0.01f,AttackEnds-AttackStart),0.f,1.f);
-        WeaponPivot->SetRelativeRotation(FRotator(0.f,FMath::Lerp(-85.f,85.f,Alpha),0.f));
         if (bHitPending && Now >= HitAt) { bHitPending=false; ResolveHit(); }
         if (Now >= AttackEnds)
         {
@@ -288,6 +324,7 @@ void AShadowHero::Tick(float DeltaSeconds)
         }
     }
     if (!bAttacking && Now > ComboExpires) ComboStep=0;
+    UpdatePrototypePose(DeltaSeconds,Now);
 }
 
 float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
@@ -306,6 +343,7 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
     }
     Actual = FMath::Min(Health,Actual);
     Health -= Actual;
+    HurtUntil = GetWorld()->GetTimeSeconds()+0.16f;
     if (Health <= 0.f)
     {
         bAttacking=bHitPending=bComboQueued=bSprinting=bGuarding=false;
@@ -321,9 +359,53 @@ void AShadowHero::ResetTraining()
 {
     if (Health > 0.f) return;
     Health=Stamina=100.f;
+    HurtUntil=0.f;
     ComboStep=0;
     ComboExpires=AttackStart=HitAt=AttackEnds=DodgeEnds=RegenAt=0.f;
     for (float& Time : NextSkill) Time=0.f;
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     RefreshSpeed();
+}
+
+void AShadowHero::UpdatePrototypePose(float DeltaSeconds, float Now)
+{
+    const float Speed = GetVelocity().Size2D();
+    const float Weight = FMath::Clamp(Speed/WalkSpeed,0.f,1.f);
+    GaitPhase = FMath::Fmod(GaitPhase+DeltaSeconds*(Speed/55.f),2.f*PI);
+    const float Stride = FMath::Sin(GaitPhase)*34.f*Weight;
+    FRotator Torso(0,0,0), ArmR(-12.f-Stride*.65f,0,0), ArmL(-12.f+Stride*.65f,0,0);
+    FRotator LegR(Stride,0,0), LegL(-Stride,0,0), Weapon(0,0,0);
+    FVector RootOffset(0,0,FMath::Abs(FMath::Sin(GaitPhase))*2.5f*Weight);
+    if (Health <= 0.f)
+    {
+        Torso = FRotator(-85,0,0); RootOffset.Z=-62.f;
+        ArmR=ArmL=LegR=LegL=FRotator::ZeroRotator;
+    }
+    else if (Now < DodgeEnds)
+    {
+        Torso=FRotator(35,0,0); RootOffset.Z=-35.f;
+        LegR=FRotator(-55,0,0); LegL=FRotator(35,0,0);
+        ArmR=ArmL=FRotator(-40,0,0);
+    }
+    else if (bAttacking)
+    {
+        const float Wind = FMath::Clamp((Now-AttackStart)/FMath::Max(.01f,HitAt-AttackStart),0.f,1.f);
+        const float Recovery = FMath::Clamp((Now-HitAt)/FMath::Max(.01f,AttackEnds-HitAt),0.f,1.f);
+        const float Stroke = Now < HitAt ? FMath::Lerp(-1.f,0.65f,Wind) : FMath::Lerp(.65f,0.f,Recovery);
+        const float Direction = AttackStyle == 1 ? -1.f : 1.f;
+        LegR=FRotator(-14,0,0); LegL=FRotator(14,0,0);
+        Torso=FRotator(0,Stroke*25.f*Direction,0);
+        if (AttackStyle == 5) { ArmL=FRotator(65.f*FMath::Sin(Wind*PI*.5f)*(1.f-Recovery),0,0); Torso.Pitch=12.f; }
+        else if (AttackStyle == 4) { ArmR=FRotator(75.f*FMath::Sin(Wind*PI*.5f)*(1.f-Recovery),0,0); Torso.Pitch=12.f; }
+        else if (AttackStyle == 6) { ArmR=FRotator(FMath::Lerp(-100.f,65.f,Wind)*(1.f-Recovery),0,0); Weapon.Pitch=-35.f; }
+        else { ArmR=FRotator(55,Stroke*75.f*Direction,0); Weapon.Yaw=Stroke*55.f*Direction; }
+    }
+    else if (bGuarding) { ArmL=FRotator(70,0,0); ArmR=FRotator(20,0,0); Torso.Pitch=8.f; }
+    else if (GetCharacterMovement()->IsFalling()) { LegR=FRotator(-35,0,0); LegL=FRotator(25,0,0); ArmR=ArmL=FRotator(-25,0,0); }
+    if (Health > 0.f && Now < HurtUntil) Torso.Pitch-=18.f*(HurtUntil-Now)/.16f;
+    const float Blend = bAttacking ? 35.f : 14.f;
+    auto Pose = [DeltaSeconds,Blend](USceneComponent* Part, FRotator Target)
+    { Part->SetRelativeRotation(FMath::RInterpTo(Part->GetRelativeRotation(),Target,DeltaSeconds,Blend)); };
+    Pose(VisualRoot,Torso); Pose(RightArm,ArmR); Pose(LeftArm,ArmL); Pose(RightLeg,LegR); Pose(LeftLeg,LegL); Pose(WeaponPivot,Weapon);
+    VisualRoot->SetRelativeLocation(FMath::VInterpTo(VisualRoot->GetRelativeLocation(),RootOffset,DeltaSeconds,Blend));
 }
