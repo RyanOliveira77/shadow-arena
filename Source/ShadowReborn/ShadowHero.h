@@ -8,6 +8,8 @@ class USpringArmComponent;
 class UCameraComponent;
 class UStaticMeshComponent;
 class UInputComponent;
+class USceneComponent;
+class UDamageType;
 
 UCLASS()
 class SHADOWREBORN_API AShadowHero : public ACharacter
@@ -16,6 +18,21 @@ class SHADOWREBORN_API AShadowHero : public ACharacter
 
 public:
     AShadowHero();
+    virtual void Tick(float DeltaSeconds) override;
+    virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent,
+        AController* EventInstigator, AActor* DamageCauser) override;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
+    float Health = 100.f;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
+    float Stamina = 100.f;
+    UFUNCTION(BlueprintPure, Category="Combat")
+    float GetSkillCooldown(int32 Index) const;
+    UFUNCTION(BlueprintPure, Category="Combat")
+    int32 GetComboStep() const { return ComboStep; }
+    UFUNCTION(BlueprintPure, Category="Combat")
+    bool IsGuarding() const { return bGuarding; }
+
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
 protected:
@@ -37,7 +54,48 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category="Movement")
     float SprintSpeed = 720.f;
 
+    UPROPERTY(VisibleAnywhere, Category="Prototype")
+    TObjectPtr<USceneComponent> WeaponPivot;
+    UPROPERTY(VisibleAnywhere, Category="Prototype")
+    TObjectPtr<UStaticMeshComponent> Sword;
+    UPROPERTY(VisibleAnywhere, Category="Prototype")
+    TObjectPtr<UStaticMeshComponent> Shield;
+
 private:
+    bool bSprinting = false;
+    bool bGuarding = false;
+    bool bAttacking = false;
+    bool bHitPending = false;
+    bool bComboQueued = false;
+    int32 ComboStep = 0;
+    float ComboExpires = 0.f;
+    float AttackStart = 0.f;
+    float HitAt = 0.f;
+    float AttackEnds = 0.f;
+    float DodgeEnds = 0.f;
+    float RegenAt = 0.f;
+    float NextSkill[4] = {0.f,0.f,0.f,0.f};
+    float PendingDamage = 0.f;
+    float PendingReach = 0.f;
+    float PendingRadius = 0.f;
+
+    bool CanAct() const;
+    bool CanMove() const;
+    bool SpendStamina(float Cost);
+    void RefreshSpeed();
+    void FaceCamera();
+    void BasicAttack();
+    void StartGuard();
+    void StopGuard();
+    void Dodge();
+    void SkillQ();
+    void SkillE();
+    void SkillF();
+    void SkillR();
+    void UseSkill(int32 Index);
+    void BeginAttack(float Damage, float Reach, float Radius, float Windup, float Duration);
+    void ResolveHit();
+    void ResetTraining();
     void MoveForward(float Value);
     void MoveRight(float Value);
     void StartSprint();
