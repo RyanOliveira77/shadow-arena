@@ -98,6 +98,7 @@ private:
     void ResetTraining();
     void MoveForward(float Value);
     void MoveRight(float Value);
+    void TryCombatJump();
     void StartSprint();
     void StopSprint();
 };
