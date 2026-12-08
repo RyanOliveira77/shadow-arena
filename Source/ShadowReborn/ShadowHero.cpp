@@ -78,7 +78,8 @@ AShadowHero::AShadowHero()
         Part->SetStaticMesh(Mesh);
         return Part;
     };
-    UStaticMesh* CubeMesh = Cube.Succeeded() ? Cube.Object : nullptr;
+    UStaticMesh* CubeMesh = nullptr;
+    if (Cube.Succeeded()) CubeMesh = Cube.Object;
     RightArm = MakePivot(TEXT("RightArm"), FVector(0,36,40));
     LeftArm = MakePivot(TEXT("LeftArm"), FVector(0,-36,40));
     RightLeg = MakePivot(TEXT("RightLeg"), FVector(0,15,-18));
@@ -176,6 +177,7 @@ void AShadowHero::StopSprint() { bSprinting = false; RefreshSpeed(); }
 
 void AShadowHero::RefreshSpeed()
 {
+    GetCharacterMovement()->bOrientRotationToMovement = !bGuarding;
     GetCharacterMovement()->MaxWalkSpeed = bGuarding ? WalkSpeed*0.48f :
         (bSprinting && Stamina > 0.f ? SprintSpeed : WalkSpeed);
 }
