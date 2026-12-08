@@ -3,7 +3,8 @@
 ## v0.1 — Protótipo de combate offline
 - [x] Definir Unreal Engine 5, C++ e Blueprints.
 - [x] Criar repositório e documentação inicial.
-- [ ] Criar/importar projeto Third Person.
+- [x] Adicionar estrutura inicial do projeto C++ e código de personagem em terceira pessoa.
+- [ ] Compilar o projeto localmente e salvar mapa básico de teste.
 - [ ] Validar câmera, movimento, salto e desempenho.
 - [ ] Implementar corrida, esquiva, bloqueio e stamina.
 - [ ] Criar guerreiro original de espada e escudo.
