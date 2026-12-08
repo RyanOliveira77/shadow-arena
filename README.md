@@ -16,7 +16,7 @@ Construir um protótipo em Unreal Engine 5 com combate em tempo real, combos, ha
 
 ## Estado atual
 
-v0.0.2: protótipo C++ de movimento e combate offline: ataques em três golpes, quatro habilidades, guarda frontal, esquiva, vigor, vida, alvo de treino e HUD. Código enviado, ainda não compilado/testado na Unreal 5.8. Nenhum mapa binário ou executável foi gerado. Consulte [o roteiro](docs/ROADMAP.md).
+v0.0.3: guerreiro provisório articulado com poses procedurais de movimento, guarda, ataques, esquiva, impacto e derrota; combate C++ com três golpes, quatro habilidades, HUD, vida e vigor. Inimigo de treino persegue em terreno aberto, anuncia golpes, reage a dano e retorna à origem. Código enviado, ainda não compilado/testado na Unreal 5.8; nenhum mapa binário, modelo realista ou executável foi gerado. Consulte [o roteiro](docs/ROADMAP.md).
 
 ## Primeiro teste local
 
