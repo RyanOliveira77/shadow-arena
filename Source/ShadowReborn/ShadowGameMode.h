@@ -9,4 +9,7 @@ class SHADOWREBORN_API AShadowGameMode : public AGameModeBase
     GENERATED_BODY()
 public:
     AShadowGameMode();
+    virtual void StartPlay() override;
+private:
+    void SpawnTrainingTarget();
 };
