@@ -33,6 +33,11 @@ void AShadowHUD::DrawHUD()
         const float D = FVector::DistSquared(It->GetActorLocation(),Hero->GetActorLocation());
         if (It->Health > 0.f && D < BestDist) { BestDist=D; Closest=*It; }
     }
-    if (Closest) DrawText(FString::Printf(TEXT("Alvo: %.0f / 180 HP"),Closest->Health),FLinearColor::White,X,48.f);
+    if (Closest)
+    {
+        DrawText(FString::Printf(TEXT("Inimigo: %.0f / 180 HP"),Closest->Health),FLinearColor::White,X,48.f);
+        if (Closest->IsWindingUp()) DrawText(TEXT("ATAQUE INIMIGO - defenda ou esquive!"),FLinearColor(1.f,.55f,.1f),X,72.f);
+        else if (Closest->IsStaggered()) DrawText(TEXT("Inimigo desequilibrado"),FLinearColor::White,X,72.f);
+    }
     DrawRect(FLinearColor::White,Canvas->SizeX*0.5f-2.f,Canvas->SizeY*0.5f-2.f,4.f,4.f);
 }
