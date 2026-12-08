@@ -55,6 +55,16 @@ protected:
     float SprintSpeed = 720.f;
 
     UPROPERTY(VisibleAnywhere, Category="Prototype")
+    TObjectPtr<USceneComponent> VisualRoot;
+    UPROPERTY(VisibleAnywhere, Category="Prototype")
+    TObjectPtr<USceneComponent> RightArm;
+    UPROPERTY(VisibleAnywhere, Category="Prototype")
+    TObjectPtr<USceneComponent> LeftArm;
+    UPROPERTY(VisibleAnywhere, Category="Prototype")
+    TObjectPtr<USceneComponent> RightLeg;
+    UPROPERTY(VisibleAnywhere, Category="Prototype")
+    TObjectPtr<USceneComponent> LeftLeg;
+    UPROPERTY(VisibleAnywhere, Category="Prototype")
     TObjectPtr<USceneComponent> WeaponPivot;
     UPROPERTY(VisibleAnywhere, Category="Prototype")
     TObjectPtr<UStaticMeshComponent> Sword;
@@ -62,6 +72,10 @@ protected:
     TObjectPtr<UStaticMeshComponent> Shield;
 
 private:
+    float GaitPhase = 0.f;
+    float HurtUntil = 0.f;
+    int32 AttackStyle = 0; // 0..2 combo, 3..6 skills
+    void UpdatePrototypePose(float DeltaSeconds, float Now);
     bool bSprinting = false;
     bool bGuarding = false;
     bool bAttacking = false;
