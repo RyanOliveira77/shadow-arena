@@ -1,0 +1,13 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.6",
+  "Category": "Games",
+  "Description": "Shadow Reborn - prototipo independente",
+  "Modules": [
+    {
+      "Name": "ShadowReborn",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}
