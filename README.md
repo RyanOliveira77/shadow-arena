@@ -8,19 +8,19 @@ Construir um protótipo em Unreal Engine 5 com combate em tempo real, combos, ha
 
 ## Tecnologias
 
-- Unreal Engine 5 (versão exata a definir conforme instalação)
+- Unreal Engine 5.6 (referência inicial, ainda não validada localmente)
 - C++ e Blueprints
-- Enhanced Input
+- Input nativo clássico (Enhanced Input planejado)
 - Gameplay Ability System e Niagara (etapas futuras)
 - Git e Git LFS
 
 ## Estado atual
 
-Planejamento inicial. O projeto Unreal, mapas, personagens e executável ainda não foram enviados nem testados. Consulte [o roteiro](docs/ROADMAP.md).
+v0.0.1: estrutura C++ e personagem provisório com câmera, movimento, salto e corrida enviados. Compilação e teste ainda pendentes; nenhum mapa binário ou executável foi gerado. Consulte [o roteiro](docs/ROADMAP.md).
 
 ## Primeiro teste local
 
-Crie um projeto Games > Third Person > C++, nome ShadowReborn, qualidade Scalable, para Desktop. Desative ray tracing, Lumen e Nanite para o primeiro protótipo em hardware modesto. Teste WASD, mouse e espaço antes de avançar.
+Clone este repositório, abra ShadowReborn.uproject e siga o [guia de playtest](docs/PLAYTEST.md). Não é necessário criar outro projeto. Configuração inicial em DirectX 11, sem Lumen e Nanite.
 
 ## Direitos
 
