@@ -22,43 +22,142 @@ AShadowTrainingTarget::AShadowTrainingTarget()
     Body->SetRelativeScale3D(FVector(0.65f, 0.65f, 1.75f));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     if (Cube.Succeeded()) Body->SetStaticMesh(Cube.Object);
+    Body->SetRelativeLocation(FVector(0,0,-15));
+    Body->SetRelativeScale3D(FVector(.55,.62,1.25));
+    Head = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Head"));
+    Head->SetupAttachment(Capsule);
+    Head->SetRelativeLocation(FVector(0,0,62));
+    Head->SetRelativeScale3D(FVector(.40));
+    Head->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    if (Sphere.Succeeded()) Head->SetStaticMesh(Sphere.Object);
+    Weapon = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Weapon"));
+    Weapon->SetupAttachment(Capsule);
+    Weapon->SetRelativeLocation(FVector(38,43,5));
+    Weapon->SetRelativeScale3D(FVector(.95,.14,.10));
+    Weapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    if (Cube.Succeeded()) Weapon->SetStaticMesh(Cube.Object);
+}
+
+void AShadowTrainingTarget::BeginPlay()
+{
+    Super::BeginPlay();
+    HomeLocation = GetActorLocation();
+    NextAttack = GetWorld()->GetTimeSeconds()+1.f;
+}
+
+bool AShadowTrainingTarget::IsStaggered() const
+{
+    return GetWorld() && GetWorld()->GetTimeSeconds()<StaggerUntil;
+}
+
+bool AShadowTrainingTarget::HasSightTo(const AActor* Other) const
+{
+    if (!IsValid(Other)) return false;
+    FHitResult Wall;
+    FCollisionQueryParams Params;
+    Params.AddIgnoredActor(this);
+    Params.AddIgnoredActor(Other);
+    return !GetWorld()->LineTraceSingleByChannel(Wall,GetActorLocation(),Other->GetActorLocation(),ECC_Visibility,Params);
+}
+
+bool AShadowTrainingTarget::MoveOnFloor(FVector Direction, float DeltaSeconds)
+{
+    Direction = Direction.GetSafeNormal2D();
+    if (Direction.IsNearlyZero()) return false;
+    const FVector Current = GetActorLocation();
+    const FVector Next = Current+Direction*ChaseSpeed*FMath::Min(DeltaSeconds,.05f);
+    FHitResult Floor;
+    FCollisionQueryParams Params;
+    Params.AddIgnoredActor(this);
+    if (!GetWorld()->LineTraceSingleByChannel(Floor,Next+FVector(0,0,30),Next-FVector(0,0,155),ECC_Visibility,Params)) return false;
+    if (Floor.ImpactNormal.Z < .65f) return false;
+    const float TargetZ = Floor.ImpactPoint.Z+Capsule->GetScaledCapsuleHalfHeight()+2.f;
+    if (FMath::Abs(TargetZ-Current.Z)>35.f) return false;
+    FHitResult Obstacle;
+    AddActorWorldOffset(FVector(Next.X-Current.X,Next.Y-Current.Y,TargetZ-Current.Z),true,&Obstacle);
+    return !Obstacle.bBlockingHit;
 }
 
 void AShadowTrainingTarget::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    const float Now = GetWorld()->GetTimeSeconds();
-    if (Health <= 0.f)
+    const float Now=GetWorld()->GetTimeSeconds();
+    AShadowHero* Hero=Cast<AShadowHero>(UGameplayStatics::GetPlayerPawn(this,0));
+    if (Health<=0.f)
     {
-        if (Now >= RespawnAt)
+        if (Now>=RespawnAt && (!Hero || FVector::DistSquared(Hero->GetActorLocation(),HomeLocation)>FMath::Square(120.f)))
         {
-            Health = 180.f;
+            if (GetWorld()->OverlapBlockingTestByProfile(HomeLocation,FQuat::Identity,TEXT("Pawn"),
+                FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(),Capsule->GetScaledCapsuleHalfHeight()),
+                FCollisionQueryParams(SCENE_QUERY_STAT_ONLY(TrainingRespawn),false,this))) return;
+            SetActorLocation(HomeLocation,false,nullptr,ETeleportType::TeleportPhysics);
+            Health=180.f;
+            bWindingUp=false;
+            StaggerUntil=0.f;
             SetActorHiddenInGame(false);
             SetActorEnableCollision(true);
-            NextAttack = Now + 2.f;
+            NextAttack=Now+2.f;
         }
         return;
     }
-
-    AShadowHero* Hero = Cast<AShadowHero>(UGameplayStatics::GetPlayerPawn(this, 0));
-    if (!Hero || Hero->Health <= 0.f) return;
-    FVector Offset = Hero->GetActorLocation() - GetActorLocation();
-    if (Offset.SizeSquared() > FMath::Square(175.f))
+    if (Now<StaggerUntil)
     {
-        NextAttack = Now + 1.2f;
+        Body->SetRelativeRotation(FRotator(-12,0,0));
+        Weapon->SetRelativeRotation(FRotator(-25,0,0));
         return;
     }
-    SetActorRotation(FRotator(0.f, Offset.Rotation().Yaw, 0.f));
-    if (Now >= NextAttack)
+
+    Body->SetRelativeRotation(FRotator::ZeroRotator);
+    Weapon->SetRelativeRotation(FRotator::ZeroRotator);
+    const bool bHeroAlive=Hero && Hero->Health>0.f;
+    const FVector Offset=bHeroAlive ? Hero->GetActorLocation()-GetActorLocation() : FVector::ZeroVector;
+    const bool bInRange=bHeroAlive && Offset.SizeSquared2D()<=FMath::Square(175.f) && FMath::Abs(Offset.Z)<95.f;
+    if (bWindingUp)
     {
-        NextAttack = Now + 1.8f;
-        FHitResult Wall;
-        FCollisionQueryParams Params;
-        Params.AddIgnoredActor(this);
-        Params.AddIgnoredActor(Hero);
-        if (GetWorld()->LineTraceSingleByChannel(Wall, GetActorLocation(), Hero->GetActorLocation(), ECC_Visibility, Params)) return;
-        UGameplayStatics::ApplyDamage(Hero, 16.f, nullptr, this, UDamageType::StaticClass());
-        DrawDebugLine(GetWorld(), GetActorLocation(), Hero->GetActorLocation(), FColor::Red, false, 0.2f, 0, 3.f);
+        const float Progress=1.f-FMath::Clamp((ImpactAt-Now)/.65f,0.f,1.f);
+        Weapon->SetRelativeRotation(FRotator(0,FMath::Lerp(-100.f,45.f,Progress),0));
+        Body->SetRelativeRotation(FRotator(-8.f,0,0));
+        DrawDebugCircle(GetWorld(),GetActorLocation()-FVector(0,0,92),175.f,32,FColor::Orange,false,0.f,0,2.f,FVector::ForwardVector,FVector::RightVector,false);
+        if (Now>=ImpactAt)
+        {
+            bWindingUp=false;
+            NextAttack=Now+1.15f;
+            if (bInRange && HasSightTo(Hero) && FVector::DotProduct(GetActorForwardVector(),Offset.GetSafeNormal2D())>.25f)
+            {
+                UGameplayStatics::ApplyDamage(Hero,16.f,nullptr,this,UDamageType::StaticClass());
+                DrawDebugLine(GetWorld(),GetActorLocation(),Hero->GetActorLocation(),FColor::Red,false,.2f,0,3.f);
+            }
+        }
+        return;
+    }
+    if (bHeroAlive && Offset.SizeSquared2D()<=FMath::Square(AggroRange) &&
+        FVector::DistSquared2D(GetActorLocation(),HomeLocation)<FMath::Square(AggroRange*1.5f) &&
+        FMath::Abs(Offset.Z)<200.f && HasSightTo(Hero))
+    {
+        SetActorRotation(FMath::RInterpTo(GetActorRotation(),FRotator(0,Offset.Rotation().Yaw,0),DeltaSeconds,8.f));
+        if (bInRange)
+        {
+            if (Now>=NextAttack)
+            {
+                bWindingUp=true;
+                ImpactAt=Now+.65f;
+                SetActorRotation(FRotator(0,Offset.Rotation().Yaw,0));
+            }
+            return;
+        }
+        if (MoveOnFloor(Offset,DeltaSeconds))
+        {
+            GaitPhase+=DeltaSeconds*8.f;
+            Body->SetRelativeRotation(FRotator(0,0,FMath::Sin(GaitPhase)*5.f));
+        }
+        return;
+    }
+    const FVector ToHome=HomeLocation-GetActorLocation();
+    if (ToHome.SizeSquared2D()>FMath::Square(25.f))
+    {
+        SetActorRotation(FMath::RInterpTo(GetActorRotation(),FRotator(0,ToHome.Rotation().Yaw,0),DeltaSeconds,8.f));
+        MoveOnFloor(ToHome,DeltaSeconds);
     }
 }
 
@@ -68,9 +167,12 @@ float AShadowTrainingTarget::TakeDamage(float DamageAmount, FDamageEvent const& 
     if (Health <= 0.f || DamageAmount <= 0.f) return 0.f;
     const float Actual = FMath::Min(Health, DamageAmount);
     Health -= Actual;
+    StaggerUntil=GetWorld()->GetTimeSeconds()+.16f;
+    if (bWindingUp && DamageAmount>=36.f) { bWindingUp=false; NextAttack=GetWorld()->GetTimeSeconds()+.9f; }
     DrawDebugSphere(GetWorld(), GetActorLocation(), 60.f, 12, FColor::Orange, false, 0.2f);
     if (Health <= 0.f)
     {
+        bWindingUp=false;
         SetActorHiddenInGame(true);
         SetActorEnableCollision(false);
         RespawnAt = GetWorld()->GetTimeSeconds() + 3.f;
