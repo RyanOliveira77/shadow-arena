@@ -88,9 +88,11 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
     {
         if (Now>=RespawnAt && (!Hero || FVector::DistSquared(Hero->GetActorLocation(),HomeLocation)>FMath::Square(120.f)))
         {
+            FCollisionQueryParams RespawnParams;
+            RespawnParams.AddIgnoredActor(this);
             if (GetWorld()->OverlapBlockingTestByProfile(HomeLocation,FQuat::Identity,TEXT("Pawn"),
                 FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(),Capsule->GetScaledCapsuleHalfHeight()),
-                FCollisionQueryParams(SCENE_QUERY_STAT_ONLY(TrainingRespawn),false,this))) return;
+                RespawnParams)) return;
             SetActorLocation(HomeLocation,false,nullptr,ETeleportType::TeleportPhysics);
             Health=180.f;
             bWindingUp=false;
