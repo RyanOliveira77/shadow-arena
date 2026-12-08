@@ -1,32 +1,47 @@
-# Primeiro playtest — 0.0.1
+# Playtest — 0.0.2
 
 ## Requisitos
-- Unreal Engine 5.6 como referencia inicial (se outra versao estiver instalada, informar antes de converter).
-- Visual Studio 2022 com Game development with C++, MSVC v143 e Windows SDK compativeis com a UE 5.6.
-- Git e Git LFS.
+- Unreal Engine 5.8 (versao instalada pelo desenvolvedor).
+- Visual Studio com workload Desenvolvimento de jogos com C++, ferramentas MSVC x64/x86 e Windows SDK compativeis com a engine.
+- Git e Git LFS. O erro "No available Windows SDKs found" exige instalar o SDK antes de compilar.
 
 ## Windows
-1. No Git Bash, execute git lfs install e git clone https://github.com/RyanOliveira77/shadow-arena.git.
-2. Abra ShadowReborn.uproject e aceite compilar os modulos se solicitado. Se falhar, feche o editor, gere os arquivos de projeto (menu do botao direito no uproject) e compile ShadowRebornEditor em Development Editor / Win64.
-3. No Editor, File > New Level > Basic. Salve o mapa em Content/Maps/PrototypeArena.
-4. Confirme em World Settings que GameMode Override esta como None ou ShadowGameMode. Confirme a existencia de Player Start acima do piso; adicione um se necessario.
-5. Em Project Settings > Maps & Modes, selecione PrototypeArena como Editor Startup Map e Game Default Map. Salve.
-6. Pressione Play e clique dentro da janela.
+1. Se ainda nao clonou: git lfs install; git clone https://github.com/RyanOliveira77/shadow-arena.git
+2. Se ja clonou, dentro da pasta do repo execute git status e git pull --ff-only. Se houver alteracoes locais conflitantes, preserve-as e resolva antes de atualizar.
+3. Abra ShadowReborn.uproject e aceite compilar os modulos. Se falhar, consulte a mensagem e o log do UnrealBuildTool. Se necessario, gere arquivos de projeto e compile ShadowRebornEditor em Development Editor / Win64.
+4. No Editor, File > New Level > Basic. Salve em Content/Maps/PrototypeArena. Selecione esse mapa em Project Settings > Maps & Modes como Editor Startup Map e Game Default Map.
+5. Confirme Player Start acima do piso e GameMode Override como None ou ShadowGameMode. Pressione Play. Um alvo de treino deve surgir cerca de 350 cm a frente do ponto inicial, se houver piso livre. Caso nao apareca, coloque ShadowTrainingTarget manualmente pelo Place Actors, no piso.
+6. Clique dentro da janela do jogo.
 
-## Controles
-- WASD: movimento relativo a camera.
-- Mouse: rotacao da camera.
-- Espaco: salto.
-- Shift esquerdo: corrida enquanto pressionado.
-- Esc: sair do Play no editor.
+## Controles e valores iniciais
+
+| Entrada | Acao | Custo de vigor | Dano | Recarga |
+|---|---|---:|---:|---:|
+| WASD | Movimento | 0 | - | - |
+| Mouse | Camera | 0 | - | - |
+| Espaco | Salto | 0 | - | - |
+| Shift esquerdo | Corrida | 10/s | - | - |
+| Mouse esquerdo | Combo de 3 golpes | 8 por golpe | 24/30/42 | - |
+| Mouse direito | Guarda frontal | 5/s + metade do dano bruto bloqueado | - | - |
+| Alt esquerdo | Esquiva direcional | 24 | - | - |
+| Q | Corte amplo | 16 | 44 | 4s |
+| E | Estocada | 20 | 55 | 6s |
+| F | Golpe de escudo | 14 | 36 | 5s |
+| R | Ruptura | 30 | 80 | 12s |
+| T | Reiniciar vida apos derrota | - | - | - |
+
+Vida e vigor maximos: 100. Vigor regenera 20/s apos 0,65s sem gasto. Guarda frontal reduz dano em 80% quando ha vigor suficiente. Esquiva tem janela inicial de 0,28s sem dano. Clique novamente na segunda metade de cada um dos dois primeiros golpes para enfileirar o proximo. Valores provisórios.
 
 ## Criterios de aceite
-- [ ] Compilacao sem erro.
-- [ ] Personagem provisório visivel, aparece acima do piso.
-- [ ] Movimento nas quatro direcoes e camera funcional.
-- [ ] Salto retorna ao piso.
-- [ ] Corrida aumenta velocidade e soltar Shift restaura velocidade.
-- [ ] Camera nao atravessa obstaculos com colisao.
-- [ ] Registrar FPS e erros observados.
+- [ ] Compilacao limpa com UE 5.8.
+- [ ] Personagem, camera, movimento, salto e corrida.
+- [ ] HUD de vida/vigor e quatro recargas visiveis.
+- [ ] Alvo aparece e recebe dano dentro do alcance; paredes bloqueiam ataque.
+- [ ] Combo segue 24/30/42 quando encadeado.
+- [ ] Cada habilidade aplica dano e respeita custo/recarga.
+- [ ] Alvo causa 16 de dano quando proximo; guarda frontal reduz e esquiva evita dano.
+- [ ] Alvo ressurge em 3s quando derrotado; jogador pode reiniciar com T apos derrota.
+- [ ] Vigor nao fica negativo e recupera quando sem gastos.
+- [ ] Registrar FPS, bugs e sensacao de combate.
 
-O prototipo utiliza formas simples, sem animacoes, combate, mapa salvo ou multiplayer. Mapeamento de entrada classico e nativo para nao depender de assets binarios nesta fase; Enhanced Input podera substituir essa configuracao depois. Nenhum teste de compilacao foi executado neste ambiente.
+Formas geometricas, animacao de espada por rotacao de componente, HUD simples e alvo estatico; ainda sem modelos finais, IA de perseguicao, multiplayer ou mapa binario. Nenhuma compilacao ou execucao foi realizada neste ambiente.
