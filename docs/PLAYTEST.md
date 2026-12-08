@@ -1,4 +1,4 @@
-# Playtest — 0.0.2
+# Playtest — 0.0.3
 
 ## Requisitos
 - Unreal Engine 5.8 (versao instalada pelo desenvolvedor).
@@ -39,9 +39,16 @@ Vida e vigor maximos: 100. Vigor regenera 20/s apos 0,65s sem gasto. Guarda fron
 - [ ] Alvo aparece e recebe dano dentro do alcance; paredes bloqueiam ataque.
 - [ ] Combo segue 24/30/42 quando encadeado.
 - [ ] Cada habilidade aplica dano e respeita custo/recarga.
-- [ ] Alvo causa 16 de dano quando proximo; guarda frontal reduz e esquiva evita dano.
-- [ ] Alvo ressurge em 3s quando derrotado; jogador pode reiniciar com T apos derrota.
+- [ ] Inimigo persegue a 240 cm/s em terreno aberto, anuncia ataque por 0,65s e causa 16 de dano se o jogador permanecer ao alcance; guarda frontal reduz e esquiva evita dano.
+- [ ] Inimigo ressurge na origem apos 3s se houver espaco; jogador pode reiniciar com T apos derrota.
 - [ ] Vigor nao fica negativo e recupera quando sem gastos.
 - [ ] Registrar FPS, bugs e sensacao de combate.
 
-Formas geometricas, animacao de espada por rotacao de componente, HUD simples e alvo estatico; ainda sem modelos finais, IA de perseguicao, multiplayer ou mapa binario. Nenhuma compilacao ou execucao foi realizada neste ambiente.
+Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguicao direta com teste de piso e colisao, sem NavMesh; nao contorna obstaculos complexos. Golpes de 36 ou mais de dano interrompem a preparacao inimiga. Ainda sem modelos finais, captura de movimento, multiplayer ou mapa binario. Nenhuma compilacao ou execucao foi realizada neste ambiente.
+
+## Novos testes v0.0.3
+- [ ] Verificar poses de corrida, salto, guarda, esquiva, quatro habilidades, combo, impacto e derrota.
+- [ ] Verificar que o inimigo se aproxima, para antes do golpe, mostra aviso no HUD e nao gira para acompanhar o jogador durante a preparacao.
+- [ ] Sair do alcance durante o aviso e confirmar que o ataque erra.
+- [ ] Interromper a preparacao com Q, E, F, R ou terceiro golpe do combo.
+- [ ] Confirmar que paredes e bordas bloqueiam perseguicao e que o inimigo retorna a origem.
