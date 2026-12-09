@@ -6,6 +6,12 @@
 class UCapsuleComponent;
 class UStaticMeshComponent;
 
+UENUM(BlueprintType)
+enum class EShadowMonsterRank : uint8
+{
+    Common, Elite, Boss
+};
+
 UCLASS()
 class SHADOWREBORN_API AShadowTrainingTarget : public AActor
 {
@@ -19,6 +25,16 @@ public:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
     float Health = 180.f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Monster")
+    EShadowMonsterRank Rank=EShadowMonsterRank::Common;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
+    float MaxHealth=180.f;
+    UPROPERTY(EditAnywhere, Category="Monster")
+    bool bArenaMonster=false;
+    FString GetMonsterName() const;
+    FLinearColor GetMonsterColor() const;
+    bool IsHeavyAttack() const { return bWindingUp && bHeavyAttack; }
 
     UFUNCTION(BlueprintPure, Category="Combat")
     bool IsWindingUp() const { return bWindingUp; }
@@ -39,6 +55,16 @@ protected:
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UStaticMeshComponent> Head;
 private:
+    float BaseDamage=16.f;
+    float AttackReach=175.f;
+    float WindupDuration=.65f;
+    float RecoveryDuration=1.15f;
+    float CurrentWindup=.65f;
+    float CurrentReach=175.f;
+    float InterruptThreshold=36.f;
+    bool bHeavyAttack=false;
+    int32 AttackCounter=0;
+    void ConfigureRank();
     FVector HomeLocation = FVector::ZeroVector;
     bool bWindingUp = false;
     float ImpactAt = 0.f;
