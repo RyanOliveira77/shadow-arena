@@ -5,6 +5,7 @@
 #include "ShadowGameInstance.generated.h"
 
 class UNetDriver;
+class UShadowLocalProfile;
 
 // Stores only generic status, never URL, password or server-supplied error text.
 UCLASS()
@@ -16,7 +17,17 @@ public:
     virtual void Shutdown() override;
     const FString& GetConnectionNotice() const { return ConnectionNotice; }
     void ClearConnectionNotice() { ConnectionNotice.Reset(); }
+    const UShadowLocalProfile* GetLocalProfile() const { return LocalProfile.Get(); }
+    bool SetLocalDisplayName(const FString& Name);
+    void RecordOfflineResult(bool bWon,int32 Kills,int32 Placement);
+    bool WasProfileSaved() const { return bProfileSaved; }
 private:
+    UPROPERTY()
+    TObjectPtr<UShadowLocalProfile> LocalProfile;
+    bool bProfileSaved=false;
+    bool bProfileReadOnly=false;
+    bool SaveLocalProfile();
+    void LoadLocalProfile();
     FString ConnectionNotice;
     FDelegateHandle NetworkFailureHandle;
     FDelegateHandle TravelFailureHandle;
