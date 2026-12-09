@@ -363,3 +363,14 @@ bool AShadowPlayerController::InputKey(const FInputKeyParams& Params)
     }
     return Super::InputKey(Params);
 }
+
+
+void AShadowPlayerController::ShadowProfileName(const FString& Name)
+{
+    if (!IsLocalController() || GetNetMode()!=NM_Standalone) return;
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    if (!Mode || Mode->HasMatchStarted()) return;
+    UShadowGameInstance* Instance=Cast<UShadowGameInstance>(GetGameInstance());
+    const bool bSaved=Instance && Instance->SetLocalDisplayName(Name);
+    ClientMessage(bSaved?TEXT("Apelido local salvo."):TEXT("Nao salvo. Use Standalone, 3-20 letras/numeros/hifen/sublinhado."));
+}
