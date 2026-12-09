@@ -22,7 +22,12 @@ AShadowGameMode::AShadowGameMode()
 void AShadowGameMode::StartPlay()
 {
     Super::StartPlay();
-    // The local player selects a class before starting the match.
+    if (UGameplayStatics::HasOption(OptionsString,TEXT("Lobby")))
+    {
+        MenuScreen=EShadowMenuScreen::Lobby;
+        BotCount=FMath::Clamp(UGameplayStatics::GetIntOption(OptionsString,TEXT("Bots"),19),0,39);
+        LobbyClass=FMath::Clamp(UGameplayStatics::GetIntOption(OptionsString,TEXT("HeroClass"),0),0,4);
+    }
 }
 
 void AShadowGameMode::SpawnTrainingTarget()
@@ -47,6 +52,7 @@ void AShadowGameMode::BeginSelectedMatch()
     AShadowHero* Hero=Cast<AShadowHero>(UGameplayStatics::GetPlayerPawn(this,0));
     if (!IsValid(Hero) || !Hero->bClassSelected) return;
     bMatchStarted=true;
+    MenuScreen=EShadowMenuScreen::Match;
     StartArena();
 }
 
@@ -238,4 +244,87 @@ void AShadowGameMode::NotifyElimination()
         if (Hero->Health>0.f) Winner=Hero;
         Hero->StopForMatchEnd();
     }
+}
+
+void AShadowGameMode::MenuConfirm()
+{
+    if (!HasAuthority()) return;
+    switch (MenuScreen)
+    {
+        case EShadowMenuScreen::Main: MenuScreen=EShadowMenuScreen::Lobby; break;
+        case EShadowMenuScreen::Lobby:
+        {
+            AShadowHero* Hero=Cast<AShadowHero>(UGameplayStatics::GetPlayerPawn(this,0));
+            if (IsValid(Hero) && !Hero->bClassSelected)
+                Hero->StartLocalClass(static_cast<EShadowHeroClass>(LobbyClass));
+            break;
+        }
+        case EShadowMenuScreen::LeaveConfirm:
+            ReloadMenu(true);
+            break;
+        case EShadowMenuScreen::Match:
+            if (bMatchFinished) ReturnToLobby();
+            break;
+        default: break;
+    }
+}
+
+void AShadowGameMode::MenuBack()
+{
+    if (!HasAuthority()) return;
+    switch (MenuScreen)
+    {
+        case EShadowMenuScreen::Lobby:
+        case EShadowMenuScreen::Controls:
+        case EShadowMenuScreen::Online:
+            MenuScreen=EShadowMenuScreen::Main;
+            break;
+        case EShadowMenuScreen::Match:
+            if (bMatchFinished) { ReturnToLobby(); break; }
+            MenuScreen=EShadowMenuScreen::LeaveConfirm;
+            UGameplayStatics::SetGamePaused(this,true);
+            break;
+        case EShadowMenuScreen::LeaveConfirm:
+            MenuScreen=EShadowMenuScreen::Match;
+            UGameplayStatics::SetGamePaused(this,false);
+            break;
+        default: break;
+    }
+}
+
+void AShadowGameMode::MenuOnline()
+{
+    if (HasAuthority() && MenuScreen==EShadowMenuScreen::Main) MenuScreen=EShadowMenuScreen::Online;
+}
+
+void AShadowGameMode::MenuControls()
+{
+    if (HasAuthority() && MenuScreen==EShadowMenuScreen::Main) MenuScreen=EShadowMenuScreen::Controls;
+}
+
+void AShadowGameMode::MenuChangeBots(int32 Direction)
+{
+    if (!HasAuthority() || MenuScreen!=EShadowMenuScreen::Lobby || Direction==0) return;
+    const int32 Presets[]={0,9,19,29,39};
+    int32 Nearest=0;
+    for (int32 I=1;I<5;++I)
+        if (FMath::Abs(Presets[I]-BotCount)<FMath::Abs(Presets[Nearest]-BotCount)) Nearest=I;
+    BotCount=Presets[FMath::Clamp(Nearest+(Direction>0?1:-1),0,4)];
+}
+
+void AShadowGameMode::MenuChooseClass(int32 Index)
+{
+    if (HasAuthority() && MenuScreen==EShadowMenuScreen::Lobby) LobbyClass=FMath::Clamp(Index,0,4);
+}
+
+void AShadowGameMode::ReturnToLobby()
+{
+    if (HasAuthority() && bMatchFinished) ReloadMenu(true);
+}
+
+void AShadowGameMode::ReloadMenu(bool bLobby)
+{
+    UGameplayStatics::SetGamePaused(this,false);
+    const FString Options=bLobby?FString::Printf(TEXT("Lobby=1?Bots=%d?HeroClass=%d"),BotCount,LobbyClass):FString();
+    UGameplayStatics::OpenLevel(this,FName(*UGameplayStatics::GetCurrentLevelName(this,true)),true,Options);
 }
