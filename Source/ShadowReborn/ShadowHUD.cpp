@@ -30,6 +30,28 @@ void AShadowHUD::DrawHUD()
         DrawText(TEXT("A classe fica fixa durante a partida."),FLinearColor::White,Left,Canvas->SizeY*.88f);
         return;
     }
+    const AShadowGameMode* MatchMode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    if (MatchMode && MatchMode->IsBattleRoyale())
+    {
+        const float CX=Canvas->SizeX*.5f;
+        DrawText(FString::Printf(TEXT("Vivos: %d/%d | Eliminacoes: %d"),MatchMode->GetAliveCount(),MatchMode->GetStartingCount(),Hero->Eliminations),
+            FLinearColor::White,CX-130.f,24.f);
+        if (MatchMode->IsMatchFinished())
+        {
+            const AShadowHero* Winner=MatchMode->GetWinner();
+            DrawRect(FLinearColor(.02f,.02f,.035f,.94f),0,0,Canvas->SizeX,Canvas->SizeY);
+            DrawText(Winner==Hero?TEXT("VITORIA - ULTIMO SOBREVIVENTE"):TEXT("FIM DA PARTIDA"),
+                FLinearColor(1.f,.8f,.35f),CX-180.f,Canvas->SizeY*.35f,nullptr,1.35f);
+            DrawText(FString::Printf(TEXT("Vencedor: %s"),Winner?*Winner->GetCompetitorName():TEXT("Nenhum")),
+                FLinearColor::White,CX-140.f,Canvas->SizeY*.45f);
+            DrawText(FString::Printf(TEXT("Suas eliminacoes: %d | Nivel: %d"),Hero->Eliminations,Hero->HeroLevel),
+                FLinearColor::White,CX-140.f,Canvas->SizeY*.51f);
+            DrawText(TEXT("[T] Nova partida"),FLinearColor::White,CX-90.f,Canvas->SizeY*.62f);
+            return;
+        }
+        if (Hero->Health<=0.f)
+            DrawText(TEXT("ELIMINADO - partida continua sem ressurgimento"),FLinearColor(1.f,.4f,.25f),CX-190.f,Canvas->SizeY*.24f);
+    }
     const float X = 24.f, Y = Canvas->SizeY - 140.f, W = 260.f;
     DrawRect(FLinearColor(0.03f,0.03f,0.03f,0.85f), X,Y,W,20.f);
     DrawRect(FLinearColor(0.65f,0.08f,0.08f), X,Y,W*FMath::Clamp(Hero->Health/FMath::Max(1.f,Hero->MaxHealth),0.f,1.f),20.f);
@@ -57,7 +79,7 @@ void AShadowHUD::DrawHUD()
     DrawText(XPLabel,FLinearColor::White,X+4.f,Y-27.f,nullptr,.85f);
     if (Hero->SkillPoints>0)
         DrawText(TEXT("2: Q | 3: E | 4: F | 5: R - melhorar"),FLinearColor(1.f,.8f,.35f),X,Y-47.f,nullptr,.85f);
-    DrawText(FString::Printf(TEXT("Combo: %d | %s"),Hero->GetComboStep(),Hero->Health <= 0.f ? TEXT("Derrotado - T reinicia") : Hero->IsGuarding() ? TEXT("Guardando") : TEXT("Treino")),FLinearColor::White,X,24.f);
+    DrawText(FString::Printf(TEXT("Combo: %d | %s"),Hero->GetComboStep(),Hero->Health <= 0.f ? (MatchMode && MatchMode->IsBattleRoyale()?TEXT("Eliminado"):TEXT("Derrotado - T reinicia")) : Hero->IsGuarding() ? TEXT("Guardando") : TEXT("Treino")),FLinearColor::White,X,24.f);
     DrawText(FString::Printf(TEXT("Espada: %s (+%.0f%% dano)"),*AShadowLoot::TierName(Hero->WeaponTier),AShadowLoot::WeaponBonus(Hero->WeaponTier)*100.f),AShadowLoot::TierColor(Hero->WeaponTier),X,130.f);
     DrawText(FString::Printf(TEXT("Armadura: %s (-%.0f%% dano recebido)"),*AShadowLoot::TierName(Hero->ArmorTier),AShadowLoot::ArmorReduction(Hero->ArmorTier)*100.f),AShadowLoot::TierColor(Hero->ArmorTier),X,150.f);
     DrawText(FString::Printf(TEXT("[1] Pocoes: %d/3 | %.1fs"),Hero->PotionCount,Hero->GetPotionCooldown()),FLinearColor::White,X,170.f);
