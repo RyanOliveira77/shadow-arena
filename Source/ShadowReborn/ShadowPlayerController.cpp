@@ -1,6 +1,7 @@
 #include "ShadowPlayerController.h"
 #include "ShadowPlayerState.h"
 #include "ShadowGameMode.h"
+#include "ShadowGameInstance.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/NetDriver.h"
@@ -55,6 +56,7 @@ void AShadowPlayerController::HostWithCode(const FString& Code)
     if (!IsLocalController() || GetNetMode()!=NM_Standalone) return;
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
     if (!Mode || Mode->HasMatchStarted()) return;
+    if (UShadowGameInstance* Instance=Cast<UShadowGameInstance>(GetGameInstance())) Instance->ClearConnectionNotice();
     FString Options=TEXT("listen?ShadowRoom=1");
     if (!Code.IsEmpty()) Options+=TEXT("?ShadowCode=")+Code;
     UGameplayStatics::OpenLevel(this,FName(*UGameplayStatics::GetCurrentLevelName(this,true)),true,Options);
@@ -74,6 +76,7 @@ void AShadowPlayerController::JoinWithCode(const FString& Address,const FString&
     if (!Mode || Mode->HasMatchStarted()) return;
     for (TCHAR C : Address)
         if (!(FChar::IsAlnum(C) || C==TEXT('.') || C==TEXT('-') || C==TEXT(':'))) return;
+    if (UShadowGameInstance* Instance=Cast<UShadowGameInstance>(GetGameInstance())) Instance->ClearConnectionNotice();
     const FString URL=Code.IsEmpty()?Address:Address+TEXT("?ShadowCode=")+Code;
     ClientTravel(URL,TRAVEL_Absolute);
 }
@@ -166,7 +169,7 @@ void AShadowPlayerController::StartRoomSearch()
     Rooms.Reset();
     SelectedRoom=0;
     DiscoverySocket=FUdpSocketBuilder(TEXT("ShadowLanSearch")).AsNonBlocking().WithBroadcast()
-        .BoundToAddress(FIPv4Address::Any);
+        .BoundToAddress(FIPv4Address::Any).BoundToPort(0);
     if (!DiscoverySocket)
     {
         BrowserStatus=TEXT("Falha ao abrir busca LAN. Verifique firewall.");
