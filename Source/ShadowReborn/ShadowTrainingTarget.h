@@ -21,15 +21,16 @@ public:
     AShadowTrainingTarget();
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent,
         AController* EventInstigator, AActor* DamageCauser) override;
 
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
+    UPROPERTY(ReplicatedUsing=OnRepMonsterState, VisibleAnywhere, BlueprintReadOnly, Category="Combat")
     float Health = 180.f;
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Monster")
+    UPROPERTY(ReplicatedUsing=OnRepMonsterState, EditAnywhere, BlueprintReadOnly, Category="Monster")
     EShadowMonsterRank Rank=EShadowMonsterRank::Common;
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Combat")
     float MaxHealth=180.f;
     UPROPERTY(EditAnywhere, Category="Monster")
     bool bArenaMonster=false;
@@ -64,15 +65,25 @@ private:
     float AttackReach=175.f;
     float WindupDuration=.65f;
     float RecoveryDuration=1.15f;
+    UPROPERTY(Replicated)
     float CurrentWindup=.65f;
+    UPROPERTY(Replicated)
     float CurrentReach=175.f;
     float InterruptThreshold=36.f;
+    UPROPERTY(Replicated)
     bool bHeavyAttack=false;
     int32 AttackCounter=0;
     void ConfigureRank();
+    UFUNCTION()
+    void OnRepMonsterState();
+    void UpdateNetworkPose();
+    float MonsterClock() const;
     FVector HomeLocation = FVector::ZeroVector;
+    UPROPERTY(Replicated)
     bool bWindingUp = false;
+    UPROPERTY(Replicated)
     float ImpactAt = 0.f;
+    UPROPERTY(Replicated)
     float StaggerUntil = 0.f;
     float GaitPhase = 0.f;
     bool MoveOnFloor(FVector Direction, float DeltaSeconds);
