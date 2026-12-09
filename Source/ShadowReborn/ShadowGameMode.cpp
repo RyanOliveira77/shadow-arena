@@ -322,7 +322,7 @@ void AShadowGameMode::MenuConfirm()
             break;
         }
         case EShadowMenuScreen::Online:
-            if (AShadowPlayerController* PC=Cast<AShadowPlayerController>(UGameplayStatics::GetPlayerController(this,0))) PC->ShadowHost();
+            // Room-browser keyboard commands are handled by the local PlayerController.
             break;
         case EShadowMenuScreen::LeaveConfirm:
             ReloadMenu(true);
