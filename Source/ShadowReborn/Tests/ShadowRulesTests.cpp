@@ -12,13 +12,44 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowZoneRulesTest,"ShadowReborn.Rules.Zone",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FShadowZoneRulesTest::RunTest(const FString& Parameters)
 {
-    TestTrue(TEXT("Initial radius"),FMath::IsNearlyEqual(AShadowArena::RadiusAtTime(0.f),34000.f));
-    TestTrue(TEXT("Final radius"),FMath::IsNearlyEqual(AShadowArena::RadiusAtTime(600.f),500.f));
-    TestTrue(TEXT("Initial damage"),FMath::IsNearlyEqual(AShadowArena::OutsideDamageAtTime(0.f),1.f));
-    TestTrue(TEXT("Halfway damage"),FMath::IsNearlyEqual(AShadowArena::OutsideDamageAtTime(300.f),.6f));
-    TestTrue(TEXT("Final damage"),FMath::IsNearlyEqual(AShadowArena::OutsideDamageAtTime(600.f),.2f));
-    TestTrue(TEXT("Damage clamps before start"),FMath::IsNearlyEqual(AShadowArena::OutsideDamageAtTime(-10.f),1.f));
-    TestTrue(TEXT("Damage clamps after ten minutes"),FMath::IsNearlyEqual(AShadowArena::OutsideDamageAtTime(900.f),.2f));
+    constexpr float RadiusTolerance=.01f; // 0.1 mm in Unreal centimeters.
+    constexpr float DamageTolerance=.000001f;
+    const auto CheckRadius=[this,RadiusTolerance](const TCHAR* Label,float Time,float Expected)
+    {
+        const float Actual=AShadowArena::RadiusAtTime(Time);
+        TestTrue(FString::Printf(TEXT("%s: expected %.6f actual %.6f"),Label,Expected,Actual),
+            FMath::IsNearlyEqual(Actual,Expected,RadiusTolerance));
+    };
+    const auto CheckDamage=[this,DamageTolerance](const TCHAR* Label,float Time,float Expected)
+    {
+        const float Actual=AShadowArena::OutsideDamageAtTime(Time);
+        TestTrue(FString::Printf(TEXT("%s: expected %.9f actual %.9f"),Label,Expected,Actual),
+            FMath::IsNearlyEqual(Actual,Expected,DamageTolerance));
+    };
+    CheckRadius(TEXT("Initial radius"),0.f,34000.f);
+    CheckRadius(TEXT("Halfway radius"),300.f,17250.f);
+    CheckRadius(TEXT("Final radius"),600.f,500.f);
+    CheckRadius(TEXT("Radius before start"),-10.f,34000.f);
+    CheckRadius(TEXT("Radius after ten minutes"),900.f,500.f);
+    CheckDamage(TEXT("Initial damage"),0.f,1.f);
+    CheckDamage(TEXT("One minute damage"),60.f,.92f);
+    CheckDamage(TEXT("Halfway damage"),300.f,.6f);
+    CheckDamage(TEXT("Final damage"),600.f,.2f);
+    CheckDamage(TEXT("Damage clamps before start"),-10.f,1.f);
+    CheckDamage(TEXT("Damage clamps after ten minutes"),900.f,.2f);
+    TestEqual(TEXT("Exact final damage"),AShadowArena::OutsideDamageAtTime(600.f),.2f);
+    TestEqual(TEXT("Exact final radius"),AShadowArena::RadiusAtTime(600.f),500.f);
+    float Previous=1.f;
+    for (int32 Second=1;Second<=600;++Second)
+    {
+        const float Current=AShadowArena::OutsideDamageAtTime(static_cast<float>(Second));
+        if (Current>Previous || Current<.2f || Current>1.f)
+        {
+            AddError(FString::Printf(TEXT("Damage out of range or increasing at %d seconds: %.9f"),Second,Current));
+            break;
+        }
+        Previous=Current;
+    }
     return true;
 }
 
