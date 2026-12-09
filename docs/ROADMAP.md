@@ -72,3 +72,10 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [ ] Compilar e validar duas instancias, latencia, colisao, mira e desconexao.
 - [ ] Replicar monstros, baus, loot e bots; sincronizar abertura e coleta sem duplicacao.
 - [ ] Melhorar seguranca, interface, partida de retorno e matchmaking.
+
+## v0.1.6
+- [x] Spawn compartilhado PvE e baus no servidor LAN.
+- [x] Replicacao de estado dos monstros, baus e loot, HUD e minimapa LAN (codigo).
+- [ ] Compilacao e teste de disputa de loot, IA, morte/respawn e modo offline.
+- [ ] Bots autoritativos em partidas LAN e ajuste do total de competidores.
+- [ ] Fluxo de retorno ao lobby, senha e matchmaking.
