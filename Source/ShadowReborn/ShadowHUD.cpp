@@ -15,22 +15,75 @@ void AShadowHUD::DrawHUD()
     Super::DrawHUD();
     const AShadowHero* Hero = PlayerOwner ? Cast<AShadowHero>(PlayerOwner->GetPawn()) : nullptr;
     if (!Hero || !Canvas) return;
-    if (!Hero->bClassSelected)
+    const AShadowGameMode* MatchMode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    if (MatchMode && MatchMode->GetMenuScreen()!=EShadowMenuScreen::Match)
     {
-        const float Left=Canvas->SizeX*.10f;
-        DrawRect(FLinearColor(.025f,.025f,.04f,.94f),0,0,Canvas->SizeX,Canvas->SizeY);
-        DrawText(TEXT("SHADOW REBORN - Escolha sua classe"),FLinearColor::White,Left,Canvas->SizeY*.12f,nullptr,1.5f);
-        for (int32 I=0;I<5;++I)
+        const auto Screen=MatchMode->GetMenuScreen();
+        const float Left=Canvas->SizeX*.08f;
+        const float Top=Canvas->SizeY*.09f;
+        const float H=Canvas->SizeY;
+        const FLinearColor Gold(1.f,.8f,.35f), Muted(.70f,.72f,.78f);
+        DrawRect(FLinearColor(.025f,.025f,.04f,.97f),0,0,Canvas->SizeX,H);
+        DrawText(TEXT("SHADOW REBORN"),Gold,Left,Top,nullptr,1.75f);
+        if (Screen==EShadowMenuScreen::Main)
         {
-            const auto& D=GetShadowClassData(static_cast<EShadowHeroClass>(I));
-            const float Y=Canvas->SizeY*(.24f+I*.12f);
-            DrawText(FString::Printf(TEXT("[F%d] %s | %.0f HP"),I+1,D.Name,D.Health),FLinearColor::White,Left,Y);
-            DrawText(D.Passive,FLinearColor(.75f,.76f,.82f),Left,Y+22.f);
+            DrawText(TEXT("Battle Royale medieval"),Muted,Left,H*.21f);
+            DrawText(TEXT("[ENTER] Jogar offline"),Gold,Left,H*.34f,nullptr,1.25f);
+            DrawText(TEXT("[O] Multiplayer online"),FLinearColor::White,Left,H*.45f);
+            DrawText(TEXT("[H] Controles"),FLinearColor::White,Left,H*.56f);
+            DrawText(TEXT("Prototipo - online em desenvolvimento"),Muted,Left,H*.86f);
         }
-        DrawText(TEXT("A classe fica fixa durante a partida."),FLinearColor::White,Left,Canvas->SizeY*.88f);
+        else if (Screen==EShadowMenuScreen::Lobby)
+        {
+            DrawText(TEXT("LOBBY OFFLINE - escolha sua classe"),Gold,Left,H*.20f);
+            const int32 Selected=MatchMode->GetLobbyClass();
+            const auto& Data=GetShadowClassData(static_cast<EShadowHeroClass>(Selected));
+            for (int32 I=0;I<5;++I)
+            {
+                const auto& D=GetShadowClassData(static_cast<EShadowHeroClass>(I));
+                const float Row=H*(.29f+I*.065f);
+                if (Selected==I) DrawRect(FLinearColor(.24f,.18f,.08f,.85f),Left-8.f,Row-3.f,Canvas->SizeX*.34f,H*.058f);
+                DrawText(FString::Printf(TEXT("[F%d] %s | %.0f HP"),I+1,D.Name,D.Health),Selected==I?Gold:FLinearColor::White,Left,Row);
+            }
+            const float Detail=Canvas->SizeX*.48f;
+            DrawText(Data.Name,Gold,Detail,H*.29f,nullptr,1.2f);
+            DrawText(Data.Passive,Muted,Detail,H*.36f,nullptr,.8f);
+            for (int32 I=0;I<4;++I)
+            {
+                static const TCHAR* Keys[]={TEXT("Q"),TEXT("E"),TEXT("F"),TEXT("R")};
+                DrawText(FString::Printf(TEXT("%s - %s"),Keys[I],Data.Skills[I].Name),FLinearColor::White,Detail,H*(.43f+I*.055f),nullptr,.9f);
+            }
+            const int32 Bots=MatchMode->GetLobbyBots();
+            DrawText(Bots==0?TEXT("Modo treino solo"):TEXT("Modo Battle Royale"),Gold,Left,H*.67f);
+            DrawText(FString::Printf(TEXT("Setas esquerda/direita: %d bots | %d competidores previstos"),Bots,Bots+1),FLinearColor::White,Left,H*.73f);
+            DrawText(TEXT("[ENTER] Iniciar partida     [ESC] Voltar"),Gold,Left,H*.85f);
+        }
+        else if (Screen==EShadowMenuScreen::Online)
+        {
+            DrawText(TEXT("MULTIPLAYER ONLINE"),Gold,Left,H*.25f);
+            DrawText(TEXT("Em desenvolvimento - nenhuma conexao de rede disponivel."),FLinearColor::White,Left,H*.39f);
+            DrawText(TEXT("Partidas offline continuam disponiveis."),Muted,Left,H*.48f);
+            DrawText(TEXT("[ESC] Voltar"),Gold,Left,H*.80f);
+        }
+        else if (Screen==EShadowMenuScreen::Controls)
+        {
+            DrawText(TEXT("CONTROLES"),Gold,Left,H*.22f);
+            DrawText(TEXT("WASD: movimento | Mouse: camera | Espaco: salto"),FLinearColor::White,Left,H*.33f);
+            DrawText(TEXT("LMB: ataque | RMB: guarda | Alt: esquiva | Shift: corrida"),FLinearColor::White,Left,H*.40f);
+            DrawText(TEXT("Q/E/F/R: habilidades | G: coletar / abrir bau"),FLinearColor::White,Left,H*.47f);
+            DrawText(TEXT("1: pocao | 2/3/4/5: melhorar Q/E/F/R"),FLinearColor::White,Left,H*.54f);
+            DrawText(TEXT("ESC: menu de saida | T: nova partida apos resultado"),FLinearColor::White,Left,H*.61f);
+            DrawText(TEXT("[ESC] Voltar"),Gold,Left,H*.82f);
+        }
+        else if (Screen==EShadowMenuScreen::LeaveConfirm)
+        {
+            DrawText(TEXT("ABANDONAR PARTIDA?"),Gold,Left,H*.35f,nullptr,1.4f);
+            DrawText(TEXT("Seu progresso nesta partida sera perdido."),FLinearColor::White,Left,H*.46f);
+            DrawText(TEXT("[ENTER] Voltar ao lobby     [ESC] Continuar"),Gold,Left,H*.61f);
+        }
         return;
     }
-    const AShadowGameMode* MatchMode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    if (!Hero->bClassSelected) return;
     if (MatchMode && MatchMode->IsBattleRoyale())
     {
         const float CX=Canvas->SizeX*.5f;
