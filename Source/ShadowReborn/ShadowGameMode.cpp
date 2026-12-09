@@ -409,3 +409,87 @@ void AShadowGameMode::PreLogin(const FString& Options,const FString& Address,con
     if (bMatchStarted) ErrorMessage=TEXT("Partida ja iniciada.");
     else if (GetNumPlayers()>=NetworkLobbyCapacity) ErrorMessage=TEXT("Sala cheia.");
 }
+
+void AShadowGameMode::TryStartNetworkMatch()
+{
+    if (!HasAuthority() || !IsNetworkLobby() || bMatchStarted || !GetWorld()) return;
+    TArray<AShadowHero*> Players;
+    for (FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)
+    {
+        APlayerController* PC=(*It).Get();
+        if (!PC) continue;
+        AShadowPlayerState* PS=PC->GetPlayerState<AShadowPlayerState>();
+        AShadowHero* Hero=Cast<AShadowHero>(PC->GetPawn());
+        if (!PS || !PS->IsReady() || !IsValid(Hero) || Hero->bClassSelected) return;
+        Players.Add(Hero);
+    }
+    if (Players.Num()<2 || Players.Num()>NetworkLobbyCapacity) return;
+    // Separate network arena; default deterministic geometry is rebuilt locally on each peer.
+    if (!IsValid(ActiveArena))
+    {
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        ActiveArena=GetWorld()->SpawnActor<AShadowArena>(AShadowArena::StaticClass(),
+            Players[0]->GetActorLocation()+FVector(AShadowArena::HalfMapSize+36000.f,0,-100),FRotator::ZeroRotator,Params);
+    }
+    if (!IsValid(ActiveArena)) return;
+    ActiveArena->BuildArena();
+    TArray<FVector> Spots;
+    for (float D : {-12000.f,-8000.f,-4000.f,4000.f,8000.f,12000.f})
+    {
+        Spots.Add(FVector(D,0,0));
+        Spots.Add(FVector(0,D,0));
+    }
+    for (int32 I=Spots.Num()-1;I>0;--I) Spots.Swap(I,FMath::RandRange(0,I));
+    TArray<FVector> ValidSpawns;
+    for (const FVector& Site : Spots)
+    {
+        const FVector P=ActiveArena->GetActorTransform().TransformPosition(Site);
+        FHitResult Floor;
+        FCollisionQueryParams Query;
+        if (!GetWorld()->LineTraceSingleByChannel(Floor,P+FVector(0,0,130),P-FVector(0,0,130),ECC_Visibility,Query)) continue;
+        if (Floor.ImpactNormal.Z<.85f || FMath::Abs(Floor.ImpactPoint.Z-P.Z)>30.f) continue;
+        const FVector Spawn=Floor.ImpactPoint+FVector(0,0,100);
+        if (GetWorld()->OverlapBlockingTestByProfile(Spawn,FQuat::Identity,TEXT("Pawn"),FCollisionShape::MakeCapsule(42.f,96.f),Query)) continue;
+        ValidSpawns.Add(Spawn);
+    }
+    if (ValidSpawns.Num()<Players.Num())
+    {
+        UE_LOG(LogTemp,Warning,TEXT("Network match: insufficient free player spawns."));
+        return;
+    }
+    bMatchStarted=true;
+    bBattleRoyaleActive=true;
+    MenuScreen=EShadowMenuScreen::Match;
+    ActiveArena->ResetMatchClock();
+    for (int32 I=0;I<Players.Num();++I)
+    {
+        AShadowHero* Hero=Players[I];
+        const AShadowPlayerState* PS=Hero->GetPlayerState<AShadowPlayerState>();
+        Hero->StartNetworkClass(PS->GetSelectedClass());
+        Hero->GetCharacterMovement()->StopMovementImmediately();
+        const FRotator Facing(0,(ActiveArena->GetActorLocation()-ValidSpawns[I]).Rotation().Yaw,0);
+        Hero->SetActorLocationAndRotation(ValidSpawns[I],Facing,false,nullptr,ETeleportType::TeleportPhysics);
+        if (AController* PC=Hero->GetController()) PC->SetControlRotation(Facing);
+        Competitors.Add(Hero);
+        Hero->ForceNetUpdate();
+    }
+    if (AShadowGameState* State=GetGameState<AShadowGameState>())
+    {
+        State->RefreshFromAuthority();
+        State->ForceNetUpdate();
+    }
+}
+
+void AShadowGameMode::Logout(AController* Exiting)
+{
+    AShadowHero* Hero=Exiting?Cast<AShadowHero>(Exiting->GetPawn()):nullptr;
+    const bool bWasAlive=IsNetworkLobby() && bMatchStarted && IsValid(Hero) && Hero->Health>0.f;
+    if (bWasAlive)
+    {
+        Hero->Health=0.f;
+        Hero->StopForMatchEnd();
+    }
+    Super::Logout(Exiting);
+    if (bWasAlive) NotifyElimination();
+}
