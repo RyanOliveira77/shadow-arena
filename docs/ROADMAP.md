@@ -30,6 +30,8 @@
 - [x] Cinco classes com selecao inicial, atributos, passivas e habilidades distintas (teste pendente).
 - [ ] Validar mira, controle, dano, escolha de classe, arte e balanceamento.
 - [ ] Adicionar projeteis visiveis, animacoes e efeitos especificos de classe.
+- [x] Implementar progressao de nivel 1-10, XP de monstros, pontos e ranks por habilidade (teste pendente).
+- [ ] Validar ritmo de evolucao em partidas de 10 minutos e adicionar XP de eliminacoes PvP junto aos bots.
 - [x] Implementar código da zona segura progressiva de 10 minutos e penalidade de dano fora da zona (teste pendente).
 - [ ] Bots competidores, eliminação definitiva e vitória do último sobrevivente.
 - [ ] Replicar relógio, raio e estado da zona para multiplayer.
