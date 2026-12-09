@@ -45,6 +45,9 @@ AShadowArena::AShadowArena()
         return Batch;
     };
     Ground=MakeBatch(TEXT("Ground"),BoxMesh,true);
+    TerrainDetail=MakeBatch(TEXT("TerrainDetail"),BoxMesh,false);
+    TerrainDetail->SetCastShadow(false);
+    FoliageAccent=MakeBatch(TEXT("FoliageAccent"),ConeMesh,false);
     Stone=MakeBatch(TEXT("Stone"),BoxMesh,true);
     Wood=MakeBatch(TEXT("Wood"),BoxMesh,true);
     Leaves=MakeBatch(TEXT("Leaves"),ConeMesh,false);
@@ -80,15 +83,30 @@ void AShadowArena::BuildArena()
     if (bBuilt) return;
     bBuilt=true;
     MatchStartTime=GetWorld()->GetTimeSeconds();
-    ColorMesh(Ground,FLinearColor(.16f,.22f,.12f));
-    ColorMesh(Stone,FLinearColor(.27f,.29f,.31f));
-    ColorMesh(Wood,FLinearColor(.16f,.09f,.055f));
-    ColorMesh(Leaves,FLinearColor(.07f,.16f,.09f));
-    ColorMesh(Roof,FLinearColor(.24f,.10f,.075f));
-    ColorMesh(Path,FLinearColor(.34f,.30f,.22f));
+    // Muted earth, not a saturated green plane.
+    ColorMesh(Ground,FLinearColor(.24f,.20f,.16f));
+    ColorMesh(TerrainDetail,FLinearColor(.27f,.235f,.19f));
+    ColorMesh(FoliageAccent,FLinearColor(.16f,.21f,.105f));
+    ColorMesh(Stone,FLinearColor(.35f,.34f,.32f));
+    ColorMesh(Wood,FLinearColor(.24f,.145f,.085f));
+    ColorMesh(Leaves,FLinearColor(.10f,.145f,.085f));
+    ColorMesh(Roof,FLinearColor(.33f,.15f,.10f));
+    ColorMesh(Path,FLinearColor(.42f,.36f,.28f));
     ColorMesh(Rock,FLinearColor(.23f,.25f,.24f));
     ColorMesh(Ember,FLinearColor(1.f,.28f,.025f));
     AddBlock(Ground,FVector(0,0,-80),FVector(MapSize,MapSize,160));
+    // Sparse, deterministic earth variations; no collision or gameplay changes.
+    FRandomStream TerrainRandom(WorldSeed+71);
+    for (int32 I=0;I<110;++I)
+    {
+        const float X=TerrainRandom.FRandRange(-21600.f,21600.f);
+        const float Y=TerrainRandom.FRandRange(-21600.f,21600.f);
+        const float W=TerrainRandom.FRandRange(500.f,1700.f);
+        const float L=TerrainRandom.FRandRange(450.f,1600.f);
+        if (FMath::Abs(X)<2200.f || FMath::Abs(Y)<2200.f ||
+            FMath::Abs(FMath::Abs(X)-12000.f)<1800.f || FMath::Abs(FMath::Abs(Y)-12000.f)<1800.f) continue;
+        AddBlock(TerrainDetail,FVector(X,Y,.2f+I*.001f),FVector(W,L,.2f),FRotator(0,TerrainRandom.FRandRange(0.f,180.f),0));
+    }
     // Estradas ligam os quatro distritos; decoracao sem alterar o piso de combate.
     AddBlock(Path,FVector(0,0,1),FVector(47000,650,2));
     AddBlock(Path,FVector(0,0,2),FVector(650,47000,2));
@@ -101,7 +119,7 @@ void AShadowArena::BuildArena()
     LayoutOffset=FVector::ZeroVector;
     BuildOuterDistricts();
     BuildLighting();
-    ColorMesh(ZoneRing,FLinearColor(.08f,.12f,.20f));
+    ColorMesh(ZoneRing,FLinearColor(.22f,.42f,.68f));
     UpdateZoneRing();
 }
 
@@ -195,7 +213,7 @@ void AShadowArena::BuildForest()
             const float H=R.FRandRange(380,650);
             AddBlock(Wood,FVector(PX,PY,H*.5f),FVector(65,65,H));
             AddBlock(Leaves,FVector(PX,PY,H*.78f),FVector(300,300,H*.72f));
-            AddBlock(Leaves,FVector(PX,PY,H*1.12f),FVector(215,215,H*.60f));
+            AddBlock((X+Y)%3==0?FoliageAccent.Get():Leaves.Get(),FVector(PX,PY,H*1.12f),FVector(215,215,H*.60f));
         }
     // Campos ao sul (-X), com pedras esparsas nas laterais.
     for (int32 I=0;I<12;++I)
@@ -251,7 +269,7 @@ void AShadowArena::BuildOuterDistricts()
 void AShadowArena::BuildLighting()
 {
     UWorld* World=GetWorld();
-    if (!World) return;
+    if (!World || GetNetMode()==NM_DedicatedServer) return;
     bool bHasSun=false;
     for (TActorIterator<ADirectionalLight> It(World);It;++It) { bHasSun=true; break; }
     if (!bHasSun)
@@ -259,7 +277,7 @@ void AShadowArena::BuildLighting()
         {
             Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
             Sun->GetLightComponent()->SetIntensity(4.f);
-            Sun->GetLightComponent()->SetLightColor(FLinearColor(1.f,.83f,.64f));
+            Sun->GetLightComponent()->SetLightColor(FLinearColor(1.f,.96f,.89f));
         }
     bool bHasSky=false;
     for (TActorIterator<ASkyLight> It(World);It;++It) { bHasSky=true; break; }
@@ -274,8 +292,9 @@ void AShadowArena::BuildLighting()
     if (!bHasFog)
         if (AExponentialHeightFog* Fog=World->SpawnActor<AExponentialHeightFog>(GetActorLocation(),FRotator::ZeroRotator))
         {
-            Fog->GetComponent()->SetFogDensity(.018f);
-            Fog->GetComponent()->SetFogInscatteringColor(FLinearColor(.24f,.29f,.34f));
+            Fog->GetComponent()->SetFogDensity(.004f);
+            Fog->GetComponent()->SetStartDistance(1500.f);
+            Fog->GetComponent()->SetFogInscatteringColor(FLinearColor(.42f,.45f,.49f));
         }
     for (float X : {-850.f,850.f})
         for (float Y : {-850.f,850.f})
