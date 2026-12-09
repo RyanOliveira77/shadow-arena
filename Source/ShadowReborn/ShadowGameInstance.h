@@ -2,10 +2,10 @@
 #include "CoreMinimal.h"
 #include "Engine/GameInstance.h"
 #include "Engine/EngineBaseTypes.h"
+#include "ShadowLocalProfile.h"
 #include "ShadowGameInstance.generated.h"
 
 class UNetDriver;
-class UShadowLocalProfile;
 
 // Stores only generic status, never URL, password or server-supplied error text.
 UCLASS()
