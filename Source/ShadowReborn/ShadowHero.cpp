@@ -346,7 +346,8 @@ void AShadowHero::ResolveHit()
             if (AShadowTrainingTarget* Monster=Cast<AShadowTrainingTarget>(Target)) Monster->ApplyControl(PendingStun,PendingSlow);
             else if (AShadowHero* Other=Cast<AShadowHero>(Target)) Other->ApplyControl(PendingStun,PendingSlow);
         }
-        if (bSingleTarget) break;
+        const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+        if (bSingleTarget || (Mode && Mode->IsMatchFinished())) break;
     }
     DrawDebugLine(GetWorld(),Start,End,FColor::Yellow,false,0.15f,0,3.f);
 }
