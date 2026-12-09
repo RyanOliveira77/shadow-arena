@@ -33,6 +33,13 @@ public:
     UFUNCTION(BlueprintPure, Category="Combat")
     bool IsGuarding() const { return bGuarding; }
 
+    UFUNCTION(BlueprintPure, Category="Combat|Fog")
+    float GetFogDamageMultiplier() const { return FogDamageMultiplier; }
+    UFUNCTION(BlueprintPure, Category="Combat|Fog")
+    bool IsInFog() const { return bInFog; }
+    UFUNCTION(BlueprintPure, Category="Combat|Fog")
+    float GetFogDebuffRemaining() const;
+
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
 protected:
@@ -72,6 +79,14 @@ protected:
     TObjectPtr<UStaticMeshComponent> Shield;
 
 private:
+    UPROPERTY(EditDefaultsOnly, Category="Combat|Fog", meta=(ClampMin="0.0"))
+    float FogDebuffDuration = 15.f;
+
+    float FogDamageMultiplier = 1.f;
+    float FogDebuffExpires = 0.f;
+    bool bInFog = false;
+    void UpdateFogDebuff();
+    void ClearFogDebuff();
     float GaitPhase = 0.f;
     float HurtUntil = 0.f;
     int32 AttackStyle = 0; // 0..2 combo, 3..6 skills
