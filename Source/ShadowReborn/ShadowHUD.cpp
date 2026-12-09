@@ -45,7 +45,7 @@ void AShadowHUD::DrawHUD()
     if (const AShadowLoot* Item=Hero->FindNearbyLoot())
         DrawText(FString::Printf(TEXT("[G] Coletar %s"),*Item->GetLootName()),AShadowLoot::TierColor(Item->Tier),Canvas->SizeX*.5f-115.f,Canvas->SizeY*.5f+38.f);
     const AShadowTrainingTarget* Closest = nullptr;
-    float BestDist = FMath::Square(600.f);
+    float BestDist = FMath::Square(1200.f);
     for (TActorIterator<AShadowTrainingTarget> It(GetWorld()); It; ++It)
     {
         const float D = FVector::DistSquared(It->GetActorLocation(),Hero->GetActorLocation());
@@ -53,8 +53,9 @@ void AShadowHUD::DrawHUD()
     }
     if (Closest)
     {
-        DrawText(FString::Printf(TEXT("Inimigo: %.0f / 180 HP"),Closest->Health),FLinearColor::White,X,48.f);
-        if (Closest->IsWindingUp()) DrawText(TEXT("ATAQUE INIMIGO - defenda ou esquive!"),FLinearColor(1.f,.55f,.1f),X,72.f);
+        DrawText(FString::Printf(TEXT("%s: %.0f / %.0f HP"),*Closest->GetMonsterName(),Closest->Health,Closest->MaxHealth),Closest->GetMonsterColor(),X,48.f);
+        if (Closest->IsHeavyAttack()) DrawText(TEXT("ATAQUE EM AREA - saia do alcance!"),FLinearColor(1.f,.15f,.1f),X,72.f);
+        else if (Closest->IsWindingUp()) DrawText(TEXT("ATAQUE INIMIGO - defenda ou esquive!"),FLinearColor(1.f,.55f,.1f),X,72.f);
         else if (Closest->IsStaggered()) DrawText(TEXT("Inimigo desequilibrado"),FLinearColor::White,X,72.f);
     }
     for (TActorIterator<AShadowArena> It(GetWorld());It;++It)
@@ -103,7 +104,7 @@ void AShadowHUD::DrawHUD()
             DrawText(FString::Printf(TEXT("NEVOA: debuff %.1fs restantes"),DebuffRemaining),FLinearColor(1.f,.45f,.2f),24.f,102.f);
         Marker(Local,FLinearColor(.2f,.9f,1.f),6.f);
         for (TActorIterator<AShadowTrainingTarget> Enemy(GetWorld());Enemy;++Enemy)
-            if (Enemy->Health>0.f) Marker(Arena->GetActorTransform().InverseTransformPosition(Enemy->GetActorLocation()),FLinearColor(.95f,.2f,.15f),4.f);
+            if (Enemy->Health>0.f) Marker(Arena->GetActorTransform().InverseTransformPosition(Enemy->GetActorLocation()),Enemy->GetMonsterColor(),Enemy->Rank==EShadowMonsterRank::Boss?7.f:Enemy->Rank==EShadowMonsterRank::Elite?5.f:3.f);
         DrawText(TEXT("N"),FLinearColor::White,MX+Side*.48f,MY+2.f);
         break;
     }
