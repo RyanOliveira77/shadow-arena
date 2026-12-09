@@ -30,8 +30,16 @@ Loot, raridades, consumiveis, equipamentos e monstros variados; depois expansao 
 - Raio inicial de 68 m (cobre o mapa quadrado de 96 m); raio final de 5 m.
 - Fecha continuamente durante 600 s, permanecendo no raio final.
 - Multiplicador fora da zona: max(0.2, 1 - 0.8 * clamp(tempo_da_partida/600,0,1)).
-- Dentro da zona: multiplicador 1, inclusive imediatamente ao retornar.
+- Dentro da zona sem debuff: multiplicador 1. Ao retornar da nevoa, mantem a reducao vigente no instante de saida por 15 segundos (duracao inicial configuravel em FogDebuffDuration).
 - Avaliado na posicao do atacante no momento do impacto; ataques basicos e habilidades passam pela mesma funcao.
 - A zona nao retira vida. Monstros de treino nao sao competidores e mantem dano normal. Bots competidores futuros devem usar a mesma regra dos jogadores.
 - Limite visual com segmentos instanciados sem colisao e circulo no minimapa. Nao ha ainda efeito de nevoa exclusivo para quem esta fora.
 - Raio, centro e curva sao escolhas iniciais de balanceamento, ainda sem playtest.
+
+## Debuff persistente v0.0.5.1
+- O estado e individual por jogador. Fora da zona, a penalidade acompanha o relogio geral da partida, com piso de 20% do dano normal.
+- Ao entrar na zona segura, a intensidade fica congelada por 15 s; ao expirar, o dano retorna a 100% de uma vez.
+- Voltar para a nevoa antes do fim cancela a contagem de recuperacao e aplica a intensidade atual da partida. A contagem inteira recomeca na proxima saida; nao acumula multiplicadores.
+- Exemplo: aos 600 s, sair com multiplicador 0.2 conserva 0.2 por 15 s. Nenhum dano de vida e aplicado pela nevoa.
+- Ataques basicos e habilidades usam o estado do atacante no impacto. HUD mostra percentual efetivo e tempo restante dentro da zona.
+- Estado calculado pela autoridade; replicacao multiplayer ainda nao implementada. A duracao inicial de 15 s e uma escolha provisoria de balanceamento, nao testada na engine.
