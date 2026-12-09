@@ -47,3 +47,8 @@
 - [ ] Matchmaking, ranking, otimização, arte licenciada e avaliação de publicação na Steam.
 
 Cada etapa exige teste local antes de ser considerada concluída. Priorizar sensação de combate e estabilidade, depois gráficos.
+
+## Menu e lobby v0.1.1
+- [x] Menu principal, lobby offline com selecao de classe e quantidade de bots, controles e retorno apos resultado (teste pendente).
+- [ ] Validar fluxo do menu, pausa, recarga de mapa e preservacao de preferencias.
+- [ ] Interface clicavel UMG e infraestrutura real de sessoes online, replicacao e matchmaking.
