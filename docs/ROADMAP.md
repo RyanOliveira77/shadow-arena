@@ -97,3 +97,11 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [x] Navegador LAN experimental, descoberta UDP IPv4, criacao e entrada com codigo pelo HUD.
 - [ ] Compilar e testar fluxo completo de duas instancias, descoberta, senha, combate, bots e revanche.
 - [ ] Corrigir falhas de compilacao/execucao antes de matchmaking; adicionar tratamento persistente de erros e, depois, infraestrutura de contas/servidor.
+
+## v0.2.0 — Candidata de estabilizacao
+- [x] GameInstance com avisos de falha de rede/viagem e exibicao no menu.
+- [x] Correcao de limpeza de competidores na revanche e bind explicito de busca LAN.
+- [x] Quatro testes automatizados de regras e script Windows de validacao.
+- [ ] Executar compilacao e testes na UE 5.8 instalada no Windows; corrigir erros reais.
+- [ ] Testar offline e duas instancias LAN, incluindo descoberta, acesso e tres rodadas.
+- [ ] Avancar para infraestrutura online somente apos validacao integrada.
