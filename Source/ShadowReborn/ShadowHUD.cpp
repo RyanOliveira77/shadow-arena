@@ -4,6 +4,7 @@
 #include "ShadowLegendaryChest.h"
 #include "ShadowGameMode.h"
 #include "ShadowGameState.h"
+#include "ShadowGameInstance.h"
 #include "ShadowPlayerState.h"
 #include "ShadowPlayerController.h"
 #include "Engine/World.h"
@@ -253,6 +254,9 @@ void AShadowHUD::DrawHUD()
             DrawText(TEXT("Seu progresso nesta partida sera perdido."),FLinearColor::White,Left,H*.46f);
             DrawText(TEXT("[ENTER] Voltar ao lobby     [ESC] Continuar"),Gold,Left,H*.61f);
         }
+        if (const UShadowGameInstance* Instance=Cast<UShadowGameInstance>(GetWorld()->GetGameInstance()))
+            if (!Instance->GetConnectionNotice().IsEmpty())
+                DrawText(Instance->GetConnectionNotice(),FLinearColor(1.f,.55f,.2f),Left,H*.94f,nullptr,.8f);
         return;
     }
     if (!Hero->bClassSelected) return;
