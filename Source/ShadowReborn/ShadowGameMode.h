@@ -22,6 +22,8 @@ public:
     virtual void StartPlay() override;
     virtual void PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,FString& ErrorMessage) override;
     bool IsNetworkLobby() const;
+    void TryStartNetworkMatch();
+    virtual void Logout(AController* Exiting) override;
     static constexpr int32 NetworkLobbyCapacity=8;
     void BeginSelectedMatch();
     EShadowMenuScreen GetMenuScreen() const { return MenuScreen; }
