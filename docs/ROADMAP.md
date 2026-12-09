@@ -20,7 +20,9 @@
 
 ## v0.2 — Arena PvE
 - [x] Base geométrica da arena medieval (teste pendente).
-- [ ] Monstros variados, loot e equipamentos.
+- [x] Implementar loot de monstros, cinco raridades, equipamento de melhorias, pocoes e HUD (teste pendente).
+- [ ] Validar loot, combate com equipamento e debuff, economia da partida.
+- [ ] Monstros variados, chefes, loot espalhado pelo mapa e interface de inventario completa.
 - [ ] Substituir blocos por terreno, arquitetura e vegetação com arte realista licenciada.
 - [ ] Heróis originais com funções distintas.
 - [x] Implementar código da zona segura progressiva de 10 minutos e penalidade de dano fora da zona (teste pendente).
