@@ -32,6 +32,7 @@ public:
     void MenuChangeBots(int32 Direction);
     void MenuChooseClass(int32 Index);
     void ReturnToLobby();
+    bool HasMatchStarted() const { return bMatchStarted; }
     bool IsBattleRoyale() const { return bBattleRoyaleActive; }
     bool IsMatchFinished() const { return bMatchFinished; }
     int32 GetAliveCount() const;
