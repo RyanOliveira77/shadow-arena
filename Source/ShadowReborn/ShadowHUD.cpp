@@ -1,6 +1,9 @@
 #include "ShadowHUD.h"
 #include "ShadowHero.h"
 #include "ShadowLoot.h"
+#include "ShadowLegendaryChest.h"
+#include "ShadowGameMode.h"
+#include "Engine/World.h"
 #include "ShadowArena.h"
 #include "ShadowTrainingTarget.h"
 #include "Engine/Canvas.h"
@@ -31,6 +34,14 @@ void AShadowHUD::DrawHUD()
     DrawText(FString::Printf(TEXT("Espada: %s (+%.0f%% dano)"),*AShadowLoot::TierName(Hero->WeaponTier),AShadowLoot::WeaponBonus(Hero->WeaponTier)*100.f),AShadowLoot::TierColor(Hero->WeaponTier),X,130.f);
     DrawText(FString::Printf(TEXT("Armadura: %s (-%.0f%% dano recebido)"),*AShadowLoot::TierName(Hero->ArmorTier),AShadowLoot::ArmorReduction(Hero->ArmorTier)*100.f),AShadowLoot::TierColor(Hero->ArmorTier),X,150.f);
     DrawText(FString::Printf(TEXT("[1] Pocoes: %d/3 | %.1fs"),Hero->PotionCount,Hero->GetPotionCooldown()),FLinearColor::White,X,170.f);
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    const AShadowLegendaryChest* Chest=Mode ? Mode->GetLegendaryChest() : nullptr;
+    if (IsValid(Chest))
+    {
+        DrawText(Chest->IsOpened()?TEXT("Bau lendario: aberto"):TEXT("Bau lendario: disponivel"),AShadowLoot::TierColor(5),X,190.f);
+        if (Chest->CanInteract(Hero))
+            DrawText(TEXT("[G] Abrir bau lendario"),AShadowLoot::TierColor(5),Canvas->SizeX*.5f-115.f,Canvas->SizeY*.5f+16.f);
+    }
     if (const AShadowLoot* Item=Hero->FindNearbyLoot())
         DrawText(FString::Printf(TEXT("[G] Coletar %s"),*Item->GetLootName()),AShadowLoot::TierColor(Item->Tier),Canvas->SizeX*.5f-115.f,Canvas->SizeY*.5f+38.f);
     const AShadowTrainingTarget* Closest = nullptr;
