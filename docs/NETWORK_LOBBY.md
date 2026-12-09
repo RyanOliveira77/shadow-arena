@@ -12,3 +12,21 @@ Esta versao separa o modo offline do sandbox de rede. Em uma sala listen server,
 
 ## Limites
 A versao ainda nao foi compilada nem executada na UE neste ambiente. O limite de 8 e provisoria regra de admissao (PreLogin), nao teste de carga. A interface usa Canvas e teclado. O mapa inicial e local ao projeto do usuario; nao ha mapa binario versionado. Conexao direta depende do firewall, porta e mapa existente em ambos os lados. A proxima etapa deve migrar inicio de partida, spawn e arena para o servidor, replicacao de atores e comandos de combate com validacao autoritativa.
+
+
+## Atualizacao v0.1.5 — PvP experimental
+A partir desta versao, a descricao anterior de sandbox sem combate vale apenas para v0.1.4. Na sala LAN, com 2 a 8 jogadores humanos e todos prontos, o servidor reserva pontos livres no mapa procedural, trava a selecao, inicializa as classes e inicia a partida. Entrada tardia e rejeitada pelo PreLogin. A geometria deterministica da arena e reconstruida nos clientes, com relogio e raio publicados pelo GameState. Nao ha bots, monstros ou baus gerados na partida LAN nesta etapa; o modo offline conserva esses sistemas.
+
+O servidor calcula alcance, dano, stamina, guarda, esquiva, habilidades, cooldowns, XP de eliminacao, penalidade da nevoa e sobreviventes. O cliente envia apenas tipo de comando e rotacao de mira, sem informar dano, alvo ou posicao de impacto. Atributos e estados visuais sao replicados; o cliente nao executa ResolveHit. A movimentacao usa CharacterMovement nativo e ainda precisa de testes de latencia, predicao e seguranca. A mira de ataques a distancia usa direcao de controle no momento do ataque em rede, diferente da mira por camera offline. Nao e um sistema anti-cheat completo.
+
+Eliminados nao ressurgem. O servidor tenta mudar a camera para um sobrevivente; desconexao retira o jogador da contagem. A partida termina com um sobrevivente ou nenhum; o HUD mostra resultado replicado. Esc sai da sala; uma nova partida requer hospedar/conectar novamente. Sem senha, matchmaking, Internet relay ou servidor dedicado distribuido.
+
+### Teste de aceite v0.1.5 (nao executado)
+- Compilar ShadowRebornEditor na UE 5.8, usar mesmo mapa Basic salvo em ambas as instancias.
+- Em Play Settings, 2 jogadores / Listen Server. Confirmar entrada, classes e pronto. Um jogador pronto sozinho nao inicia. Ambos prontos iniciam.
+- Confirmar mapa e colisao nos dois lados, spawn em locais separados, movimento e relogio/raio iguais; sem bots/monstros/baus na arena LAN.
+- Encontrar o adversario: testar ataque, guarda, esquiva, Q/E/F, stamina, recarga e XP. R exige desbloqueio por progressao (sem PvE nesta versao, progressao limitada em salas pequenas).
+- Confirmar dano e controles calculados pelo host, colisao/obstaculos, debuff de nevoa e zero perda de vida apenas pela nevoa.
+- Confirmar morte sem respawn, vencedor em ambas as telas, saida durante partida e bloqueio de nova entrada.
+- Testar offline separadamente com 1 jogador, Standalone, 9 bots e baus comuns/raros/lendario.
+- Sem testes de compilacao, execucao ou carga neste ambiente; relatar log e divergencias para correcao.
