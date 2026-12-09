@@ -332,8 +332,8 @@ float AShadowArena::OutsideDamageAtTime(float Seconds)
 
 float AShadowArena::GetMatchSeconds() const
 {
-    if (GetNetMode()==NM_Client)
-        if (const AShadowGameState* State=GetWorld()->GetGameState<AShadowGameState>())
+    if (const AShadowGameState* State=GetWorld()->GetGameState<AShadowGameState>())
+        if (GetNetMode()==NM_Client || State->GetSnapshot().Phase==EShadowMatchPhase::Finished)
             return State->GetSnapshot().MatchSeconds;
     return bBuilt && GetWorld() ? FMath::Max(0.f,GetWorld()->GetTimeSeconds()-MatchStartTime) : 0.f;
 }
