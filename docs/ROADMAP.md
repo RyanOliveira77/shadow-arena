@@ -65,3 +65,10 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [x] Sandbox de movimentacao replicada, separado de combate offline.
 - [ ] Compilar e validar com duas instancias UE 5.8, entrada e saida, classes e movimento.
 - [ ] Inicio de partida autoritativo para todos os jogadores prontos, spawn na arena e replicacao dos atores e combate.
+
+## v0.1.5
+- [x] Inicio PvP LAN com 2-8 humanos prontos, reserva de spawn e arena procedural.
+- [x] RPCs de combate, estado de heroi replicado, HUD e ultimo sobrevivente em rede (codigo, teste pendente).
+- [ ] Compilar e validar duas instancias, latencia, colisao, mira e desconexao.
+- [ ] Replicar monstros, baus, loot e bots; sincronizar abertura e coleta sem duplicacao.
+- [ ] Melhorar seguranca, interface, partida de retorno e matchmaking.
