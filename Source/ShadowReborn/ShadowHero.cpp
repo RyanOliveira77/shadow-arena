@@ -2,6 +2,7 @@
 #include "ShadowGameMode.h"
 #include "ShadowArena.h"
 #include "ShadowLoot.h"
+#include "ShadowTrainingTarget.h"
 #include "ShadowLegendaryChest.h"
 #include "EngineUtils.h"
 #include "Camera/CameraComponent.h"
@@ -140,6 +141,11 @@ void AShadowHero::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction(TEXT("ResetTraining"), IE_Pressed, this, &AShadowHero::ResetTraining);
     Input->BindAction(TEXT("CollectLoot"), IE_Pressed, this, &AShadowHero::CollectLoot);
     Input->BindAction(TEXT("DrinkPotion"), IE_Pressed, this, &AShadowHero::DrinkPotion);
+    Input->BindAction(TEXT("ChooseKnight"), IE_Pressed, this, &AShadowHero::ChooseKnight);
+    Input->BindAction(TEXT("ChooseFighter"), IE_Pressed, this, &AShadowHero::ChooseFighter);
+    Input->BindAction(TEXT("ChooseAssassin"), IE_Pressed, this, &AShadowHero::ChooseAssassin);
+    Input->BindAction(TEXT("ChooseMage"), IE_Pressed, this, &AShadowHero::ChooseMage);
+    Input->BindAction(TEXT("ChooseArcher"), IE_Pressed, this, &AShadowHero::ChooseArcher);
 }
 
 void AShadowHero::MoveForward(float Value)
@@ -162,7 +168,7 @@ void AShadowHero::MoveRight(float Value)
 
 bool AShadowHero::CanMove() const
 {
-    return Health > 0.f && !bAttacking && GetWorld()->GetTimeSeconds() >= DodgeEnds;
+    return bClassSelected && Health > 0.f && !IsStunned() && !bAttacking && GetWorld()->GetTimeSeconds() >= DodgeEnds;
 }
 
 bool AShadowHero::CanAct() const
@@ -179,7 +185,7 @@ bool AShadowHero::SpendStamina(float Cost)
 }
 
 void AShadowHero::TryCombatJump() { if (CanAct()) Jump(); }
-void AShadowHero::StartSprint() { if (Health > 0.f) bSprinting = true; RefreshSpeed(); }
+void AShadowHero::StartSprint() { if (bClassSelected && Health > 0.f && !IsStunned()) bSprinting = true; RefreshSpeed(); }
 void AShadowHero::StopSprint() { bSprinting = false; RefreshSpeed(); }
 
 void AShadowHero::RefreshSpeed()
@@ -187,6 +193,7 @@ void AShadowHero::RefreshSpeed()
     GetCharacterMovement()->bOrientRotationToMovement = !bGuarding;
     GetCharacterMovement()->MaxWalkSpeed = bGuarding ? WalkSpeed*0.48f :
         (bSprinting && Stamina > 0.f ? SprintSpeed : WalkSpeed);
+    if (GetWorld() && GetWorld()->GetTimeSeconds()<SlowedUntil) GetCharacterMovement()->MaxWalkSpeed *= .65f;
 }
 
 void AShadowHero::FaceCamera()
@@ -206,13 +213,13 @@ void AShadowHero::StopGuard() { bGuarding = false; RefreshSpeed(); }
 
 void AShadowHero::Dodge()
 {
-    if (!CanAct() || !SpendStamina(24.f)) return;
+    if (!CanAct() || !SpendStamina(ClassData().DodgeCost)) return;
     FVector Direction = GetLastMovementInputVector().GetSafeNormal2D();
     if (Direction.IsNearlyZero()) Direction = GetActorForwardVector();
     SetActorRotation(FRotator(0.f,Direction.Rotation().Yaw,0.f));
     DodgeEnds = GetWorld()->GetTimeSeconds() + 0.28f;
     GetCharacterMovement()->StopMovementImmediately();
-    LaunchCharacter(Direction * 1050.f, true, false);
+    LaunchCharacter(Direction * ClassData().DodgeSpeed, true, false);
 }
 
 void AShadowHero::BasicAttack()
@@ -226,10 +233,11 @@ void AShadowHero::BasicAttack()
     }
     if (!CanAct() || !SpendStamina(8.f)) return;
     ComboStep = Now <= ComboExpires && ComboStep < 3 ? ComboStep + 1 : 1;
-    const float Damage[] = {24.f,30.f,42.f};
-    const float Durations[] = {0.42f,0.48f,0.64f};
+    const auto& Data=ClassData();
     AttackStyle = ComboStep-1;
-    BeginAttack(Damage[ComboStep-1],155.f,62.f,0.16f,Durations[ComboStep-1]);
+    PendingStun=PendingSlow=0.f;
+    bSingleTarget=Data.bRanged;
+    BeginAttack(Data.BasicDamage[ComboStep-1],Data.BasicReach,Data.BasicRadius,Data.BasicWindup,Data.BasicDuration+(ComboStep==3?.13f:0.f));
     ComboExpires = AttackEnds + 0.50f;
 }
 
@@ -246,19 +254,23 @@ float AShadowHero::GetSkillCooldown(int32 Index) const
 
 void AShadowHero::UseSkill(int32 Index)
 {
-    static const float Costs[] = {16.f,20.f,14.f,30.f};
-    static const float Cooldowns[] = {4.f,6.f,5.f,12.f};
-    static const float Damage[] = {44.f,55.f,36.f,80.f};
-    static const float Reach[] = {170.f,245.f,115.f,190.f};
-    static const float Radius[] = {100.f,45.f,65.f,125.f};
-    static const float Windups[] = {0.22f,0.25f,0.16f,0.42f};
-    static const float Durations[] = {0.65f,0.72f,0.50f,1.05f};
-    if (Index < 0 || Index >= 4 || !CanAct() || GetSkillCooldown(Index) > 0.f || !SpendStamina(Costs[Index])) return;
-    NextSkill[Index] = GetWorld()->GetTimeSeconds() + Cooldowns[Index];
-    ComboStep = 0;
-    bComboQueued = false;
-    AttackStyle = Index+3;
-    BeginAttack(Damage[Index],Reach[Index],Radius[Index],Windups[Index],Durations[Index]);
+    if (Index<0 || Index>=4 || !CanAct() || GetSkillCooldown(Index)>0.f) return;
+    const FShadowSkill& Skill=ClassData().Skills[Index];
+    if (!SpendStamina(Skill.Cost)) return;
+    NextSkill[Index]=GetWorld()->GetTimeSeconds()+Skill.Cooldown;
+    ComboStep=0;
+    bComboQueued=false;
+    AttackStyle=Index+3;
+    PendingStun=Skill.Stun;
+    PendingSlow=Skill.Slow;
+    bSingleTarget=Skill.bSingleTarget;
+    if (Index==1 && (HeroClass==EShadowHeroClass::Knight || HeroClass==EShadowHeroClass::Assassin))
+    {
+        FaceCamera();
+        FHitResult Block;
+        AddActorWorldOffset(GetActorForwardVector()*90.f,true,&Block);
+    }
+    BeginAttack(Skill.Damage,Skill.Reach,Skill.Radius,Skill.Windup,Skill.Duration);
 }
 
 void AShadowHero::BeginAttack(float Damage,float Reach,float Radius,float Windup,float Duration)
@@ -278,7 +290,8 @@ void AShadowHero::BeginAttack(float Damage,float Reach,float Radius,float Windup
 void AShadowHero::ResolveHit()
 {
     const FVector Start = GetActorLocation();
-    const FVector End = Start + GetActorForwardVector()*PendingReach;
+    const FVector Aim=ClassData().bRanged && Controller?Controller->GetControlRotation().Vector():GetActorForwardVector();
+    const FVector End = Start + Aim*PendingReach;
     FCollisionObjectQueryParams Objects;
     Objects.AddObjectTypesToQuery(ECC_Pawn);
     FCollisionQueryParams Params;
@@ -286,9 +299,13 @@ void AShadowHero::ResolveHit()
     TArray<FHitResult> Hits;
     GetWorld()->SweepMultiByObjectType(Hits,Start,End,FQuat::Identity,Objects,
         FCollisionShape::MakeSphere(PendingRadius),Params);
+    Hits.Sort([Start](const FHitResult& A,const FHitResult& B)
+    {
+        return FVector::DistSquared(Start,A.ImpactPoint)<FVector::DistSquared(Start,B.ImpactPoint);
+    });
     UpdateFogDebuff();
     const float ZoneMultiplier=GetFogDamageMultiplier();
-    const float EquippedDamage=PendingDamage*(1.f+AShadowLoot::WeaponBonus(WeaponTier));
+    const float EquippedDamage=PendingDamage*(1.f+AShadowLoot::WeaponBonus(WeaponTier))*(HeroClass==EShadowHeroClass::Mage && AttackStyle>=3?1.15f:1.f);
     TSet<AActor*> Damaged;
     for (const FHitResult& Hit : Hits)
     {
@@ -302,7 +319,16 @@ void AShadowHero::ResolveHit()
         Sight.AddIgnoredActor(Target);
         if (GetWorld()->LineTraceSingleByChannel(Wall,Start,Target->GetActorLocation(),ECC_Visibility,Sight)) continue;
         Damaged.Add(Target);
-        UGameplayStatics::ApplyDamage(Target,EquippedDamage*ZoneMultiplier,GetController(),this,UDamageType::StaticClass());
+        float Passive=1.f;
+        if (HeroClass==EShadowHeroClass::Assassin && FVector::DotProduct(Target->GetActorForwardVector(),(Start-Target->GetActorLocation()).GetSafeNormal2D())<-.5f) Passive=1.3f;
+        if (HeroClass==EShadowHeroClass::Archer && FVector::DistSquared2D(Start,Target->GetActorLocation())>=FMath::Square(800.f)) Passive=1.2f;
+        const float Dealt=UGameplayStatics::ApplyDamage(Target,EquippedDamage*ZoneMultiplier*Passive,GetController(),this,UDamageType::StaticClass());
+        if (Dealt>0.f)
+        {
+            if (AShadowTrainingTarget* Monster=Cast<AShadowTrainingTarget>(Target)) Monster->ApplyControl(PendingStun,PendingSlow);
+            else if (AShadowHero* Other=Cast<AShadowHero>(Target)) Other->ApplyControl(PendingStun,PendingSlow);
+        }
+        if (bSingleTarget) break;
     }
     DrawDebugLine(GetWorld(),Start,End,FColor::Yellow,false,0.15f,0,3.f);
 }
@@ -311,6 +337,8 @@ void AShadowHero::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     const float Now = GetWorld()->GetTimeSeconds();
+    if (!bClassSelected) return;
+    RefreshSpeed();
     if (Health <= 0.f) { UpdatePrototypePose(DeltaSeconds,Now); return; }
     UpdateFogDebuff();
     if (bGuarding)
@@ -324,7 +352,7 @@ void AShadowHero::Tick(float DeltaSeconds)
     }
     else if (Now >= RegenAt)
     {
-        Stamina = FMath::Min(100.f,Stamina+20.f*DeltaSeconds);
+        Stamina = FMath::Min(100.f,Stamina+ClassData().Regen*DeltaSeconds);
     }
     if (bAttacking)
     {
@@ -343,18 +371,18 @@ void AShadowHero::Tick(float DeltaSeconds)
 float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
     AController* EventInstigator,AActor* DamageCauser)
 {
-    if (Health <= 0.f || DamageAmount <= 0.f || GetWorld()->GetTimeSeconds() < DodgeEnds) return 0.f;
+    if (!bClassSelected || Health <= 0.f || DamageAmount <= 0.f || GetWorld()->GetTimeSeconds() < DodgeEnds) return 0.f;
     float Actual = DamageAmount;
     if (bGuarding && IsValid(DamageCauser))
     {
         const FVector Direction=(DamageCauser->GetActorLocation()-GetActorLocation()).GetSafeNormal2D();
         if (FVector::DotProduct(GetActorForwardVector(),Direction) >= 0.35f)
         {
-            if (SpendStamina(DamageAmount*0.5f)) Actual *= 0.20f;
+            if (SpendStamina(DamageAmount*0.5f)) Actual *= ClassData().GuardMultiplier;
             else StopGuard();
         }
     }
-    Actual *= 1.f-AShadowLoot::ArmorReduction(ArmorTier);
+    Actual *= (1.f-AShadowLoot::ArmorReduction(ArmorTier))*ClassData().DamageTakenMultiplier;
     Actual = FMath::Min(Health,Actual);
     Health -= Actual;
     HurtUntil = GetWorld()->GetTimeSeconds()+0.16f;
@@ -372,7 +400,9 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
 void AShadowHero::ResetTraining()
 {
     if (Health > 0.f) return;
-    Health=Stamina=100.f;
+    Health=MaxHealth;
+    Stamina=100.f;
+    StunnedUntil=SlowedUntil=NextControlAt=0.f;
     WeaponTier=ArmorTier=PotionCount=0;
     NextPotionAt=0.f;
     ClearFogDebuff();
@@ -534,8 +564,50 @@ float AShadowHero::GetPotionCooldown() const
 
 void AShadowHero::DrinkPotion()
 {
-    if (!HasAuthority() || !CanAct() || PotionCount<=0 || Health>=100.f || GetPotionCooldown()>0.f) return;
+    if (!HasAuthority() || !CanAct() || PotionCount<=0 || Health>=MaxHealth || GetPotionCooldown()>0.f) return;
     --PotionCount;
-    Health=FMath::Min(100.f,Health+35.f);
+    Health=FMath::Min(MaxHealth,Health+35.f);
     NextPotionAt=GetWorld()->GetTimeSeconds()+8.f;
+}
+
+void AShadowHero::ChooseKnight(){ SelectClass(EShadowHeroClass::Knight); }
+void AShadowHero::ChooseFighter(){ SelectClass(EShadowHeroClass::Fighter); }
+void AShadowHero::ChooseAssassin(){ SelectClass(EShadowHeroClass::Assassin); }
+void AShadowHero::ChooseMage(){ SelectClass(EShadowHeroClass::Mage); }
+void AShadowHero::ChooseArcher(){ SelectClass(EShadowHeroClass::Archer); }
+
+void AShadowHero::SelectClass(EShadowHeroClass NewClass)
+{
+    if (!HasAuthority() || bClassSelected) return;
+    HeroClass=NewClass;
+    const auto& Data=ClassData();
+    MaxHealth=Health=Data.Health;
+    WalkSpeed=Data.Walk;
+    SprintSpeed=Data.Sprint;
+    bClassSelected=true;
+    Shield->SetVisibility(HeroClass==EShadowHeroClass::Knight);
+    Sword->SetVisibility(HeroClass!=EShadowHeroClass::Fighter);
+    if (HeroClass==EShadowHeroClass::Assassin) Sword->SetRelativeScale3D(FVector(.50,.08,.06));
+    if (HeroClass==EShadowHeroClass::Mage) Sword->SetRelativeScale3D(FVector(1.5,.10,.10));
+    if (HeroClass==EShadowHeroClass::Archer) Sword->SetRelativeScale3D(FVector(.1,.12,1.25));
+    RefreshSpeed();
+    if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->BeginSelectedMatch();
+}
+
+bool AShadowHero::IsStunned() const
+{
+    return GetWorld() && GetWorld()->GetTimeSeconds()<StunnedUntil;
+}
+
+void AShadowHero::ApplyControl(float Stun,float Slow)
+{
+    if (!HasAuthority() || Health<=0.f || (!FMath::IsNearlyZero(Stun) && Stun<0.f)) return;
+    const float Now=GetWorld()->GetTimeSeconds();
+    if (Slow>0.f) SlowedUntil=FMath::Max(SlowedUntil,Now+Slow);
+    if (Stun<=0.f || Now<NextControlAt) return;
+    StunnedUntil=Now+FMath::Min(1.5f,Stun);
+    NextControlAt=StunnedUntil+1.5f;
+    bAttacking=bHitPending=bComboQueued=bSprinting=false;
+    StopGuard();
+    GetCharacterMovement()->StopMovementImmediately();
 }
