@@ -690,7 +690,14 @@ void AShadowHero::MenuConfirm()
 {
     if (GetNetMode()!=NM_Standalone)
     {
-        if (AShadowPlayerController* PC=Cast<AShadowPlayerController>(GetController())) PC->ServerToggleLobbyReady();
+        if (AShadowPlayerController* PC=Cast<AShadowPlayerController>(GetController()))
+        {
+            const AShadowGameState* State=GetWorld()->GetGameState<AShadowGameState>();
+            if (State && State->GetSnapshot().Phase==EShadowMatchPhase::Finished)
+                PC->ServerRequestRematch();
+            else if (!State || State->GetSnapshot().Phase==EShadowMatchPhase::Waiting)
+                PC->ServerToggleLobbyReady();
+        }
         return;
     }
     if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->MenuConfirm();
