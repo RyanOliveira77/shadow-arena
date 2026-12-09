@@ -30,3 +30,16 @@ Eliminados nao ressurgem. O servidor tenta mudar a camera para um sobrevivente; 
 - Confirmar morte sem respawn, vencedor em ambas as telas, saida durante partida e bloqueio de nova entrada.
 - Testar offline separadamente com 1 jogador, Standalone, 9 bots e baus comuns/raros/lendario.
 - Sem testes de compilacao, execucao ou carga neste ambiente; relatar log e divergencias para correcao.
+
+
+## v0.1.6 — PvPvE e loot replicado
+Substitui a limitacao de PvE ausente da v0.1.5. O servidor usa a mesma rotina de spawn de monstros do modo offline (25 pontos candidatos, dois bosses e seis elites). Pontos ocupados sao descartados. Baus: metas de 24 comuns, 8 raros e 1 lendario, sujeitos a validacao do piso e colisao. IA, dano, morte, respawn dos comuns, abertura dos baus e criacao/coleta/expiracao de loot sao autoritativos. O estado de abertura e tier do bau, rank, HP e preparacao de ataque de monstros, e tipo/tier do loot sao replicados. O cliente atualiza os visuais por RepNotify e usa o relogio do servidor. HUD mostra contagens, equipamento, pocao, inimigo proximo e minimapa. G abre ou coleta; 1 usa pocao. Abertura reserva o bau antes de gerar o item, e coleta usa a verificacao de proximidade e destruicao no servidor.
+
+### Teste de aceite (pendente)
+- Compilar v0.1.6 na UE 5.8. Iniciar 2 jogadores LAN e conferir mapa, colisao, HUD e contagem real de baus.
+- Jogadores encontram o mesmo bau. Apertar G simultaneamente: apenas uma recompensa. Ambos veem tampa aberta. Repetir G para coletar: somente um recebe o mesmo item; o outro ve o desaparecimento.
+- Confirmar tiers de baus e loot, limite de 3 pocoes, melhoria somente de equipamento superior e reducao de HP/ataque conforme equipamentos.
+- Atacar o mesmo monstro de ambos os lados: HP consistente, ataque anunciado, XP ao autor do golpe final e drop unico (boss gera dois itens). Comum reaparece apos 60s se ponto livre; elite e boss nao reaparecem.
+- Confirmar expiração do loot apos 90s no servidor, sem item fantasma no cliente; derrotado PvP solta equipamento e pocoes, sem respawn.
+- Confirmar modo offline com bots continua funcionando. Testar desconexao e vitoria no PvPvE.
+- Ainda sem bots LAN, senha ou matchmaking. Replicacao e desempenho precisam de validacao em execucao; nenhum build/teste UE foi executado neste ambiente.
