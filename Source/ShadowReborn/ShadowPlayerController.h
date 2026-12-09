@@ -3,11 +3,34 @@
 #include "GameFramework/PlayerController.h"
 #include "ShadowPlayerController.generated.h"
 
+class FSocket;
+
+struct FShadowLanRoom
+{
+    FString Address;
+    int32 Humans=0;
+    int32 FillTarget=10;
+    bool bProtected=false;
+};
+
+enum class EShadowCodeEntry : uint8 { None, Host, Join };
+
 UCLASS()
 class SHADOWREBORN_API AShadowPlayerController : public APlayerController
 {
     GENERATED_BODY()
 public:
+    virtual void Tick(float DeltaSeconds) override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+    virtual bool InputKey(const FInputKeyParams& Params) override;
+    void StartRoomSearch();
+    void StopRoomSearch();
+    const TArray<FShadowLanRoom>& GetDiscoveredRooms() const { return Rooms; }
+    int32 GetSelectedRoomIndex() const { return SelectedRoom; }
+    const FString& GetRoomBrowserStatus() const { return BrowserStatus; }
+    EShadowCodeEntry GetCodeEntry() const { return CodeEntry; }
+    int32 GetCodeLength() const { return TypedCode.Len(); }
+
     UFUNCTION(Server,Reliable)
     void ServerSelectLobbyClass(int32 Index);
     UFUNCTION(Server,Reliable)
@@ -29,4 +52,21 @@ private:
     void HostWithCode(const FString& Code);
     void JoinWithCode(const FString& Address,const FString& Code);
     double NextLobbyRequest=0.0;
+    FSocket* DiscoverySocket=nullptr;
+    TArray<FShadowLanRoom> Rooms;
+    FString SearchNonce;
+    FString BrowserStatus;
+    FString TypedCode;
+    FString PendingJoinAddress;
+    EShadowCodeEntry CodeEntry=EShadowCodeEntry::None;
+    int32 SelectedRoom=0;
+    double SearchEnds=0.0;
+    double NextProbeAt=0.0;
+    bool bAdvertiseAttempted=false;
+    bool bBrowserWasOpen=false;
+    void CloseDiscoverySocket();
+    void TickLanDiscovery();
+    void SendRoomProbe();
+    void JoinSelectedRoom();
+    bool IsRoomBrowserOpen() const;
 };
