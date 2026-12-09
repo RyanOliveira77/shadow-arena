@@ -11,7 +11,7 @@ AShadowLoot::AShadowLoot()
     PrimaryActorTick.bCanEverTick=false;
     bReplicates=true;
     SetReplicateMovement(true);
-    NetCullDistanceSquared=FMath::Square(10000.f);
+    SetNetCullDistanceSquared(FMath::Square(10000.f));
     Mesh=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LootMesh"));
     SetRootComponent(Mesh);
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
