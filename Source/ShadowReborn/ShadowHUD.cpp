@@ -70,12 +70,15 @@ void AShadowHUD::DrawHUD()
                 DrawLine(P.X,P.Y,Q.X,Q.Y,FLinearColor(.85f,.9f,1.f),2.f);
         }
         const bool bOutside=Arena->IsOutsideSafeZone(Hero->GetActorLocation());
-        const float DamagePercent=Arena->GetOutgoingDamageMultiplier(Hero->GetActorLocation())*100.f;
+        const float DamagePercent=Hero->GetFogDamageMultiplier()*100.f;
+        const float DebuffRemaining=Hero->GetFogDebuffRemaining();
         const int32 Seconds=FMath::CeilToInt(FMath::Max(0.f,AShadowArena::ClosingSeconds-Arena->GetMatchSeconds()));
         DrawText(FString::Printf(TEXT("Zona: %02d:%02d"),Seconds/60,Seconds%60),FLinearColor::White,MX,MY+Side+6.f);
-        DrawText(FString::Printf(TEXT("Dano: %.0f%%"),DamagePercent),bOutside?FLinearColor(1.f,.45f,.2f):FLinearColor::White,MX,MY+Side+25.f);
+        DrawText(FString::Printf(TEXT("Dano: %.0f%%"),DamagePercent),(bOutside || DebuffRemaining>0.f)?FLinearColor(1.f,.45f,.2f):FLinearColor::White,MX,MY+Side+25.f);
         if (bOutside)
             DrawText(TEXT("FORA DA ZONA - DANO REDUZIDO"),FLinearColor(1.f,.45f,.2f),24.f,102.f);
+        else if (DebuffRemaining>0.f)
+            DrawText(FString::Printf(TEXT("NEVOA: debuff %.1fs restantes"),DebuffRemaining),FLinearColor(1.f,.45f,.2f),24.f,102.f);
         Marker(Local,FLinearColor(.2f,.9f,1.f),6.f);
         for (TActorIterator<AShadowTrainingTarget> Enemy(GetWorld());Enemy;++Enemy)
             if (Enemy->Health>0.f) Marker(Arena->GetActorTransform().InverseTransformPosition(Enemy->GetActorLocation()),FLinearColor(.95f,.2f,.15f),4.f);
