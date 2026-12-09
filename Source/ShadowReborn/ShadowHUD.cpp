@@ -33,7 +33,12 @@ void AShadowHUD::DrawHUD()
             DrawText(FString::Printf(TEXT("Vencedor: %s"),MatchData->WinnerName.IsEmpty()?TEXT("Nenhum"):*MatchData->WinnerName),
                 FLinearColor::White,W*.29f,H*.43f);
             DrawText(FString::Printf(TEXT("Suas eliminacoes: %d"),Hero->Eliminations),FLinearColor::White,W*.29f,H*.51f);
-            DrawText(GetWorld()->GetNetMode()==NM_ListenServer?TEXT("[ENTER] Retornar todos ao lobby"):TEXT("Aguarde o anfitriao iniciar a revanche."),
+            if (MatchData->bDedicatedRoom && PublicState)
+            {
+                const int32 Remaining=FMath::Max(0,FMath::CeilToInt(MatchData->DedicatedResetTime-static_cast<float>(PublicState->GetServerWorldTimeSeconds())));
+                DrawText(FString::Printf(TEXT("Retorno automatico ao lobby em %ds"),Remaining),Gold,W*.29f,H*.62f);
+            }
+            else DrawText(GetWorld()->GetNetMode()==NM_ListenServer?TEXT("[ENTER] Retornar todos ao lobby"):TEXT("Aguarde o anfitriao iniciar a revanche."),
                 Gold,W*.29f,H*.62f);
             DrawText(TEXT("[ESC] Sair da sala"),FLinearColor::White,W*.29f,H*.70f);
             return;
@@ -124,7 +129,7 @@ void AShadowHUD::DrawHUD()
         const FLinearColor Gold(1.f,.8f,.35f);
         const float PanelWidth=FMath::Min(470.f,Canvas->SizeX*.65f);
         DrawRect(FLinearColor(.025f,.025f,.04f,.87f),16,16,PanelWidth,390);
-        DrawText(TEXT("SHADOW REBORN - SALA LAN"),Gold,28,28,nullptr,1.15f);
+        DrawText(MatchData && MatchData->bDedicatedRoom?TEXT("SHADOW REBORN - SERVIDOR DEDICADO"):TEXT("SHADOW REBORN - SALA LAN"),Gold,28,28,nullptr,1.15f);
         if (PublicState)
         {
             int32 Total=0,Ready=0;
@@ -157,9 +162,10 @@ void AShadowHUD::DrawHUD()
         const int32 Humans=PublicState?PublicState->PlayerArray.Num():0;
         const FString FillText=Fill==0?TEXT("Somente humanos"):FString::Printf(TEXT("Meta: %d competidores | %d bots previstos"),Fill,FMath::Max(0,Fill-Humans));
         DrawText(FillText,Gold,28,298,nullptr,.9f);
-        DrawText(GetWorld()->GetNetMode()==NM_ListenServer?TEXT("Anfitriao: setas esquerda/direita mudam a meta"):
+        DrawText(MatchData && MatchData->bDedicatedRoom?TEXT("Meta definida pelo servidor"):
+            GetWorld()->GetNetMode()==NM_ListenServer?TEXT("Anfitriao: setas esquerda/direita mudam a meta"):
             TEXT("O anfitriao escolhe a quantidade de competidores"),FLinearColor::White,28,320,nullptr,.85f);
-        DrawText(TEXT("Minimo 2 humanos; todos prontos iniciam."),FLinearColor::White,28,342,nullptr,.85f);
+        DrawText(FString::Printf(TEXT("Minimo %d humanos; todos prontos iniciam."),MatchData?MatchData->MinimumHumans:2),FLinearColor::White,28,342,nullptr,.85f);
         DrawText(MatchData && MatchData->bRoomProtected?TEXT("Sala com codigo de acesso | LAN"):TEXT("Sala aberta por IP | LAN"),
             FLinearColor::White,28,364,nullptr,.85f);
         return;
