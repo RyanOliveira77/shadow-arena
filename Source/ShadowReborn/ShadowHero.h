@@ -12,6 +12,7 @@ class UInputComponent;
 class USceneComponent;
 class UDamageType;
 class AShadowLoot;
+class AShadowLegendaryChest;
 
 UCLASS()
 class SHADOWREBORN_API AShadowHero : public ACharacter
@@ -61,6 +62,7 @@ public:
     float GetPotionCooldown() const;
     bool CanReceiveLoot(const AShadowLoot* Item) const;
     AShadowLoot* FindNearbyLoot() const;
+    AShadowLegendaryChest* FindNearbyChest() const;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Progression")
     int32 HeroLevel=1;
