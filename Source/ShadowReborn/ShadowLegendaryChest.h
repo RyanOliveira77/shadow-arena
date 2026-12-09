@@ -14,6 +14,11 @@ class SHADOWREBORN_API AShadowLegendaryChest : public AActor
     GENERATED_BODY()
 public:
     AShadowLegendaryChest();
+    virtual void BeginPlay() override;
+    void InitializeChest(int32 NewTier);
+    int32 GetChestTier() const { return ChestTier; }
+    FString GetChestName() const;
+    FLinearColor GetChestColor() const;
     bool CanInteract(const AShadowHero* Hero) const;
     bool TryOpen(AShadowHero* Hero);
     UFUNCTION(BlueprintPure, Category="Loot")
@@ -34,4 +39,7 @@ private:
     TObjectPtr<UPointLightComponent> Glow;
     UPROPERTY(VisibleInstanceOnly, Category="Loot")
     bool bOpened=false;
+    UPROPERTY(VisibleInstanceOnly, Category="Loot")
+    int32 ChestTier=5;
+    void ApplyAppearance();
 };
