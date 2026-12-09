@@ -23,6 +23,9 @@ public:
     static constexpr float MinOutsideDamage = .20f;
     static float RadiusAtTime(float Seconds);
     static float OutsideDamageAtTime(float Seconds);
+    // Shared spatial rule: the boundary itself belongs to the safe zone.
+    static bool IsOutsideRadius(const FVector& Offset,float Radius);
+    static float DamageMultiplierAtPosition(const FVector& Offset,float Seconds);
     float GetMatchSeconds() const;
     void ResetMatchClock();
     float GetSafeRadius() const;

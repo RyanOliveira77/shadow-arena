@@ -564,7 +564,7 @@ void AShadowHero::ClearFogDebuff()
 
 float AShadowHero::GetFogDebuffRemaining() const
 {
-    return !bInFog && GetWorld() ? FMath::Max(0.f,FogDebuffExpires-CombatClock()) : 0.f;
+    return 0.f; // No lingering penalty inside the circle.
 }
 
 void AShadowHero::UpdateFogDebuff()
@@ -574,27 +574,12 @@ void AShadowHero::UpdateFogDebuff()
     const AShadowArena* Arena=Mode ? Mode->GetActiveArena() : nullptr;
     if (!IsValid(Arena)) { ClearFogDebuff(); return; }
 
-    const float Now=GetWorld()->GetTimeSeconds();
-    const bool bOutside=Arena->IsOutsideSafeZone(GetActorLocation());
-    if (bOutside)
-    {
-        bInFog=true;
-        FogDamageMultiplier=Arena->GetOutgoingDamageMultiplier(GetActorLocation());
-        FogDebuffExpires=0.f;
-        return;
-    }
-    if (bInFog)
-    {
-        bInFog=false;
-        // Preserve the penalty at exit, independently of the match clock.
-        FogDamageMultiplier=AShadowArena::OutsideDamageAtTime(Arena->GetMatchSeconds());
-        FogDebuffExpires=Now+FMath::Max(0.f,FogDebuffDuration);
-    }
-    if (Now>=FogDebuffExpires)
-    {
-        FogDamageMultiplier=1.f;
-        FogDebuffExpires=0.f;
-    }
+    // Only the attacker's current position matters. No health or stamina loss.
+    const FVector Position=GetActorLocation();
+    if (!Arena->IsOutsideSafeZone(Position)) { ClearFogDebuff(); return; }
+    bInFog=true;
+    FogDamageMultiplier=Arena->GetOutgoingDamageMultiplier(Position);
+    FogDebuffExpires=0.f;
 }
 
 bool AShadowHero::CanReceiveLoot(const AShadowLoot* Item) const

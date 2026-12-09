@@ -64,8 +64,9 @@ void AShadowHUD::DrawHUD()
             DrawText(FString::Printf(TEXT("%s: %s"),Keys[I],*Status),Gold,24+I*110.f,Y+55,nullptr,.9f);
         }
         DrawText(TEXT("LMB ataque | RMB guarda | G coletar | 1 pocao | 2-5 evoluir"),FLinearColor::White,24,Y+82,nullptr,.9f);
-        DrawText(FString::Printf(TEXT("Dano atual: %.0f%%"),Hero->GetFogDamageMultiplier()*100.f),
-            Hero->GetFogDamageMultiplier()<1.f?FLinearColor(1.f,.4f,.2f):FLinearColor::White,24,96);
+        const bool bOutside=Hero->IsInFog();
+        DrawText(FString::Printf(TEXT("%s | Dano causado: %.0f%%"),bOutside?TEXT("FORA DA ZONA"):TEXT("ZONA SEGURA"),Hero->GetFogDamageMultiplier()*100.f),
+            bOutside?FLinearColor(1.f,.65f,.25f):FLinearColor::White,24,96);
         DrawText(FString::Printf(TEXT("Baus fechados: %d comuns | %d raros | %d lendarios"),
             MatchData->CommonChests,MatchData->RareChests,MatchData->LegendaryChests),Gold,24,120,nullptr,.9f);
         DrawText(FString::Printf(TEXT("Arma: %s | Armadura: %s | Pocoes: %d"),*AShadowLoot::TierName(Hero->WeaponTier),
@@ -426,14 +427,13 @@ void AShadowHUD::DrawHUD()
         }
         const bool bOutside=Arena->IsOutsideSafeZone(Hero->GetActorLocation());
         const float DamagePercent=Hero->GetFogDamageMultiplier()*100.f;
-        const float DebuffRemaining=Hero->GetFogDebuffRemaining();
         const int32 Seconds=FMath::CeilToInt(FMath::Max(0.f,AShadowArena::ClosingSeconds-Arena->GetMatchSeconds()));
         DrawText(FString::Printf(TEXT("Zona: %02d:%02d"),Seconds/60,Seconds%60),FLinearColor::White,MX,MY+Side+6.f);
-        DrawText(FString::Printf(TEXT("Dano: %.0f%%"),DamagePercent),(bOutside || DebuffRemaining>0.f)?FLinearColor(1.f,.45f,.2f):FLinearColor::White,MX,MY+Side+25.f);
+        DrawText(FString::Printf(TEXT("Dano causado: %.0f%%"),DamagePercent),bOutside?FLinearColor(1.f,.65f,.25f):FLinearColor::White,MX,MY+Side+25.f);
         if (bOutside)
-            DrawText(TEXT("FORA DA ZONA - DANO REDUZIDO"),FLinearColor(1.f,.45f,.2f),24.f,102.f);
-        else if (DebuffRemaining>0.f)
-            DrawText(FString::Printf(TEXT("NEVOA: debuff %.1fs restantes"),DebuffRemaining),FLinearColor(1.f,.45f,.2f),24.f,102.f);
+            DrawText(TEXT("FORA DA ZONA - APENAS ATAQUE REDUZIDO"),FLinearColor(1.f,.65f,.25f),24.f,102.f);
+        else
+            DrawText(TEXT("ZONA SEGURA"),FLinearColor::White,24.f,102.f);
         for (TActorIterator<AShadowLegendaryChest> ChestIt(GetWorld());ChestIt;++ChestIt)
         {
             const AShadowLegendaryChest* Nearby=*ChestIt;

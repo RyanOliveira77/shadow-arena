@@ -5,11 +5,9 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkyLightComponent.h"
-#include "Components/ExponentialHeightFogComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/SkyLight.h"
 #include "Engine/PointLight.h"
-#include "Engine/ExponentialHeightFog.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -119,7 +117,7 @@ void AShadowArena::BuildArena()
     LayoutOffset=FVector::ZeroVector;
     BuildOuterDistricts();
     BuildLighting();
-    ColorMesh(ZoneRing,FLinearColor(.22f,.42f,.68f));
+    ColorMesh(ZoneRing,FLinearColor(.85f,.52f,.15f));
     UpdateZoneRing();
 }
 
@@ -287,15 +285,8 @@ void AShadowArena::BuildLighting()
             Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
             Sky->GetLightComponent()->SetIntensity(.7f);
         }
-    bool bHasFog=false;
-    for (TActorIterator<AExponentialHeightFog> It(World);It;++It) { bHasFog=true; break; }
-    if (!bHasFog)
-        if (AExponentialHeightFog* Fog=World->SpawnActor<AExponentialHeightFog>(GetActorLocation(),FRotator::ZeroRotator))
-        {
-            Fog->GetComponent()->SetFogDensity(.004f);
-            Fog->GetComponent()->SetStartDistance(1500.f);
-            Fog->GetComponent()->SetFogInscatteringColor(FLinearColor(.42f,.45f,.49f));
-        }
+    // No atmospheric fog while the visibility issue is investigated.
+    // The zone is communicated by its ground boundary and HUD instead.
     for (float X : {-850.f,850.f})
         for (float Y : {-850.f,850.f})
             if (APointLight* Light=World->SpawnActor<APointLight>(GetActorTransform().TransformPosition(FVector(X,Y,260)),FRotator::ZeroRotator))
@@ -353,6 +344,16 @@ float AShadowArena::OutsideDamageAtTime(float Seconds)
     return FMath::Clamp(FMath::Lerp(1.f,MinOutsideDamage,Seconds/ClosingSeconds),MinOutsideDamage,1.f);
 }
 
+bool AShadowArena::IsOutsideRadius(const FVector& Offset,float Radius)
+{
+    return Offset.SizeSquared2D()>FMath::Square(Radius);
+}
+
+float AShadowArena::DamageMultiplierAtPosition(const FVector& Offset,float Seconds)
+{
+    return IsOutsideRadius(Offset,RadiusAtTime(Seconds)) ? OutsideDamageAtTime(Seconds) : 1.f;
+}
+
 float AShadowArena::GetMatchSeconds() const
 {
     if (const AShadowGameState* State=GetWorld()->GetGameState<AShadowGameState>())
@@ -367,12 +368,13 @@ bool AShadowArena::IsOutsideSafeZone(const FVector& Position) const
 {
     if (!bBuilt) return false;
     const FVector Local=GetActorTransform().InverseTransformPosition(Position);
-    return Local.SizeSquared2D()>FMath::Square(GetSafeRadius());
+    return IsOutsideRadius(Local,GetSafeRadius());
 }
 
 float AShadowArena::GetOutgoingDamageMultiplier(const FVector& Position) const
 {
-    return IsOutsideSafeZone(Position) ? OutsideDamageAtTime(GetMatchSeconds()) : 1.f;
+    if (!bBuilt) return 1.f;
+    return DamageMultiplierAtPosition(GetActorTransform().InverseTransformPosition(Position),GetMatchSeconds());
 }
 
 void AShadowArena::Tick(float DeltaSeconds)
@@ -392,7 +394,7 @@ void AShadowArena::UpdateZoneRing()
         const FVector P(R*FMath::Cos(A),R*FMath::Sin(A),30.f);
         const FVector Q(R*FMath::Cos(B),R*FMath::Sin(B),30.f);
         const FVector Center=(P+Q)*.5f;
-        const FTransform T((Q-P).Rotation(),Center,FVector((Q-P).Size()/100.f+.04f,.24f,.60f));
+        const FTransform T((Q-P).Rotation(),Center,FVector((Q-P).Size()/100.f+.04f,.36f,.12f));
         if (ZoneRing->GetInstanceCount()<=I) ZoneRing->AddInstance(T);
         else ZoneRing->UpdateInstanceTransform(I,T,false,I==Segments-1,true);
     }
