@@ -13,11 +13,15 @@
 - [x] Adicionar HUD de vida/vigor/recargas e inimigo com perseguição direta, aviso de golpe e reação a impacto (teste pendente).
 - [ ] Validar equilíbrio e janelas de golpe, esquiva e guarda no editor.
 - [ ] Validar perseguição, interrupção, respawn e colisões na arena.
-- [ ] Adicionar navegação por NavMesh, áudio, VFX finais e mapa de arena.
+- [x] Adicionar código de arena procedural, cinco distritos, iluminação, minimapa e pontos de inimigos (teste pendente).
+- [ ] Validar geração, colisões, iluminação e desempenho da arena.
+- [ ] Adicionar navegação por NavMesh, áudio e VFX finais.
 - [ ] Gerar build Windows jogável e testar.
 
 ## v0.2 — Arena PvE
-- [ ] Mapa medieval, monstros, loot e equipamentos.
+- [x] Base geométrica da arena medieval (teste pendente).
+- [ ] Monstros variados, loot e equipamentos.
+- [ ] Substituir blocos por terreno, arquitetura e vegetação com arte realista licenciada.
 - [ ] Heróis originais com funções distintas.
 - [ ] Zona segura progressiva e bots.
 
