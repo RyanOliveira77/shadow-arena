@@ -1,0 +1,253 @@
+#include "ShadowArena.h"
+#include "Components/SceneComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/SkyLight.h"
+#include "Engine/PointLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
+
+AShadowArena::AShadowArena()
+{
+    PrimaryActorTick.bCanEverTick = false;
+    ArenaRoot = CreateDefaultSubobject<USceneComponent>(TEXT("ArenaRoot"));
+    SetRootComponent(ArenaRoot);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cone(TEXT("/Engine/BasicShapes/Cone.Cone"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    UStaticMesh* BoxMesh = Cube.Succeeded() ? Cube.Object : nullptr;
+    UStaticMesh* ConeMesh = Cone.Succeeded() ? Cone.Object : nullptr;
+    UStaticMesh* SphereMesh = Sphere.Succeeded() ? Sphere.Object : nullptr;
+    auto MakeBatch = [this](FName Name,UStaticMesh* Mesh,bool bSolid)
+    {
+        UInstancedStaticMeshComponent* Batch = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
+        Batch->SetupAttachment(ArenaRoot);
+        Batch->SetStaticMesh(Mesh);
+        Batch->SetMobility(EComponentMobility::Movable);
+        Batch->SetCollisionProfileName(bSolid ? TEXT("BlockAll") : TEXT("NoCollision"));
+        Batch->SetCanEverAffectNavigation(bSolid);
+        return Batch;
+    };
+    Ground=MakeBatch(TEXT("Ground"),BoxMesh,true);
+    Stone=MakeBatch(TEXT("Stone"),BoxMesh,true);
+    Wood=MakeBatch(TEXT("Wood"),BoxMesh,true);
+    Leaves=MakeBatch(TEXT("Leaves"),ConeMesh,false);
+    Roof=MakeBatch(TEXT("Roof"),BoxMesh,true);
+    Path=MakeBatch(TEXT("Path"),BoxMesh,false);
+    Rock=MakeBatch(TEXT("Rock"),SphereMesh,true);
+    Ember=MakeBatch(TEXT("Ember"),SphereMesh,false);
+}
+
+void AShadowArena::BeginPlay()
+{
+    Super::BeginPlay();
+    BuildArena();
+}
+
+void AShadowArena::ColorMesh(UInstancedStaticMeshComponent* Mesh,FLinearColor Color)
+{
+    if (Mesh && Mesh->GetMaterial(0))
+        if (UMaterialInstanceDynamic* MID=Mesh->CreateDynamicMaterialInstance(0))
+            MID->SetVectorParameterValue(TEXT("Color"),Color);
+}
+
+void AShadowArena::AddBlock(UInstancedStaticMeshComponent* Mesh,FVector Position,FVector Size,FRotator Rotation)
+{
+    if (Mesh && Mesh->GetStaticMesh())
+        Mesh->AddInstance(FTransform(Rotation,Position,Size/100.f));
+}
+
+void AShadowArena::BuildArena()
+{
+    if (bBuilt) return;
+    bBuilt=true;
+    ColorMesh(Ground,FLinearColor(.16f,.22f,.12f));
+    ColorMesh(Stone,FLinearColor(.27f,.29f,.31f));
+    ColorMesh(Wood,FLinearColor(.16f,.09f,.055f));
+    ColorMesh(Leaves,FLinearColor(.07f,.16f,.09f));
+    ColorMesh(Roof,FLinearColor(.24f,.10f,.075f));
+    ColorMesh(Path,FLinearColor(.34f,.30f,.22f));
+    ColorMesh(Rock,FLinearColor(.23f,.25f,.24f));
+    ColorMesh(Ember,FLinearColor(1.f,.28f,.025f));
+    AddBlock(Ground,FVector(0,0,-80),FVector(9600,9600,160));
+    // Estradas ligam os quatro distritos; decoracao sem alterar o piso de combate.
+    AddBlock(Path,FVector(0,0,1),FVector(8900,550,2));
+    AddBlock(Path,FVector(0,0,2),FVector(550,8900,2));
+    BuildBoundary();
+    BuildCourtyard();
+    BuildRuins();
+    BuildVillage();
+    BuildForest();
+    BuildLighting();
+}
+
+void AShadowArena::BuildBoundary()
+{
+    for (int32 I=-4;I<=4;++I)
+    {
+        const float P=I*1000.f;
+        AddBlock(Stone,FVector(P,-4700,180),FVector(1000,180,360));
+        AddBlock(Stone,FVector(P,4700,180),FVector(1000,180,360));
+        AddBlock(Stone,FVector(-4700,P,180),FVector(180,1000,360));
+        AddBlock(Stone,FVector(4700,P,180),FVector(180,1000,360));
+    }
+    for (float X : {-4700.f,4700.f})
+        for (float Y : {-4700.f,4700.f})
+            AddBlock(Stone,FVector(X,Y,300),FVector(480,480,600));
+}
+
+void AShadowArena::BuildCourtyard()
+{
+    AddBlock(Path,FVector(0,0,4),FVector(1800,1800,4));
+    for (float X : {-850.f,850.f})
+        for (float Y : {-850.f,850.f})
+        {
+            AddBlock(Stone,FVector(X,Y,80),FVector(135,135,160));
+            AddBlock(Stone,FVector(X,Y,170),FVector(180,180,35));
+            AddBlock(Ember,FVector(X,Y,204),FVector(60,60,45));
+        }
+    for (int32 I=-3;I<=3;++I)
+        if (I!=0)
+        {
+            AddBlock(Stone,FVector(I*230.f,-1030,42),FVector(220,90,84));
+            AddBlock(Stone,FVector(I*230.f,1030,42),FVector(220,90,84));
+        }
+}
+
+void AShadowArena::BuildRuins()
+{
+    // Fortaleza ao norte (+X): portao central e torres quebradas.
+    for (int32 I=-3;I<=3;++I)
+        if (I!=0)
+        {
+            const float H=I%2==0?440.f:620.f;
+            AddBlock(Stone,FVector(2500,I*330.f,H*.5f),FVector(180,330,H));
+        }
+    AddBlock(Stone,FVector(2500,0,470),FVector(180,340,120));
+    for (float Y : {-1200.f,1200.f})
+    {
+        AddBlock(Stone,FVector(2500,Y,400),FVector(480,480,800));
+        AddBlock(Stone,FVector(3500,Y,250),FVector(180,900,500),FRotator(0,90,0));
+        AddBlock(Stone,FVector(4000,Y,220),FVector(340,340,440));
+    }
+    AddBlock(Path,FVector(3300,0,4),FVector(1600,1600,5));
+    FRandomStream R(WorldSeed+7);
+    for (int32 I=0;I<14;++I)
+    {
+        const float Y=(I%2==0?-1.f:1.f)*R.FRandRange(650,1050);
+        AddBlock(Rock,FVector(R.FRandRange(2850,4100),Y,60),FVector(130,110,115),FRotator(0,R.FRandRange(0,360),0));
+    }
+}
+
+void AShadowArena::BuildVillage()
+{
+    // Casas a oeste (-Y), com corredores livres entre construcoes.
+    for (float X : {-1550.f,0.f,1550.f})
+        for (float Y : {-2800.f,-3950.f})
+        {
+            AddBlock(Stone,FVector(X,Y,45),FVector(660,560,90));
+            AddBlock(Wood,FVector(X-300,Y,235),FVector(60,560,380));
+            AddBlock(Wood,FVector(X+300,Y,235),FVector(60,560,380));
+            AddBlock(Wood,FVector(X,Y-250,235),FVector(660,60,380));
+            for (float DX : {-230.f,230.f})
+                AddBlock(Wood,FVector(X+DX,Y+250,235),FVector(200,60,380));
+            AddBlock(Wood,FVector(X,Y+250,385),FVector(260,60,80));
+            AddBlock(Roof,FVector(X,Y-150,480),FVector(720,350,75),FRotator(0,0,-28));
+            AddBlock(Roof,FVector(X,Y+150,480),FVector(720,350,75),FRotator(0,0,28));
+        }
+}
+
+void AShadowArena::BuildForest()
+{
+    FRandomStream R(WorldSeed);
+    for (int32 X=0;X<9;++X)
+        for (int32 Y=0;Y<6;++Y)
+        {
+            const float PX=-3800.f+X*920.f+R.FRandRange(-130,130);
+            const float PY=1650.f+Y*480.f+R.FRandRange(-80,80);
+            if (FMath::Abs(PX)<550.f || (FMath::Abs(PX+1750.f)<400.f && FMath::Abs(PY-3000.f)<400.f)) continue;
+            const float H=R.FRandRange(380,650);
+            AddBlock(Wood,FVector(PX,PY,H*.5f),FVector(65,65,H));
+            AddBlock(Leaves,FVector(PX,PY,H*.78f),FVector(300,300,H*.72f));
+            AddBlock(Leaves,FVector(PX,PY,H*1.12f),FVector(215,215,H*.60f));
+        }
+    // Campos ao sul (-X), com pedras esparsas nas laterais.
+    for (int32 I=0;I<12;++I)
+    {
+        const float Y=(I%2==0?-1.f:1.f)*R.FRandRange(700,1400);
+        AddBlock(Rock,FVector(R.FRandRange(-4200,-2100),Y,45),FVector(150,130,95));
+    }
+}
+
+void AShadowArena::BuildLighting()
+{
+    UWorld* World=GetWorld();
+    if (!World) return;
+    bool bHasSun=false;
+    for (TActorIterator<ADirectionalLight> It(World);It;++It) { bHasSun=true; break; }
+    if (!bHasSun)
+        if (ADirectionalLight* Sun=World->SpawnActor<ADirectionalLight>(GetActorLocation(),FRotator(-38,-35,0)))
+        {
+            Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+            Sun->GetLightComponent()->SetIntensity(4.f);
+            Sun->GetLightComponent()->SetLightColor(FLinearColor(1.f,.83f,.64f));
+        }
+    bool bHasSky=false;
+    for (TActorIterator<ASkyLight> It(World);It;++It) { bHasSky=true; break; }
+    if (!bHasSky)
+        if (ASkyLight* Sky=World->SpawnActor<ASkyLight>(GetActorLocation(),FRotator::ZeroRotator))
+        {
+            Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+            Sky->GetLightComponent()->SetIntensity(.7f);
+        }
+    bool bHasFog=false;
+    for (TActorIterator<AExponentialHeightFog> It(World);It;++It) { bHasFog=true; break; }
+    if (!bHasFog)
+        if (AExponentialHeightFog* Fog=World->SpawnActor<AExponentialHeightFog>(GetActorLocation(),FRotator::ZeroRotator))
+        {
+            Fog->GetComponent()->SetFogDensity(.018f);
+            Fog->GetComponent()->SetFogInscatteringColor(FLinearColor(.24f,.29f,.34f));
+        }
+    for (float X : {-850.f,850.f})
+        for (float Y : {-850.f,850.f})
+            if (APointLight* Light=World->SpawnActor<APointLight>(GetActorTransform().TransformPosition(FVector(X,Y,260)),FRotator::ZeroRotator))
+            {
+                auto* C=Light->PointLightComponent;
+                C->SetMobility(EComponentMobility::Movable);
+                C->SetIntensity(1100.f);
+                C->SetAttenuationRadius(650.f);
+                C->SetLightColor(FLinearColor(1.f,.38f,.12f));
+                C->SetCastShadows(false);
+            }
+}
+
+FVector AShadowArena::GetPlayerSpawn() const
+{
+    return GetActorTransform().TransformPosition(FVector(-300,0,102));
+}
+
+TArray<FVector> AShadowArena::GetEnemySpawns() const
+{
+    TArray<FVector> Result;
+    for (const FVector& Local : {FVector(800,0,98),FVector(3450,0,98),FVector(0,-2050,98),FVector(-1750,3000,98),FVector(-3100,0,98)})
+        Result.Add(GetActorTransform().TransformPosition(Local));
+    return Result;
+}
+
+FString AShadowArena::GetDistrict(const FVector& WorldPosition) const
+{
+    const FVector P=GetActorTransform().InverseTransformPosition(WorldPosition);
+    if (P.Y>1450) return TEXT("Bosque Sombrio");
+    if (P.Y<-1450) return TEXT("Vila Abandonada");
+    if (P.X>2000) return TEXT("Fortaleza em Ruinas");
+    if (P.X<-2000) return TEXT("Campos do Exilio");
+    return TEXT("Patio das Cinzas");
+}
