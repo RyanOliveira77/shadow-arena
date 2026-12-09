@@ -158,3 +158,7 @@ Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguic
 - [ ] Confirmar bots disputando os tres tipos de bau e contagem diminuindo ao abrir.
 - [ ] Inspecionar ShadowGameState no World Outliner durante a partida; Snapshot deve refletir zona, fase, contagens e vencedor. Confirmar congelamento do resultado.
 - [ ] Ainda nao testar conexao remota: nao existe fluxo LAN/online funcional nem replicacao de combate.
+
+## v0.2.0 — Validacao Windows
+Fechar UnrealEditor; na raiz do repositorio executar `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Validate-Windows.ps1`. O script compila o editor Win64, executa o grupo ShadowReborn.Rules em modo sem renderizacao e exige relatorio com pelo menos quatro testes bem-sucedidos. Logs em Saved/Validation/<data-hora>/. Para compilar sem rodar testes usar -SkipTests. Para engine em outro diretorio usar -EngineRoot. Nenhum teste foi executado no ambiente de desenvolvimento remoto.
+Depois do sucesso, abrir o projeto, testar offline com 9 bots, checar os tres tipos de bau e o circulo. Testar duas instancias Standalone com mesmo mapa, meta 10, sala aberta e protegida, combate, disputa de loot, vencedor, revanche e desconexao. Repetir tres partidas e aumentar carga gradualmente. Se houver erro de build ou teste, enviar o primeiro erro do log completo. Sem aprovacao integrada, nao considerar o jogo estavel nem pronto para internet.
