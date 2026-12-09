@@ -11,6 +11,25 @@ enum class EShadowLootKind : uint8
     Weapon, Armor, Potion
 };
 
+USTRUCT(BlueprintType)
+struct FShadowEquipment
+{
+    GENERATED_BODY()
+    UPROPERTY(BlueprintReadOnly) EShadowLootKind Kind=EShadowLootKind::Weapon;
+    UPROPERTY(BlueprintReadOnly) int32 Tier=0;
+    UPROPERTY(BlueprintReadOnly) float Attack=0.f;
+    UPROPERTY(BlueprintReadOnly) float CriticalChance=0.f;
+    UPROPERTY(BlueprintReadOnly) float CriticalBonus=0.f;
+    UPROPERTY(BlueprintReadOnly) float Armor=0.f;
+    UPROPERTY(BlueprintReadOnly) float Reduction=0.f;
+    UPROPERTY(BlueprintReadOnly) float BonusHealth=0.f;
+    static FShadowEquipment Roll(EShadowLootKind Kind,int32 Tier);
+    static float Protection(float Armor,float Reduction);
+    float Score() const;
+    FString Label() const;
+    FString Attributes() const;
+};
+
 UCLASS()
 class SHADOWREBORN_API AShadowLoot : public AActor
 {
@@ -34,6 +53,9 @@ public:
     UPROPERTY(ReplicatedUsing=OnRepLoot, VisibleAnywhere, BlueprintReadOnly, Category="Loot")
     int32 Tier = 1;
     FString GetLootName() const;
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Loot")
+    FShadowEquipment Equipment;
+    void InitializeEquipment(const FShadowEquipment& Item);
 
 private:
     UPROPERTY(VisibleAnywhere)

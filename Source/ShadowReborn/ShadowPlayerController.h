@@ -30,6 +30,8 @@ public:
     const FString& GetAccountUsername() const { return AccountUsername; }
     const FString& GetAccountDisplayName() const { return AccountDisplayName; }
     int32 GetAccountPasswordLength() const { return AccountPassword.Len(); }
+    bool IsInventoryOpen() const { return bInventoryOpen; }
+    int32 GetInventorySelection() const { return InventorySelection; }
     void StartRoomSearch();
     void StopRoomSearch();
     const TArray<FShadowLanRoom>& GetDiscoveredRooms() const { return Rooms; }
@@ -57,6 +59,8 @@ public:
     void ServerRequestRematch();
     void LeaveNetworkLobby();
 private:
+    bool bInventoryOpen=false;
+    int32 InventorySelection=0;
     bool bAccountMenuOpen=false;
     bool bRegisterMode=false;
     bool bAccountShift=false;

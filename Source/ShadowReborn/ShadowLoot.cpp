@@ -70,6 +70,7 @@ void AShadowLoot::InitializeLoot(EShadowLootKind NewKind,int32 NewTier)
     if (!HasAuthority()) return;
     Kind=NewKind;
     Tier=Kind==EShadowLootKind::Potion ? 1 : FMath::Clamp(NewTier,1,5);
+    Equipment=FShadowEquipment::Roll(Kind,Tier);
     bInitialized=true;
     OnRepLoot();
     ForceNetUpdate();
@@ -128,4 +129,69 @@ void AShadowLoot::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AShadowLoot,Kind);
     DOREPLIFETIME(AShadowLoot,Tier);
+    DOREPLIFETIME(AShadowLoot,Equipment);
+}
+
+
+FShadowEquipment FShadowEquipment::Roll(EShadowLootKind Type,int32 Rarity)
+{
+    FShadowEquipment Item;
+    Item.Kind=Type;
+    Item.Tier=FMath::Clamp(Rarity,1,5);
+    if (Type==EShadowLootKind::Potion) return Item;
+    const float T=static_cast<float>(Item.Tier);
+    if (Type==EShadowLootKind::Weapon)
+    {
+        Item.Attack=AShadowLoot::WeaponBonus(Item.Tier)*FMath::FRandRange(.75f,1.25f);
+        Item.CriticalChance=T*FMath::FRandRange(.008f,.035f);
+        Item.CriticalBonus=T*FMath::FRandRange(.02f,.08f);
+    }
+    else
+    {
+        Item.Armor=T*FMath::FRandRange(3.f,9.f);
+        Item.Reduction=T*FMath::FRandRange(.006f,.022f);
+        Item.BonusHealth=T*FMath::FRandRange(5.f,15.f);
+    }
+    // One variable secondary attribute on either type.
+    switch (FMath::RandRange(0,3))
+    {
+        case 0: Item.BonusHealth+=T*FMath::FRandRange(2.f,6.f); break;
+        case 1: Item.CriticalChance+=T*.012f; break;
+        case 2: Item.Armor+=T*2.f; break;
+        case 3: Item.Attack+=T*.018f; break;
+    }
+    return Item;
+}
+
+float FShadowEquipment::Protection(float ArmorValue,float ReductionValue)
+{
+    const float A=FMath::Max(0.f,ArmorValue);
+    return FMath::Clamp(1.f-(100.f/(100.f+A))*(1.f-FMath::Clamp(ReductionValue,0.f,.65f)),0.f,.65f);
+}
+
+float FShadowEquipment::Score() const
+{
+    return Attack*100.f+CriticalChance*85.f+CriticalBonus*35.f+Armor*.65f+Reduction*100.f+BonusHealth*.35f;
+}
+
+FString FShadowEquipment::Label() const
+{
+    return FString::Printf(TEXT("%s %s"),Kind==EShadowLootKind::Weapon?TEXT("Arma"):TEXT("Armadura"),*AShadowLoot::TierName(Tier));
+}
+
+FString FShadowEquipment::Attributes() const
+{
+    return FString::Printf(TEXT("ATQ +%.0f%% | CRIT +%.0f%% | D.CRIT +%.0f%% | ARM %.0f | RED %.0f%% | HP +%.0f"),
+        Attack*100.f,CriticalChance*100.f,CriticalBonus*100.f,Armor,Reduction*100.f,BonusHealth);
+}
+
+void AShadowLoot::InitializeEquipment(const FShadowEquipment& Item)
+{
+    if (!HasAuthority() || Item.Kind==EShadowLootKind::Potion || Item.Tier<1 || Item.Tier>5) return;
+    Equipment=Item;
+    Kind=Item.Kind;
+    Tier=Item.Tier;
+    bInitialized=true;
+    OnRepLoot();
+    ForceNetUpdate();
 }

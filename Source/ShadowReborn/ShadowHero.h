@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "ShadowClassData.h"
+#include "ShadowLoot.h"
 #include "ShadowHero.generated.h"
 
 class USpringArmComponent;
@@ -36,8 +37,6 @@ public:
     const FShadowClassData& ClassData() const { return GetShadowClassData(HeroClass); }
     void ApplyControl(float Stun,float Slow);
     bool IsStunned() const;
-    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Combat")
-    float Stamina = 100.f;
     UFUNCTION(BlueprintPure, Category="Combat")
     float GetSkillCooldown(int32 Index) const;
     UFUNCTION(BlueprintPure, Category="Combat")
@@ -59,6 +58,18 @@ public:
     UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Loot")
     int32 PotionCount = 0;
     static constexpr int32 MaxPotions = 3;
+    static constexpr int32 InventoryCapacity=8;
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="Loot")
+    TArray<FShadowEquipment> Inventory;
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="Loot")
+    int32 EquippedWeapon=INDEX_NONE;
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="Loot")
+    int32 EquippedArmor=INDEX_NONE;
+    FShadowEquipment GetEquipmentStats() const;
+    bool CanManageInventory() const;
+    void RequestInventoryAction(int32 Index,bool bDrop);
+    float GetDodgeCooldown() const;
+    float DodgeDuration() const;
     float GetPotionCooldown() const;
     bool CanReceiveLoot(const AShadowLoot* Item) const;
     AShadowLoot* FindNearbyLoot() const;
@@ -210,7 +221,8 @@ private:
     float AttackEnds = 0.f;
     UPROPERTY(Replicated)
     float DodgeEnds = 0.f;
-    float RegenAt = 0.f;
+    UPROPERTY(Replicated)
+    float NextDodgeAt=0.f;
     UPROPERTY(Replicated)
     float NextSkill[4] = {0.f,0.f,0.f,0.f};
     float PendingDamage = 0.f;
@@ -219,7 +231,13 @@ private:
 
     bool CanAct() const;
     bool CanMove() const;
-    bool SpendStamina(float Cost);
+    void RecalculateEquipment();
+    void ClearInventory();
+    bool SpawnEquipmentDrop(const FShadowEquipment& Item,const FVector& Position);
+    void ApplyInventoryAction(int32 Index,bool bDrop);
+    UFUNCTION(Server,Reliable)
+    void ServerInventoryAction(int32 Index,bool bDrop);
+    float NextInventoryAction=0.f;
     void RefreshSpeed();
     void FaceCamera();
     void BasicAttack();

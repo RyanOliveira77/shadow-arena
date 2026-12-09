@@ -66,15 +66,18 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowProgressionRulesTest,"ShadowReborn.Rules
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FShadowProgressionRulesTest::RunTest(const FString& Parameters)
 {
-    TestEqual(TEXT("Maximum level"),ShadowProgression::MaxLevel,10);
+    TestEqual(TEXT("Maximum level"),ShadowProgression::MaxLevel,20);
     TestEqual(TEXT("First level XP"),ShadowProgression::XPToNext(1),60);
-    TestEqual(TEXT("Max level XP requirement"),ShadowProgression::XPToNext(10),0);
+    TestEqual(TEXT("Max level XP requirement"),ShadowProgression::XPToNext(20),0);
     TestEqual(TEXT("Normal enemy XP"),ShadowProgression::KillXP(0),60);
     TestEqual(TEXT("Elite XP"),ShadowProgression::KillXP(1),180);
     TestEqual(TEXT("Boss XP"),ShadowProgression::KillXP(2),400);
     TestEqual(TEXT("Ultimate unlock"),ShadowProgression::RequiredLevel(3,1),4);
     TestEqual(TEXT("Ultimate rank three"),ShadowProgression::RequiredLevel(3,3),10);
     TestTrue(TEXT("Level ten health"),FMath::IsNearlyEqual(ShadowProgression::HealthMultiplier(10),1.45f));
+    TestTrue(TEXT("Level twenty health"),FMath::IsNearlyEqual(ShadowProgression::HealthMultiplier(20),1.95f));
+    TestTrue(TEXT("Level twenty damage"),FMath::IsNearlyEqual(ShadowProgression::BasicMultiplier(20),1.57f));
+    TestEqual(TEXT("Ultimate rank five"),ShadowProgression::RequiredLevel(3,5),20);
     for (int32 I=0;I<5;++I)
     {
         const FShadowClassData& Data=GetShadowClassData(static_cast<EShadowHeroClass>(I));
@@ -95,6 +98,8 @@ bool FShadowLootRulesTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Boss high roll"),AShadowLoot::RollMonsterTier(2,.99f),5);
     TestTrue(TEXT("Legendary weapon bonus"),FMath::IsNearlyEqual(AShadowLoot::WeaponBonus(5),.75f));
     TestTrue(TEXT("Legendary armor reduction"),FMath::IsNearlyEqual(AShadowLoot::ArmorReduction(5),.30f));
+    TestTrue(TEXT("Combined protection"),FMath::IsNearlyEqual(FShadowEquipment::Protection(100.f,.2f),.6f));
+    TestTrue(TEXT("Protection capped"),FMath::IsNearlyEqual(FShadowEquipment::Protection(1000.f,.9f),.65f));
     for (int32 Tier=1;Tier<=5;++Tier)
     {
         TestTrue(TEXT("Weapon upgrade increases damage"),AShadowLoot::WeaponBonus(Tier)>AShadowLoot::WeaponBonus(Tier-1));

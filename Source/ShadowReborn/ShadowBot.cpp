@@ -88,7 +88,7 @@ void AShadowHero::TickBot(float DeltaSeconds,float Now)
     {
         BotMoveGoal=Center;
         bBotMove=true;
-        bSprinting=Stamina>25.f;
+        bSprinting=true;
         RefreshSpeed();
         BotMoveTowards(BotMoveGoal);
         return;
@@ -106,7 +106,7 @@ void AShadowHero::TickBot(float DeltaSeconds,float Now)
     if (Target && Best<FMath::Square(450.f))
     {
         const AShadowHero* Other=Cast<AShadowHero>(Target);
-        if (Other && Other->bAttacking && Other->bHitPending && Stamina>Data.DodgeCost && FMath::FRand()<.20f && CanAct())
+        if (Other && Other->bAttacking && Other->bHitPending && GetDodgeCooldown()<=0.f && FMath::FRand()<.20f && CanAct())
         {
             Dodge();
             return;
@@ -171,10 +171,10 @@ void AShadowHero::TickBot(float DeltaSeconds,float Now)
             for (int32 I : {3,2,1,0})
             {
                 const FShadowSkill& Skill=Data.Skills[I];
-                if (GetSkillRank(I)>0 && GetSkillCooldown(I)<=0.f && Stamina>=Skill.Cost && Distance<=Skill.Reach+30.f)
+                if (GetSkillRank(I)>0 && GetSkillCooldown(I)<=0.f && Distance<=Skill.Reach+30.f)
                 { UseSkill(I); return; }
             }
-            if (Distance<=Data.BasicReach+30.f && Stamina>=8.f) { BasicAttack(); return; }
+            if (Distance<=Data.BasicReach+30.f) { BasicAttack(); return; }
         }
         if (Distance>Data.BasicReach*.75f)
         {

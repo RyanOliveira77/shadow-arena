@@ -1,5 +1,6 @@
 #include "ShadowPlayerController.h"
 #include "ShadowPlayerState.h"
+#include "ShadowHero.h"
 #include "ShadowGameMode.h"
 #include "ShadowGameInstance.h"
 #include "Engine/World.h"
@@ -310,6 +311,32 @@ void AShadowPlayerController::JoinSelectedRoom()
 
 bool AShadowPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
+    AShadowHero* Hero=Cast<AShadowHero>(GetPawn());
+    if (!Hero || !Hero->CanManageInventory()) bInventoryOpen=false;
+    else if (Params.Event==IE_Pressed)
+    {
+        if (Params.Key==EKeys::I)
+        {
+            bInventoryOpen=!bInventoryOpen;
+            InventorySelection=0;
+            return true;
+        }
+        if (bInventoryOpen)
+        {
+            InventorySelection=FMath::Clamp(InventorySelection,0,FMath::Max(0,Hero->Inventory.Num()-1));
+            if (Params.Key==EKeys::Escape) { bInventoryOpen=false; return true; }
+            if (Params.Key==EKeys::Up || Params.Key==EKeys::Down)
+            {
+                InventorySelection=FMath::Clamp(InventorySelection+(Params.Key==EKeys::Down?1:-1),0,FMath::Max(0,Hero->Inventory.Num()-1));
+                return true;
+            }
+            if (Params.Key==EKeys::Enter || Params.Key==EKeys::X)
+            {
+                Hero->RequestInventoryAction(InventorySelection,Params.Key==EKeys::X);
+                return true;
+            }
+        }
+    }
     if (bAccountMenuOpen && IsMainMenuOpen()) return HandleAccountKey(Params);
     if (IsMainMenuOpen() && Params.Key==EKeys::F8 && Params.Event==IE_Pressed)
     {

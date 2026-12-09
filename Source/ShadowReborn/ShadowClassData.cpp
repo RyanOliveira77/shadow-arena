@@ -9,7 +9,7 @@ const FShadowClassData& GetShadowClassData(EShadowHeroClass HeroClass)
             {TEXT("Investida"),42,245,60,20,7,.25f,.72f,.65f},
             {TEXT("Escudo atordoante"),28,145,65,14,7,.18f,.55f,1.1f},
             {TEXT("Baluarte"),65,240,150,30,15,.45f,1.05f,.8f}}},
-        {TEXT("Lutador"),TEXT("Folego: regeneracao de vigor 28/s"),120,490,735,28,.45f,1,22,1100,
+        {TEXT("Lutador"),TEXT("Forca: +10% dano de ataques basicos"),120,490,735,28,.45f,1,22,1100,
             {25,30,38},150,70,.44f,.14f,false,{
             {TEXT("Punho ascendente"),40,165,70,15,5,.18f,.55f,.75f},
             {TEXT("Chute giratorio"),48,205,115,20,7,.25f,.7f,0,2.f},

@@ -53,9 +53,7 @@ void AShadowHUD::DrawHUD()
         DrawRect(FLinearColor(.12f,.12f,.12f),24,Y,BarWidth,20);
         DrawRect(FLinearColor(.75f,.12f,.15f),24,Y,BarWidth*FMath::Clamp(Hero->Health/FMath::Max(1.f,Hero->MaxHealth),0.f,1.f),20);
         DrawText(FString::Printf(TEXT("Vida %.0f / %.0f"),Hero->Health,Hero->MaxHealth),FLinearColor::White,30,Y);
-        DrawRect(FLinearColor(.12f,.12f,.12f),24,Y+25,BarWidth,18);
-        DrawRect(FLinearColor(.15f,.62f,.35f),24,Y+25,BarWidth*FMath::Clamp(Hero->Stamina/100.f,0.f,1.f),18);
-        DrawText(FString::Printf(TEXT("Vigor %.0f"),Hero->Stamina),FLinearColor::White,30,Y+25);
+        DrawText(FString::Printf(TEXT("Esquiva %.1fs | [I] Inventario"),Hero->GetDodgeCooldown()),FLinearColor::White,24,Y+25);
         static const TCHAR* Keys[]={TEXT("Q"),TEXT("E"),TEXT("F"),TEXT("R")};
         for (int32 I=0;I<4;++I)
         {
@@ -123,6 +121,7 @@ void AShadowHUD::DrawHUD()
         if (Hero->Health<=0.f)
             DrawText(TEXT("ELIMINADO - aguarde o resultado ou ESC para sair"),Gold,W*.18f,H*.24f);
         DrawRect(FLinearColor::White,W*.5f-2.f,H*.5f-2.f,4,4);
+        DrawInventory(Hero);
         return;
     }
     if (GetWorld()->GetNetMode()!=NM_Standalone)
@@ -337,9 +336,7 @@ void AShadowHUD::DrawHUD()
     DrawRect(FLinearColor(0.03f,0.03f,0.03f,0.85f), X,Y,W,20.f);
     DrawRect(FLinearColor(0.65f,0.08f,0.08f), X,Y,W*FMath::Clamp(Hero->Health/FMath::Max(1.f,Hero->MaxHealth),0.f,1.f),20.f);
     DrawText(FString::Printf(TEXT("HP %.0f / %.0f"), Hero->Health,Hero->MaxHealth),FLinearColor::White,X+6.f,Y);
-    DrawRect(FLinearColor(0.03f,0.03f,0.03f,0.85f),X,Y+27.f,W,20.f);
-    DrawRect(FLinearColor(0.15f,0.7f,0.3f),X,Y+27.f,W*FMath::Clamp(Hero->Stamina/100.f,0.f,1.f),20.f);
-    DrawText(FString::Printf(TEXT("Vigor %.0f / 100"),Hero->Stamina),FLinearColor::White,X+6.f,Y+27.f);
+    DrawText(FString::Printf(TEXT("Esquiva %.1fs | [I] Inventario"),Hero->GetDodgeCooldown()),FLinearColor::White,X,Y+27.f);
     DrawText(TEXT("LMB combo | RMB guarda | Space salto | Alt esquiva | Shift corrida"),FLinearColor::White,X,Y+54.f);
     for (int32 Index=0;Index<4;++Index)
     {
@@ -361,8 +358,9 @@ void AShadowHUD::DrawHUD()
     if (Hero->SkillPoints>0)
         DrawText(TEXT("2: Q | 3: E | 4: F | 5: R - melhorar"),FLinearColor(1.f,.8f,.35f),X,Y-47.f,nullptr,.85f);
     DrawText(FString::Printf(TEXT("Combo: %d | %s"),Hero->GetComboStep(),Hero->Health <= 0.f ? (MatchMode && MatchMode->IsBattleRoyale()?TEXT("Eliminado"):TEXT("Derrotado - T reinicia")) : Hero->IsGuarding() ? TEXT("Guardando") : TEXT("Treino")),FLinearColor::White,X,24.f);
-    DrawText(FString::Printf(TEXT("Espada: %s (+%.0f%% dano)"),*AShadowLoot::TierName(Hero->WeaponTier),AShadowLoot::WeaponBonus(Hero->WeaponTier)*100.f),AShadowLoot::TierColor(Hero->WeaponTier),X,130.f);
-    DrawText(FString::Printf(TEXT("Armadura: %s (-%.0f%% dano recebido)"),*AShadowLoot::TierName(Hero->ArmorTier),AShadowLoot::ArmorReduction(Hero->ArmorTier)*100.f),AShadowLoot::TierColor(Hero->ArmorTier),X,150.f);
+    const FShadowEquipment Stats=Hero->GetEquipmentStats();
+    DrawText(FString::Printf(TEXT("Arma: %s (+%.0f%% ATQ)"),*AShadowLoot::TierName(Hero->WeaponTier),Stats.Attack*100.f),AShadowLoot::TierColor(Hero->WeaponTier),X,130.f);
+    DrawText(FString::Printf(TEXT("Armadura: %s (-%.0f%% dano recebido)"),*AShadowLoot::TierName(Hero->ArmorTier),FShadowEquipment::Protection(Stats.Armor,Stats.Reduction)*100.f),AShadowLoot::TierColor(Hero->ArmorTier),X,150.f);
     DrawText(FString::Printf(TEXT("[1] Pocoes: %d/3 | %.1fs"),Hero->PotionCount,Hero->GetPotionCooldown()),FLinearColor::White,X,170.f);
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
     if (Mode && Mode->GetActiveArena())
@@ -449,4 +447,37 @@ void AShadowHUD::DrawHUD()
         break;
     }
     DrawRect(FLinearColor::White,Canvas->SizeX*0.5f-2.f,Canvas->SizeY*0.5f-2.f,4.f,4.f);
+    DrawInventory(Hero);
+}
+
+
+void AShadowHUD::DrawInventory(const AShadowHero* Hero)
+{
+    const AShadowPlayerController* PC=Cast<AShadowPlayerController>(PlayerOwner);
+    if (!PC || !PC->IsInventoryOpen() || !Hero->CanManageInventory()) return;
+    const float W=Canvas->SizeX,H=Canvas->SizeY;
+    const float X=W*.24f,Y=H*.10f,Width=W*.74f,Height=H*.80f;
+    const float Scale=FMath::Clamp(W/1280.f,.55f,1.f);
+    const FLinearColor Gold(1.f,.80f,.40f),White=FLinearColor::White;
+    DrawRect(FLinearColor(.018f,.020f,.030f,.96f),X,Y,Width,Height);
+    DrawText(FString::Printf(TEXT("INVENTARIO %d/%d | NIVEL %d/20"),Hero->Inventory.Num(),AShadowHero::InventoryCapacity,Hero->HeroLevel),Gold,X+12,Y+8,nullptr,Scale*1.15f);
+    const FShadowEquipment Total=Hero->GetEquipmentStats();
+    DrawText(FString::Printf(TEXT("HP %.0f/%.0f | ATQ +%.0f%% | CRIT %.0f%% | PROTECAO %.0f%%"),
+        Hero->Health,Hero->MaxHealth,Total.Attack*100.f,FMath::Min(60.f,5.f+Total.CriticalChance*100.f),
+        FShadowEquipment::Protection(Total.Armor,Total.Reduction)*100.f),White,X+12,Y+Height*.09f,nullptr,Scale);
+    const int32 Selected=FMath::Clamp(PC->GetInventorySelection(),0,FMath::Max(0,Hero->Inventory.Num()-1));
+    const float RowHeight=Height*.085f;
+    for (int32 I=0;I<Hero->Inventory.Num();++I)
+    {
+        const FShadowEquipment& Item=Hero->Inventory[I];
+        const float RowY=Y+Height*.16f+I*RowHeight;
+        if (I==Selected) DrawRect(FLinearColor(.22f,.16f,.07f,.9f),X+6,RowY,Width-12,RowHeight-2);
+        const bool bEquipped=I==Hero->EquippedWeapon || I==Hero->EquippedArmor;
+        DrawText(FString::Printf(TEXT("%s%s%s"),I==Selected?TEXT("> "):TEXT(""),*Item.Label(),bEquipped?TEXT(" [EQUIPADO]"):TEXT("")),
+            AShadowLoot::TierColor(Item.Tier),X+12,RowY+2,nullptr,Scale);
+        DrawText(Item.Attributes(),White,X+20,RowY+RowHeight*.46f,nullptr,Scale*.82f);
+    }
+    if (Hero->Inventory.IsEmpty()) DrawText(TEXT("Mochila vazia. G coleta itens e abre baus."),White,X+12,Y+Height*.24f,nullptr,Scale);
+    DrawText(TEXT("Setas: selecionar | ENTER: equipar | X: soltar | I/ESC: fechar"),Gold,X+12,Y+Height*.90f,nullptr,Scale);
+    DrawText(TEXT("A partida continua. Troque equipamentos fora de ataques e esquivas."),White,X+12,Y+Height*.95f,nullptr,Scale*.85f);
 }

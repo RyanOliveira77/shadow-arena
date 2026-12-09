@@ -198,14 +198,6 @@ bool AShadowHero::CanAct() const
     return CanMove() && !bGuarding && GetCharacterMovement()->IsMovingOnGround();
 }
 
-bool AShadowHero::SpendStamina(float Cost)
-{
-    if (Stamina < Cost) return false;
-    Stamina -= Cost;
-    RegenAt = GetWorld()->GetTimeSeconds() + 0.65f;
-    return true;
-}
-
 void AShadowHero::TryCombatJump() { if (ForwardCombatAction(9)) return; if (CanAct()) Jump(); }
 void AShadowHero::StartSprint() { if (ForwardCombatAction(7)) return; if (CanMove() && bClassSelected && Health > 0.f && !IsStunned()) bSprinting = true; RefreshSpeed(); }
 void AShadowHero::StopSprint() { if (ForwardCombatAction(8)) return; bSprinting = false; RefreshSpeed(); }
@@ -214,7 +206,7 @@ void AShadowHero::RefreshSpeed()
 {
     GetCharacterMovement()->bOrientRotationToMovement = !bGuarding;
     GetCharacterMovement()->MaxWalkSpeed = bGuarding ? WalkSpeed*0.48f :
-        (bSprinting && Stamina > 0.f ? SprintSpeed : WalkSpeed);
+        (bSprinting ? SprintSpeed : WalkSpeed);
     if (GetWorld() && CombatClock()<SlowedUntil) GetCharacterMovement()->MaxWalkSpeed *= .65f;
     if (GetNetMode()!=NM_Standalone && bClassSelected && !CanMove())
         GetCharacterMovement()->MaxWalkSpeed=0.f;
@@ -228,7 +220,7 @@ void AShadowHero::FaceCamera()
 void AShadowHero::StartGuard()
 {
     if (ForwardCombatAction(5)) return;
-    if (!CanAct() || Stamina < 5.f) return;
+    if (!CanAct()) return;
     bGuarding = true;
     FaceCamera();
     RefreshSpeed();
@@ -236,16 +228,39 @@ void AShadowHero::StartGuard()
 
 void AShadowHero::StopGuard() { if (ForwardCombatAction(6)) return; bGuarding = false; RefreshSpeed(); }
 
+float AShadowHero::DodgeDuration() const
+{
+    return HeroClass==EShadowHeroClass::Knight?.48f:HeroClass==EShadowHeroClass::Fighter?.38f:.30f;
+}
+
+float AShadowHero::GetDodgeCooldown() const
+{
+    return FMath::Max(0.f,NextDodgeAt-CombatClock());
+}
+
 void AShadowHero::Dodge()
 {
     if (ForwardCombatAction(10)) return;
-    if (!CanAct() || !SpendStamina(ClassData().DodgeCost)) return;
-    FVector Direction = GetLastMovementInputVector().GetSafeNormal2D();
-    if (Direction.IsNearlyZero()) Direction = GetActorForwardVector();
-    SetActorRotation(FRotator(0.f,Direction.Rotation().Yaw,0.f));
-    DodgeEnds = GetWorld()->GetTimeSeconds() + 0.28f;
+    if (!CanAct() || GetDodgeCooldown()>0.f) return;
+    const FVector Forward=Controller?FRotator(0,Controller->GetControlRotation().Yaw,0).Vector():GetActorForwardVector();
+    FVector Direction=GetLastMovementInputVector().GetSafeNormal2D();
+    if (HeroClass==EShadowHeroClass::Archer || HeroClass==EShadowHeroClass::Mage)
+    {
+        const FVector Right=FVector::CrossProduct(FVector::UpVector,Forward);
+        const double Side=FVector::DotProduct(Direction,Right);
+        Direction=FMath::Abs(Side)>.5?(Side>0?Right:-Right):-Forward;
+        SetActorRotation(Forward.Rotation());
+    }
+    else
+    {
+        if (Direction.IsNearlyZero()) Direction=Forward;
+        SetActorRotation(FRotator(0.f,Direction.Rotation().Yaw,0.f));
+    }
+    const float Now=GetWorld()->GetTimeSeconds();
+    DodgeEnds=Now+DodgeDuration();
+    NextDodgeAt=Now+2.f;
     GetCharacterMovement()->StopMovementImmediately();
-    LaunchCharacter(Direction * ClassData().DodgeSpeed, true, false);
+    LaunchCharacter(Direction*ClassData().DodgeSpeed,true,false);
 }
 
 void AShadowHero::BasicAttack()
@@ -258,13 +273,13 @@ void AShadowHero::BasicAttack()
             bComboQueued = true;
         return;
     }
-    if (!CanAct() || !SpendStamina(8.f)) return;
+    if (!CanAct()) return;
     ComboStep = Now <= ComboExpires && ComboStep < 3 ? ComboStep + 1 : 1;
     const auto& Data=ClassData();
     AttackStyle = ComboStep-1;
     PendingStun=PendingSlow=0.f;
     bSingleTarget=Data.bRanged;
-    BeginAttack(Data.BasicDamage[ComboStep-1]*ShadowProgression::BasicMultiplier(HeroLevel),Data.BasicReach,Data.BasicRadius,Data.BasicWindup,Data.BasicDuration+(ComboStep==3?.13f:0.f));
+    BeginAttack(Data.BasicDamage[ComboStep-1],Data.BasicReach,Data.BasicRadius,Data.BasicWindup,Data.BasicDuration+(ComboStep==3?.13f:0.f));
     ComboExpires = AttackEnds + 0.50f;
 }
 
@@ -285,7 +300,6 @@ void AShadowHero::UseSkill(int32 Index)
     if (ForwardCombatAction(static_cast<uint8>(1+Index))) return;
     if (Index<0 || Index>=4 || SkillRanks[Index]<=0 || !CanAct() || GetSkillCooldown(Index)>0.f) return;
     const FShadowSkill& Skill=ClassData().Skills[Index];
-    if (!SpendStamina(Skill.Cost)) return;
     NextSkill[Index]=GetWorld()->GetTimeSeconds()+Skill.Cooldown*ShadowProgression::SkillCooldownMultiplier(SkillRanks[Index]);
     ComboStep=0;
     bComboQueued=false;
@@ -347,7 +361,10 @@ void AShadowHero::ResolveHit()
     });
     UpdateFogDebuff();
     const float ZoneMultiplier=GetFogDamageMultiplier();
-    const float EquippedDamage=PendingDamage*(1.f+AShadowLoot::WeaponBonus(WeaponTier))*(HeroClass==EShadowHeroClass::Mage && AttackStyle>=3?1.15f:1.f);
+    const FShadowEquipment Stats=GetEquipmentStats();
+    const float EquippedDamage=PendingDamage*ShadowProgression::BasicMultiplier(HeroLevel)*(1.f+Stats.Attack)*
+        (HeroClass==EShadowHeroClass::Mage && AttackStyle>=3?1.15f:1.f)*
+        (HeroClass==EShadowHeroClass::Fighter && AttackStyle<3?1.10f:1.f);
     TSet<AActor*> Damaged;
     for (const FHitResult& Hit : Hits)
     {
@@ -366,7 +383,8 @@ void AShadowHero::ResolveHit()
         float Passive=1.f;
         if (HeroClass==EShadowHeroClass::Assassin && FVector::DotProduct(Target->GetActorForwardVector(),(Start-Target->GetActorLocation()).GetSafeNormal2D())<-.5f) Passive=1.3f;
         if (HeroClass==EShadowHeroClass::Archer && FVector::DistSquared2D(Start,Target->GetActorLocation())>=FMath::Square(800.f)) Passive=1.2f;
-        const float Dealt=UGameplayStatics::ApplyDamage(Target,EquippedDamage*ZoneMultiplier*Passive,GetController(),this,UDamageType::StaticClass());
+        const float Critical=FMath::FRand()<FMath::Clamp(.05f+Stats.CriticalChance,0.f,.60f)?1.5f+Stats.CriticalBonus:1.f;
+        const float Dealt=UGameplayStatics::ApplyDamage(Target,EquippedDamage*ZoneMultiplier*Passive*Critical,GetController(),this,UDamageType::StaticClass());
         if (Dealt>0.f)
         {
             if (AShadowTrainingTarget* Monster=Cast<AShadowTrainingTarget>(Target)) Monster->ApplyControl(PendingStun,PendingSlow);
@@ -416,19 +434,7 @@ void AShadowHero::Tick(float DeltaSeconds)
     if (Health <= 0.f) { UpdatePrototypePose(DeltaSeconds,Now); return; }
     UpdateFogDebuff();
     if (bIsBot) TickBot(DeltaSeconds,Now);
-    if (bGuarding)
-    {
-        FaceCamera();
-        if (!SpendStamina(5.f*DeltaSeconds)) StopGuard();
-    }
-    else if (bSprinting && CanMove() && GetVelocity().SizeSquared2D() > FMath::Square(30.f))
-    {
-        if (!SpendStamina(10.f*DeltaSeconds)) { bSprinting=false; RefreshSpeed(); }
-    }
-    else if (Now >= RegenAt)
-    {
-        Stamina = FMath::Min(100.f,Stamina+ClassData().Regen*DeltaSeconds);
-    }
+    if (bGuarding) FaceCamera();
     if (bAttacking)
     {
         if (bHitPending && Now >= HitAt) { bHitPending=false; ResolveHit(); }
@@ -454,11 +460,11 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
         const FVector Direction=(DamageCauser->GetActorLocation()-GetActorLocation()).GetSafeNormal2D();
         if (FVector::DotProduct(GetActorForwardVector(),Direction) >= 0.35f)
         {
-            if (SpendStamina(DamageAmount*0.5f)) Actual *= ClassData().GuardMultiplier;
-            else StopGuard();
+            Actual *= ClassData().GuardMultiplier;
         }
     }
-    Actual *= (1.f-AShadowLoot::ArmorReduction(ArmorTier))*ClassData().DamageTakenMultiplier;
+    const FShadowEquipment Stats=GetEquipmentStats();
+    Actual *= (1.f-FShadowEquipment::Protection(Stats.Armor,Stats.Reduction))*ClassData().DamageTakenMultiplier;
     Actual = FMath::Min(Health,Actual);
     Health -= Actual;
     HurtUntil = GetWorld()->GetTimeSeconds()+0.16f;
@@ -498,15 +504,15 @@ void AShadowHero::ResetTraining()
     if (!bClassSelected || Health > 0.f) return;
     ResetProgression();
     Health=MaxHealth;
-    Stamina=100.f;
     StunnedUntil=SlowedUntil=NextControlAt=0.f;
-    WeaponTier=ArmorTier=PotionCount=0;
+    ClearInventory();
+    PotionCount=0;
     NextPotionAt=0.f;
     ClearFogDebuff();
     UpdateFogDebuff();
     HurtUntil=0.f;
     ComboStep=0;
-    ComboExpires=AttackStart=HitAt=AttackEnds=DodgeEnds=RegenAt=0.f;
+    ComboExpires=AttackStart=HitAt=AttackEnds=DodgeEnds=NextDodgeAt=0.f;
     for (float& Time : NextSkill) Time=0.f;
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     RefreshSpeed();
@@ -528,9 +534,21 @@ void AShadowHero::UpdatePrototypePose(float DeltaSeconds, float Now)
     }
     else if (Now < DodgeEnds)
     {
-        Torso=FRotator(35,0,0); RootOffset.Z=-35.f;
-        LegR=FRotator(-55,0,0); LegL=FRotator(35,0,0);
-        ArmR=ArmL=FRotator(-40,0,0);
+        const float Phase=FMath::Clamp(1.f-(DodgeEnds-Now)/DodgeDuration(),0.f,1.f);
+        if (HeroClass==EShadowHeroClass::Knight || HeroClass==EShadowHeroClass::Fighter)
+        {
+            Torso=FRotator(-360.f*Phase,0,0);
+            RootOffset.Z=-45.f*FMath::Sin(Phase*PI);
+            LegR=LegL=FRotator(-65,0,0);
+            ArmR=ArmL=FRotator(75,0,0);
+        }
+        else
+        {
+            Torso=FRotator(HeroClass==EShadowHeroClass::Assassin?35.f:-20.f,0,0);
+            RootOffset.Z=-12.f*FMath::Sin(Phase*PI);
+            LegR=FRotator(-35,0,0); LegL=FRotator(40,0,0);
+            ArmR=ArmL=FRotator(-25,0,0);
+        }
     }
     else if (bAttacking)
     {
@@ -551,7 +569,9 @@ void AShadowHero::UpdatePrototypePose(float DeltaSeconds, float Now)
     const float Blend = bAttacking ? 35.f : 14.f;
     auto Pose = [DeltaSeconds,Blend](USceneComponent* Part, FRotator Target)
     { Part->SetRelativeRotation(FMath::RInterpTo(Part->GetRelativeRotation(),Target,DeltaSeconds,Blend)); };
-    Pose(VisualRoot,Torso); Pose(RightArm,ArmR); Pose(LeftArm,ArmL); Pose(RightLeg,LegR); Pose(LeftLeg,LegL); Pose(WeaponPivot,Weapon);
+    if (Health>0.f && Now<DodgeEnds && (HeroClass==EShadowHeroClass::Knight || HeroClass==EShadowHeroClass::Fighter)) VisualRoot->SetRelativeRotation(Torso);
+    else Pose(VisualRoot,Torso);
+    Pose(RightArm,ArmR); Pose(LeftArm,ArmL); Pose(RightLeg,LegR); Pose(LeftLeg,LegL); Pose(WeaponPivot,Weapon);
     VisualRoot->SetRelativeLocation(FMath::VInterpTo(VisualRoot->GetRelativeLocation(),RootOffset,DeltaSeconds,Blend));
 }
 
@@ -585,13 +605,12 @@ void AShadowHero::UpdateFogDebuff()
 bool AShadowHero::CanReceiveLoot(const AShadowLoot* Item) const
 {
     if (!IsValid(Item) || Health<=0.f) return false;
-    switch (Item->Kind)
-    {
-        case EShadowLootKind::Weapon: return Item->Tier>WeaponTier;
-        case EShadowLootKind::Armor: return Item->Tier>ArmorTier;
-        case EShadowLootKind::Potion: return PotionCount<MaxPotions;
-        default: return false;
-    }
+    if (Item->Kind==EShadowLootKind::Potion) return PotionCount<MaxPotions;
+    if (Item->Kind!=EShadowLootKind::Weapon && Item->Kind!=EShadowLootKind::Armor) return false;
+    if (!bIsBot) return Inventory.Num()<InventoryCapacity;
+    const int32 Equipped=Item->Kind==EShadowLootKind::Weapon?EquippedWeapon:EquippedArmor;
+    return !Inventory.IsValidIndex(Equipped)?Inventory.Num()<InventoryCapacity:
+        Item->Equipment.Score()>Inventory[Equipped].Score();
 }
 
 AShadowLoot* AShadowHero::FindNearbyLoot() const
@@ -626,14 +645,24 @@ void AShadowHero::CollectLoot()
     }
     AShadowLoot* Item=FindNearbyLoot();
     if (!CanReceiveLoot(Item)) return;
-    switch (Item->Kind)
+    if (Item->Kind==EShadowLootKind::Potion) ++PotionCount;
+    else
     {
-        case EShadowLootKind::Weapon: WeaponTier=Item->Tier; break;
-        case EShadowLootKind::Armor: ArmorTier=Item->Tier; break;
-        case EShadowLootKind::Potion: ++PotionCount; break;
-        default: return;
+        int32& Equipped=Item->Kind==EShadowLootKind::Weapon?EquippedWeapon:EquippedArmor;
+        if (bIsBot && Inventory.IsValidIndex(Equipped))
+        {
+            if (!SpawnEquipmentDrop(Inventory[Equipped],GetActorLocation()-FVector(0,0,50))) return;
+            Inventory[Equipped]=Item->Equipment;
+        }
+        else
+        {
+            const int32 Added=Inventory.Add(Item->Equipment);
+            if (Equipped==INDEX_NONE) Equipped=Added;
+        }
+        RecalculateEquipment();
     }
     Item->Destroy();
+    ForceNetUpdate();
 }
 
 float AShadowHero::GetPotionCooldown() const
@@ -791,7 +820,7 @@ void AShadowHero::AwardExperience(int32 Amount)
         ++HeroLevel;
         ++SkillPoints;
         const float OldMax=MaxHealth;
-        MaxHealth=ClassData().Health*ShadowProgression::HealthMultiplier(HeroLevel);
+        MaxHealth=ClassData().Health*ShadowProgression::HealthMultiplier(HeroLevel)+GetEquipmentStats().BonusHealth;
         Health=FMath::Min(MaxHealth,Health+MaxHealth-OldMax);
     }
     if (HeroLevel>=ShadowProgression::MaxLevel) Experience=0;
@@ -833,21 +862,105 @@ void AShadowHero::StopForMatchEnd()
     GetCharacterMovement()->DisableMovement();
 }
 
+FShadowEquipment AShadowHero::GetEquipmentStats() const
+{
+    FShadowEquipment Total;
+    for (int32 Slot : {EquippedWeapon,EquippedArmor})
+    {
+        if (!Inventory.IsValidIndex(Slot)) continue;
+        const FShadowEquipment& Item=Inventory[Slot];
+        Total.Attack+=Item.Attack;
+        Total.CriticalChance+=Item.CriticalChance;
+        Total.CriticalBonus+=Item.CriticalBonus;
+        Total.Armor+=Item.Armor;
+        Total.Reduction+=Item.Reduction;
+        Total.BonusHealth+=Item.BonusHealth;
+    }
+    return Total;
+}
+
+void AShadowHero::RecalculateEquipment()
+{
+    WeaponTier=Inventory.IsValidIndex(EquippedWeapon)?Inventory[EquippedWeapon].Tier:0;
+    ArmorTier=Inventory.IsValidIndex(EquippedArmor)?Inventory[EquippedArmor].Tier:0;
+    MaxHealth=ClassData().Health*ShadowProgression::HealthMultiplier(HeroLevel)+GetEquipmentStats().BonusHealth;
+    Health=FMath::Min(Health,MaxHealth); // Swapping gear never heals.
+}
+
+void AShadowHero::ClearInventory()
+{
+    Inventory.Reset();
+    EquippedWeapon=EquippedArmor=INDEX_NONE;
+    RecalculateEquipment();
+}
+
+bool AShadowHero::CanManageInventory() const
+{
+    if (!bClassSelected || Health<=0.f || !GetWorld()) return false;
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    const AShadowGameState* State=GetWorld()->GetGameState<AShadowGameState>();
+    return Mode?Mode->IsMatchInputAllowed():State && State->GetSnapshot().Phase==EShadowMatchPhase::Active;
+}
+
+void AShadowHero::RequestInventoryAction(int32 Index,bool bDrop)
+{
+    if (!IsLocallyControlled() || !CanManageInventory()) return;
+    if (HasAuthority()) ApplyInventoryAction(Index,bDrop);
+    else ServerInventoryAction(Index,bDrop);
+}
+
+void AShadowHero::ServerInventoryAction_Implementation(int32 Index,bool bDrop)
+{
+    if (Controller && !bIsBot) ApplyInventoryAction(Index,bDrop);
+}
+
+void AShadowHero::ApplyInventoryAction(int32 Index,bool bDrop)
+{
+    if (!HasAuthority() || !CanManageInventory() || !Inventory.IsValidIndex(Index) || !CanAct()) return;
+    const float Now=GetWorld()->GetTimeSeconds();
+    if (Now<NextInventoryAction) return;
+    NextInventoryAction=Now+.20f;
+    if (bDrop)
+    {
+        if (!SpawnEquipmentDrop(Inventory[Index],GetActorLocation()+GetActorForwardVector()*100.f-FVector(0,0,50))) return;
+        Inventory.RemoveAt(Index);
+        for (int32* Slot : {&EquippedWeapon,&EquippedArmor})
+        {
+            if (*Slot==Index) *Slot=INDEX_NONE;
+            else if (*Slot>Index) --*Slot;
+        }
+    }
+    else if (Inventory[Index].Kind==EShadowLootKind::Weapon) EquippedWeapon=Index;
+    else if (Inventory[Index].Kind==EShadowLootKind::Armor) EquippedArmor=Index;
+    RecalculateEquipment();
+    ForceNetUpdate();
+}
+
+bool AShadowHero::SpawnEquipmentDrop(const FShadowEquipment& Item,const FVector& Position)
+{
+    if (!HasAuthority()) return false;
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    AShadowLoot* Drop=GetWorld()->SpawnActor<AShadowLoot>(AShadowLoot::StaticClass(),Position,FRotator::ZeroRotator,Params);
+    if (!Drop) return false;
+    Drop->InitializeEquipment(Item);
+    return true;
+}
+
 void AShadowHero::DropEquipment()
 {
     const FVector Center=GetActorLocation()-FVector(0,0,50);
-    auto Drop=[this,Center](EShadowLootKind Kind,int32 Tier,float Offset)
+    for (int32 I=0;I<Inventory.Num();++I)
+        SpawnEquipmentDrop(Inventory[I],Center+FVector((I%3-1)*65.f,(I/3-1)*65.f,0));
+    for (int32 I=0;I<PotionCount;++I)
     {
-        if (Tier<=0) return;
         FActorSpawnParameters Params;
         Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-        if (AShadowLoot* Item=GetWorld()->SpawnActor<AShadowLoot>(AShadowLoot::StaticClass(),Center+FVector(0,Offset,0),FRotator::ZeroRotator,Params))
-            Item->InitializeLoot(Kind,Tier);
-    };
-    Drop(EShadowLootKind::Weapon,WeaponTier,-40.f);
-    Drop(EShadowLootKind::Armor,ArmorTier,40.f);
-    for (int32 I=0;I<PotionCount;++I) Drop(EShadowLootKind::Potion,1,100.f+I*35.f);
-    WeaponTier=ArmorTier=PotionCount=0;
+        if (AShadowLoot* Item=GetWorld()->SpawnActor<AShadowLoot>(AShadowLoot::StaticClass(),Center+FVector(100.f,I*45.f,0),FRotator::ZeroRotator,Params))
+            Item->InitializeLoot(EShadowLootKind::Potion,1);
+    }
+    ClearInventory();
+    PotionCount=0;
 }
 
 AShadowLegendaryChest* AShadowHero::FindNearbyChest() const
@@ -935,7 +1048,10 @@ void AShadowHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
     DOREPLIFETIME(AShadowHero,MaxHealth);
     DOREPLIFETIME(AShadowHero,HeroClass);
     DOREPLIFETIME(AShadowHero,bClassSelected);
-    DOREPLIFETIME(AShadowHero,Stamina);
+    DOREPLIFETIME_CONDITION(AShadowHero,Inventory,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AShadowHero,EquippedWeapon,COND_OwnerOnly);
+    DOREPLIFETIME_CONDITION(AShadowHero,EquippedArmor,COND_OwnerOnly);
+    DOREPLIFETIME(AShadowHero,NextDodgeAt);
     DOREPLIFETIME(AShadowHero,WeaponTier);
     DOREPLIFETIME(AShadowHero,ArmorTier);
     DOREPLIFETIME(AShadowHero,PotionCount);
