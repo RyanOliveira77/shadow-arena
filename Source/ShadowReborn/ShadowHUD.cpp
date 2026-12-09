@@ -1,5 +1,6 @@
 #include "ShadowHUD.h"
 #include "ShadowHero.h"
+#include "ShadowArena.h"
 #include "ShadowTrainingTarget.h"
 #include "Engine/Canvas.h"
 #include "EngineUtils.h"
@@ -38,6 +39,29 @@ void AShadowHUD::DrawHUD()
         DrawText(FString::Printf(TEXT("Inimigo: %.0f / 180 HP"),Closest->Health),FLinearColor::White,X,48.f);
         if (Closest->IsWindingUp()) DrawText(TEXT("ATAQUE INIMIGO - defenda ou esquive!"),FLinearColor(1.f,.55f,.1f),X,72.f);
         else if (Closest->IsStaggered()) DrawText(TEXT("Inimigo desequilibrado"),FLinearColor::White,X,72.f);
+    }
+    for (TActorIterator<AShadowArena> It(GetWorld());It;++It)
+    {
+        const AShadowArena* Arena=*It;
+        const FVector Local=Arena->GetActorTransform().InverseTransformPosition(Hero->GetActorLocation());
+        if (FMath::Abs(Local.X)>5000.f || FMath::Abs(Local.Y)>5000.f) continue;
+        const float Side=FMath::Min(160.f,Canvas->SizeX*.23f);
+        const float MX=Canvas->SizeX-Side-20.f, MY=45.f;
+        DrawText(Arena->GetDistrict(Hero->GetActorLocation()),FLinearColor::White,MX,MY-22.f);
+        DrawRect(FLinearColor(.08f,.10f,.075f,.9f),MX,MY,Side,Side);
+        DrawRect(FLinearColor(.34f,.30f,.22f),MX+Side*.47f,MY,Side*.06f,Side);
+        DrawRect(FLinearColor(.34f,.30f,.22f),MX,MY+Side*.47f,Side,Side*.06f);
+        auto Marker=[this,MX,MY,Side](FVector P,FLinearColor Color,float Size)
+        {
+            if (FMath::Abs(P.X)>4800.f || FMath::Abs(P.Y)>4800.f) return;
+            DrawRect(Color,MX+Side*(P.Y/9600.f+.5f)-Size*.5f,
+                MY+Side*(.5f-P.X/9600.f)-Size*.5f,Size,Size);
+        };
+        Marker(Local,FLinearColor(.2f,.9f,1.f),6.f);
+        for (TActorIterator<AShadowTrainingTarget> Enemy(GetWorld());Enemy;++Enemy)
+            if (Enemy->Health>0.f) Marker(Arena->GetActorTransform().InverseTransformPosition(Enemy->GetActorLocation()),FLinearColor(.95f,.2f,.15f),4.f);
+        DrawText(TEXT("N"),FLinearColor::White,MX+Side*.48f,MY+2.f);
+        break;
     }
     DrawRect(FLinearColor::White,Canvas->SizeX*0.5f-2.f,Canvas->SizeY*0.5f-2.f,4.f,4.f);
 }
