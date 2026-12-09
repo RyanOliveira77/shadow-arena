@@ -173,7 +173,8 @@ void AShadowHero::MoveRight(float Value)
 
 bool AShadowHero::CanMove() const
 {
-    return bClassSelected && Health > 0.f && !IsStunned() && !bAttacking && GetWorld()->GetTimeSeconds() >= DodgeEnds;
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    return (!Mode || !Mode->IsMatchFinished()) && bClassSelected && Health > 0.f && !IsStunned() && !bAttacking && GetWorld()->GetTimeSeconds() >= DodgeEnds;
 }
 
 bool AShadowHero::CanAct() const
@@ -296,7 +297,7 @@ void AShadowHero::ResolveHit()
 {
     const FVector Start = GetActorLocation();
     FVector Aim=GetActorForwardVector();
-    if (ClassData().bRanged && FollowCamera)
+    if (ClassData().bRanged && FollowCamera && !bIsBot)
     {
         const FVector CameraStart=FollowCamera->GetComponentLocation();
         const FVector CameraEnd=CameraStart+FollowCamera->GetForwardVector()*(PendingReach+500.f);
@@ -326,6 +327,8 @@ void AShadowHero::ResolveHit()
     {
         AActor* Target = Hit.GetActor();
         if (!IsValid(Target) || Target == this || Damaged.Contains(Target)) continue;
+        if (const AShadowHero* Other=Cast<AShadowHero>(Target))
+            if (!Other->bClassSelected || Other->Health<=0.f) continue;
         const FVector Offset = (Target->GetActorLocation()-Start).GetSafeNormal2D();
         if (FVector::DotProduct(GetActorForwardVector(),Offset) < 0.15f) continue;
         FHitResult Wall;
@@ -353,9 +356,12 @@ void AShadowHero::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     const float Now = GetWorld()->GetTimeSeconds();
     if (!bClassSelected) return;
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    if (Mode && Mode->IsMatchFinished()) { UpdatePrototypePose(DeltaSeconds,Now); return; }
     RefreshSpeed();
     if (Health <= 0.f) { UpdatePrototypePose(DeltaSeconds,Now); return; }
     UpdateFogDebuff();
+    if (bIsBot) TickBot(DeltaSeconds,Now);
     if (bGuarding)
     {
         FaceCamera();
@@ -386,7 +392,8 @@ void AShadowHero::Tick(float DeltaSeconds)
 float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
     AController* EventInstigator,AActor* DamageCauser)
 {
-    if (!bClassSelected || Health <= 0.f || DamageAmount <= 0.f || GetWorld()->GetTimeSeconds() < DodgeEnds) return 0.f;
+    AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    if (!HasAuthority() || (Mode && Mode->IsMatchFinished()) || !bClassSelected || Health <= 0.f || DamageAmount <= 0.f || GetWorld()->GetTimeSeconds() < DodgeEnds) return 0.f;
     float Actual = DamageAmount;
     if (bGuarding && IsValid(DamageCauser))
     {
@@ -407,6 +414,19 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
         WeaponPivot->SetRelativeRotation(FRotator::ZeroRotator);
         GetCharacterMovement()->StopMovementImmediately();
         GetCharacterMovement()->DisableMovement();
+        if (Mode && Mode->IsBattleRoyale())
+        {
+            SetActorEnableCollision(false);
+            DropEquipment();
+            AShadowHero* Killer=Cast<AShadowHero>(DamageCauser);
+            if (!Killer && EventInstigator) Killer=Cast<AShadowHero>(EventInstigator->GetPawn());
+            if (IsValid(Killer) && Killer!=this && Killer->Health>0.f)
+            {
+                ++Killer->Eliminations;
+                Killer->AwardExperience(200);
+            }
+            Mode->NotifyElimination();
+        }
     }
     Super::TakeDamage(Actual,DamageEvent,EventInstigator,DamageCauser);
     return Actual;
@@ -414,6 +434,13 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
 
 void AShadowHero::ResetTraining()
 {
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    if (Mode && Mode->IsBattleRoyale())
+    {
+        if (!bIsBot && Mode->IsMatchFinished())
+            UGameplayStatics::OpenLevel(this,FName(*UGameplayStatics::GetCurrentLevelName(this,true)));
+        return;
+    }
     if (!bClassSelected || Health > 0.f) return;
     ResetProgression();
     Health=MaxHealth;
@@ -608,7 +635,8 @@ void AShadowHero::SelectClass(EShadowHeroClass NewClass)
     if (HeroClass==EShadowHeroClass::Mage) Sword->SetRelativeScale3D(FVector(1.5,.10,.10));
     if (HeroClass==EShadowHeroClass::Archer) Sword->SetRelativeScale3D(FVector(.1,.12,1.25));
     RefreshSpeed();
-    if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->BeginSelectedMatch();
+    if (!bIsBot)
+        if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->BeginSelectedMatch();
 }
 
 bool AShadowHero::IsStunned() const
@@ -682,3 +710,33 @@ void AShadowHero::UpgradeQ(){ UpgradeSkill(0); }
 void AShadowHero::UpgradeE(){ UpgradeSkill(1); }
 void AShadowHero::UpgradeF(){ UpgradeSkill(2); }
 void AShadowHero::UpgradeR(){ UpgradeSkill(3); }
+
+FString AShadowHero::GetCompetitorName() const
+{
+    return bIsBot?FString::Printf(TEXT("Bot %02d - %s"),BotNumber,ClassData().Name):FString(TEXT("Jogador"));
+}
+
+void AShadowHero::StopForMatchEnd()
+{
+    bAttacking=bHitPending=bComboQueued=bSprinting=bGuarding=false;
+    bBotMove=false;
+    GetCharacterMovement()->StopMovementImmediately();
+    GetCharacterMovement()->DisableMovement();
+}
+
+void AShadowHero::DropEquipment()
+{
+    const FVector Center=GetActorLocation()-FVector(0,0,50);
+    auto Drop=[this,Center](EShadowLootKind Kind,int32 Tier,float Offset)
+    {
+        if (Tier<=0) return;
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        if (AShadowLoot* Item=GetWorld()->SpawnActor<AShadowLoot>(AShadowLoot::StaticClass(),Center+FVector(0,Offset,0),FRotator::ZeroRotator,Params))
+            Item->InitializeLoot(Kind,Tier);
+    };
+    Drop(EShadowLootKind::Weapon,WeaponTier,-40.f);
+    Drop(EShadowLootKind::Armor,ArmorTier,40.f);
+    for (int32 I=0;I<PotionCount;++I) Drop(EShadowLootKind::Potion,1,100.f+I*35.f);
+    WeaponTier=ArmorTier=PotionCount=0;
+}
