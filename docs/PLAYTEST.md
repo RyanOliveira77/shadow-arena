@@ -1,4 +1,4 @@
-# Playtest — 0.0.4
+# Playtest — 0.0.5
 
 ## Requisitos
 - Unreal Engine 5.8 (versao instalada pelo desenvolvedor).
@@ -60,3 +60,14 @@ Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguic
 - [ ] Confirmar cinco pontos de spawn e retorno dos inimigos.
 - [ ] Medir FPS e verificar iluminacao e nevoa em DX11.
 - [ ] Validar que materiais recebem cores; caso o material basico nao exponha Color, criar materiais licenciados proprios.
+
+## Testes da zona v0.0.5
+- [ ] Confirmar que o circulo inicial cobre a arena e termina com raio de 5 m aos 600 s.
+- [ ] Confirmar dano de 100% dentro da zona em qualquer tempo.
+- [ ] Fora da zona, conferir multiplicador de 0.84 aos 120 s, 0.60 aos 300 s, 0.20 aos 600 s e apos esse tempo.
+- [ ] Nenhuma perda de vida apenas por estar fora da zona.
+- [ ] Cruzar a borda e confirmar recuperacao imediata do dano normal.
+- [ ] Ataque de 80 de dano bruto, fora aos 600 s, deve aplicar 16 antes de defesa.
+- [ ] Conferir minimapa, contador e aviso; a borda nao bloqueia movimento.
+- [ ] Confirmar que monstros de treino continuam causando dano normal.
+- [ ] Confirmar que a zona usa tempo da partida, nao tempo individual fora.
