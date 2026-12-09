@@ -52,3 +52,9 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [x] Menu principal, lobby offline com selecao de classe e quantidade de bots, controles e retorno apos resultado (teste pendente).
 - [ ] Validar fluxo do menu, pausa, recarga de mapa e preservacao de preferencias.
 - [ ] Interface clicavel UMG e infraestrutura real de sessoes online, replicacao e matchmaking.
+
+## v0.1.3
+- [x] Baus comuns e raros; aprimorar spawn, HUD e disputa de baus.
+- [x] Primeiro GameState replicavel, com dados publicos da partida.
+- [ ] Testar compilacao e gameplay da versao 0.1.3 na UE 5.8.
+- [ ] PlayerState e PlayerController para selecao/ready e comandos validados; sessoes privadas LAN; replicar atores, combate e zona; testar dois jogadores.
