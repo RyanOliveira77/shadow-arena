@@ -165,6 +165,7 @@ private:
     void ChooseAssassin();
     void ChooseMage();
     void ChooseArcher();
+    UPROPERTY(Replicated)
     int32 BotNumber=0;
     float BotThinkAt=0.f;
     float BotWanderUntil=0.f;
