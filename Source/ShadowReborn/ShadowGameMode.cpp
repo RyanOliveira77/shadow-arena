@@ -10,6 +10,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 #include "ShadowTrainingTarget.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -623,7 +624,7 @@ void AShadowGameMode::ReturnNetworkPlayersToLobby()
         if (IsValid(OldPawn)) OldPawn->Destroy();
     }
     for (const auto& Hero : Competitors)
-        if (IsValid(Hero.Get()) && Hero->bIsBot) Hero->Destroy();
+        if (IsValid(Hero.Get())) Hero->Destroy();
     for (const auto& Chest : MatchChests)
         if (IsValid(Chest.Get())) Chest->Destroy();
     TArray<AActor*> Cleanup;
