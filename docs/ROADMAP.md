@@ -58,3 +58,10 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [x] Primeiro GameState replicavel, com dados publicos da partida.
 - [ ] Testar compilacao e gameplay da versao 0.1.3 na UE 5.8.
 - [ ] PlayerState e PlayerController para selecao/ready e comandos validados; sessoes privadas LAN; replicar atores, combate e zona; testar dois jogadores.
+
+## v0.1.4
+- [x] PlayerState e RPCs de selecao de classe e pronto no servidor.
+- [x] Hospedagem listen server, conexao direta via IP e HUD de roster.
+- [x] Sandbox de movimentacao replicada, separado de combate offline.
+- [ ] Compilar e validar com duas instancias UE 5.8, entrada e saida, classes e movimento.
+- [ ] Inicio de partida autoritativo para todos os jogadores prontos, spawn na arena e replicacao dos atores e combate.
