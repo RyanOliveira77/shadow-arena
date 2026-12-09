@@ -158,3 +158,8 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [x] Campos de acessórios e materiais, contrato AnimBP e matemática de transições.
 - [ ] Validar build e dez testes; obter/importar conjunto autorizado completo, configurar sockets/materiais/AnimBP, testar visual e FPS.
 - [ ] Após validação: retarget/IK e melhorias de conteúdo conforme playtest.
+
+## v0.3.7
+- [x] Gerador original de arte esquelética, equipamentos e 13 clipes.
+- [ ] Executar Blender, validar manifesto e importação, configurar catálogo e testar Unreal/Win64.
+- [ ] Expandir arte para as outras classes após validação do cavaleiro.

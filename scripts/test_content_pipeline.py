@@ -45,6 +45,24 @@ class ContentPipelineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             read_manifest(self.manifest(), self.inbox)
 
+    def test_knight_manifest_guard_and_equipment(self):
+        for filename in ("guard.fbx", "sword.fbx", "shield.fbx"):
+            (self.inbox / filename).write_bytes(b"synthetic fixture")
+        self.data["assets"].extend([
+            dict(self.rights, id="hero_mesh", kind="skeletal_mesh", file="hero.fbx"),
+            dict(self.rights, id="guard_clip", kind="animation", file="guard.fbx"),
+            dict(self.rights, id="sword", kind="static_mesh", file="sword.fbx"),
+            dict(self.rights, id="shield", kind="static_mesh", file="shield.fbx"),
+        ])
+        self.data["characters"].append(dict(self.rights, id="knight", name="Knight",
+            mesh="hero_mesh", animations={"guard": "guard_clip"},
+            right_hand="sword", left_hand="shield"))
+        result=read_manifest(self.manifest(), self.inbox)
+        self.assertEqual(result["characters"][0]["animations"]["guard"], "guard_clip")
+        self.data["characters"][0]["right_hand"]="guard_clip"
+        with self.assertRaises(ValueError):
+            read_manifest(self.manifest(), self.inbox)
+
     def test_reject_missing_mesh(self):
         self.data["characters"].append(dict(self.rights, id="hero", name="Test", mesh="absent", animations={}))
         with self.assertRaises(ValueError):

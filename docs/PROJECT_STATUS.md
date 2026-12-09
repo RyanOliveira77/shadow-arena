@@ -1,10 +1,10 @@
 # Estado atual e retomada
-09/12/2026 — v0.3.6 (encaixes e transições), baseline anterior b72490c72f75dafdbf584787e6d83b77bd745964; documentação consolidada em a1e25c3ef6b04fa2348ff0634c816f4ff9d079a7; ver HEAD para o novo código.
+09/12/2026 — v0.3.7 (gerador de arte original), baseline anterior b72490c72f75dafdbf584787e6d83b77bd745964; documentação consolidada em a1e25c3ef6b04fa2348ff0634c816f4ff9d079a7; ver HEAD para o novo código.
 | Área | Evidência |
 |---|---|
 | Win64 UE 5.8 e quatro testes v0.2.4 | aprovados no PC do proprietário antes das alterações v0.3.x |
 | API local | mensagem de inicialização 127.0.0.1:8765 confirmada; login/testes Python não confirmados |
-| v0.3.0–0.3.6 | código no GitHub, compilação e gameplay pendentes |
+| v0.3.0–0.3.7 | código no GitHub, compilação e gameplay pendentes |
 | Tela verde | arqueiro relatado, lutador cenário estranho, mago normal, cavaleiro aparentemente normal; mitigação v0.3.1 sem confirmação |
 | Vigor | v0.3.2 remove custos legados e espera de 2s; confirmação local pendente |
 | Inventário mouse | código implementado; foco, cursor, cliques e resolução pendentes |
@@ -33,7 +33,7 @@ Abrir Invoke-Item .\ShadowReborn.uproject, salvar/configurar mapa Basic local co
 - [ ] Verificar pacote Windows (ainda não produzido).
 
 ## Próxima etapa — ponto de retomada
-v0.3.6 publicada em b06ca475c3f82f749f72f2773aa981bccf938567. Validar compilação e dez testes no Windows; conferir fallback sem assets. Importar um conjunto original/licenciado, configurar catálogo, sockets, materiais e Animation Blueprint conforme [HERO_VISUALS.md](HERO_VISUALS.md). Nenhum asset real novo disponível; cinco classes permanecem. Antes de avançar em mudanças de combate, confirmar build e playtest. Último checkpoint: [sessão 2026-12-09-04](sessions/2026-12-09-04.md). Consultar [bugs](BUGS_AND_SOLUTIONS.md) e [guia](PROJECT_GUIDE.md).
+v0.3.7 publicada em d7916053e3e1678524796605f80172fb88f50894. Gerador de arte original em scripts/generate_knight.py, não executado. Validar build e dez testes C++, executar o gerador com Blender 4.2 LTS, conferir manifesto e seis testes Python, importar o cavaleiro e ajustar o catálogo seguindo [KNIGHT_GENERATOR.md](KNIGHT_GENERATOR.md). Sem FBX ou .blend gerado e sem assets importados; cinco classes e rig procedural permanecem. Não avançar novos personagens antes de confirmar a primeira importação. Último checkpoint: [sessão 2026-12-09-05](sessions/2026-12-09-05.md). Consultar [bugs](BUGS_AND_SOLUTIONS.md) e [guia](PROJECT_GUIDE.md).
 
 ## Integração Unreal MCP
 Guia original e setup local adicionados. ModelContextProtocol e AllToolsets opcionais, somente Editor. Conexão, disponibilidade dos plugins e testes visuais MCP pendentes no PC; nenhuma alteração de gameplay. Ver [setup](UNREAL_MCP_SETUP.md).
@@ -49,3 +49,6 @@ Catálogo opcional por classe, sincronização dos clipes com estado e tempos ex
 
 ## v0.3.6 — aparência
 Dois acessórios opcionais presos aos ossos/sockets das mãos, material override por slot, interface AnimInstance para dois Sequence Evaluators e blend com tempos de combate existentes, fase de locomoção acumulada. Sem ABP/mesh/arma/material real incluído. Fallback procedural e Single Node preservados. Testes novos escritos, ainda não executados; configuração e renderização dependem do Editor.
+
+## v0.3.7 — arte original
+Gerador Blender do Cavaleiro das Cinzas, esqueleto de 18 ossos, placas com pesos rígidos, espada/escudo, 13 clipes, cinco materiais paramétricos, exportação FBX e .blend editável. Pipeline aceita guard e acessórios; teste de manifesto acrescentado. Blender indisponível no ambiente de desenvolvimento desta sessão, execução/arte/importação/compilação não verificadas. Não há mudança de gameplay.

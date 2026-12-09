@@ -17,6 +17,7 @@ Status: confirmado resolvido = evidência de teste; mitigado/pendente = alteraç
 | SR-011 | Ferramentas externas sem assets autorizados incluídos | Aberto |
 | SR-012 | Catálogo esquelético depende de recursos e teste Editor | Aberto |
 | SR-013 | Encaixes e blend dependem de configuração de assets/AnimBP | Aberto |
+| SR-014 | Geração Blender e importação FBX do primeiro herói não executadas | Aberto |
 
 ## Registro inicial — 09/12/2026
 ### SR-001 — UE 5.8
@@ -54,3 +55,6 @@ A v0.3.5 possui caminho opcional de mesh e clipes; conteúdo real ausente. Não 
 
 ### SR-013 — sockets, materiais e blend
 v0.3.6 adiciona campos e lógica cosmética, sem conteúdo real. Socket/offset inválido oculta acessório; slot inexistente gera aviso; instância incompatível usa Single Node. Um grafo AnimBP mal configurado pode produzir pose inválida e transições interrompidas podem apresentar salto. Desativar BlendAnimClass para diagnóstico. Nenhum novo bug reproduzido nem resolvido em execução; testar no Editor e LAN. Dez testes previstos.
+
+### SR-014 — gerador do cavaleiro
+Blender indisponível nesta sessão. Código do gerador v0.3.7 em d7916053e3e1678524796605f80172fb88f50894; não existem FBX gerados verificáveis. Riscos: orientação/escala FBX, pesos rígidos, penetração de placas, encaixe de armas, importação de clips e materiais. Testar no Blender 4.2 LTS e Unreal; se falhar, preservar a pasta parcial e registrar o traceback. Sem novos resultados confirmados; consultar KNIGHT_GENERATOR.md.

@@ -32,3 +32,6 @@ Próxima etapa: ligar SkeletalMesh, AnimBlueprint e montages aos heróis, com re
 
 ## Integração com o personagem
 Depois de importar e revisar os arquivos, configurar o [catálogo visual de heróis](HERO_VISUALS.md) da v0.3.5. O manifesto de ingestão não gera o Data Asset automaticamente.
+
+## v0.3.7
+Manifesto aceita guard, right_hand e left_hand (IDs de static_mesh). [Gerador original do cavaleiro](KNIGHT_GENERATOR.md) usa esse formato; a importação permanece interativa e exige Skeleton comum. Novo teste cobre essas referências, ainda não executado nesta sessão.
