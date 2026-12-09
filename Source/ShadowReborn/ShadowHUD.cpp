@@ -1,5 +1,6 @@
 #include "ShadowHUD.h"
 #include "ShadowHero.h"
+#include "ShadowLoot.h"
 #include "ShadowArena.h"
 #include "ShadowTrainingTarget.h"
 #include "Engine/Canvas.h"
@@ -27,6 +28,11 @@ void AShadowHUD::DrawHUD()
     }
     DrawText(Skills,FLinearColor::White,X,Y+80.f);
     DrawText(FString::Printf(TEXT("Combo: %d | %s"),Hero->GetComboStep(),Hero->Health <= 0.f ? TEXT("Derrotado - T reinicia") : Hero->IsGuarding() ? TEXT("Guardando") : TEXT("Treino")),FLinearColor::White,X,24.f);
+    DrawText(FString::Printf(TEXT("Espada: %s (+%.0f%% dano)"),*AShadowLoot::TierName(Hero->WeaponTier),AShadowLoot::WeaponBonus(Hero->WeaponTier)*100.f),AShadowLoot::TierColor(Hero->WeaponTier),X,130.f);
+    DrawText(FString::Printf(TEXT("Armadura: %s (-%.0f%% dano recebido)"),*AShadowLoot::TierName(Hero->ArmorTier),AShadowLoot::ArmorReduction(Hero->ArmorTier)*100.f),AShadowLoot::TierColor(Hero->ArmorTier),X,150.f);
+    DrawText(FString::Printf(TEXT("[1] Pocoes: %d/3 | %.1fs"),Hero->PotionCount,Hero->GetPotionCooldown()),FLinearColor::White,X,170.f);
+    if (const AShadowLoot* Item=Hero->FindNearbyLoot())
+        DrawText(FString::Printf(TEXT("[G] Coletar %s"),*Item->GetLootName()),AShadowLoot::TierColor(Item->Tier),Canvas->SizeX*.5f-115.f,Canvas->SizeY*.5f+38.f);
     const AShadowTrainingTarget* Closest = nullptr;
     float BestDist = FMath::Square(600.f);
     for (TActorIterator<AShadowTrainingTarget> It(GetWorld()); It; ++It)
