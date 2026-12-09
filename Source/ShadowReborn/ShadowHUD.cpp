@@ -99,7 +99,7 @@ void AShadowHUD::DrawHUD()
                 FLinearColor::White,CX-140.f,Canvas->SizeY*.45f);
             DrawText(FString::Printf(TEXT("Suas eliminacoes: %d | Nivel: %d"),Hero->Eliminations,Hero->HeroLevel),
                 FLinearColor::White,CX-140.f,Canvas->SizeY*.51f);
-            DrawText(TEXT("[T] Nova partida"),FLinearColor::White,CX-90.f,Canvas->SizeY*.62f);
+            DrawText(TEXT("[ENTER ou T] Voltar ao lobby"),FLinearColor::White,CX-90.f,Canvas->SizeY*.62f);
             return;
         }
         if (Hero->Health<=0.f)
