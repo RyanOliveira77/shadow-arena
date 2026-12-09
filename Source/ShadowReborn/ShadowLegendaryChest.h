@@ -15,6 +15,7 @@ class SHADOWREBORN_API AShadowLegendaryChest : public AActor
 public:
     AShadowLegendaryChest();
     virtual void BeginPlay() override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     void InitializeChest(int32 NewTier);
     int32 GetChestTier() const { return ChestTier; }
     FString GetChestName() const;
@@ -37,9 +38,11 @@ private:
     TObjectPtr<UStaticMeshComponent> Lock;
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UPointLightComponent> Glow;
-    UPROPERTY(VisibleInstanceOnly, Category="Loot")
+    UPROPERTY(ReplicatedUsing=OnRepChestState, VisibleInstanceOnly, Category="Loot")
     bool bOpened=false;
-    UPROPERTY(VisibleInstanceOnly, Category="Loot")
+    UPROPERTY(ReplicatedUsing=OnRepChestState, VisibleInstanceOnly, Category="Loot")
     int32 ChestTier=5;
     void ApplyAppearance();
+    UFUNCTION()
+    void OnRepChestState();
 };
