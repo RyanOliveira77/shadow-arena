@@ -1,5 +1,7 @@
 #include "ShadowGameMode.h"
 #include "ShadowGameState.h"
+#include "ShadowPlayerState.h"
+#include "ShadowPlayerController.h"
 #include "ShadowHero.h"
 #include "ShadowHUD.h"
 #include "ShadowArena.h"
@@ -19,11 +21,14 @@ AShadowGameMode::AShadowGameMode()
     DefaultPawnClass = AShadowHero::StaticClass();
     HUDClass = AShadowHUD::StaticClass();
     GameStateClass = AShadowGameState::StaticClass();
+    PlayerStateClass = AShadowPlayerState::StaticClass();
+    PlayerControllerClass = AShadowPlayerController::StaticClass();
 }
 
 void AShadowGameMode::StartPlay()
 {
     Super::StartPlay();
+    if (IsNetworkLobby()) return;
     if (UGameplayStatics::HasOption(OptionsString,TEXT("Lobby")))
     {
         MenuScreen=EShadowMenuScreen::Lobby;
@@ -50,7 +55,7 @@ void AShadowGameMode::SpawnTrainingTarget()
 
 void AShadowGameMode::BeginSelectedMatch()
 {
-    if (!HasAuthority() || bMatchStarted) return;
+    if (!HasAuthority() || bMatchStarted || IsNetworkLobby()) return;
     AShadowHero* Hero=Cast<AShadowHero>(UGameplayStatics::GetPlayerPawn(this,0));
     if (!IsValid(Hero) || !Hero->bClassSelected) return;
     bMatchStarted=true;
@@ -302,6 +307,7 @@ void AShadowGameMode::NotifyElimination()
 
 void AShadowGameMode::MenuConfirm()
 {
+    if (IsNetworkLobby()) return;
     if (!HasAuthority()) return;
     switch (MenuScreen)
     {
@@ -313,6 +319,9 @@ void AShadowGameMode::MenuConfirm()
                 Hero->StartLocalClass(static_cast<EShadowHeroClass>(LobbyClass));
             break;
         }
+        case EShadowMenuScreen::Online:
+            if (AShadowPlayerController* PC=Cast<AShadowPlayerController>(UGameplayStatics::GetPlayerController(this,0))) PC->ShadowHost();
+            break;
         case EShadowMenuScreen::LeaveConfirm:
             ReloadMenu(true);
             break;
@@ -325,6 +334,7 @@ void AShadowGameMode::MenuConfirm()
 
 void AShadowGameMode::MenuBack()
 {
+    if (IsNetworkLobby()) return;
     if (!HasAuthority()) return;
     switch (MenuScreen)
     {
@@ -348,16 +358,19 @@ void AShadowGameMode::MenuBack()
 
 void AShadowGameMode::MenuOnline()
 {
+    if (IsNetworkLobby()) return;
     if (HasAuthority() && MenuScreen==EShadowMenuScreen::Main) MenuScreen=EShadowMenuScreen::Online;
 }
 
 void AShadowGameMode::MenuControls()
 {
+    if (IsNetworkLobby()) return;
     if (HasAuthority() && MenuScreen==EShadowMenuScreen::Main) MenuScreen=EShadowMenuScreen::Controls;
 }
 
 void AShadowGameMode::MenuChangeBots(int32 Direction)
 {
+    if (IsNetworkLobby()) return;
     if (!HasAuthority() || MenuScreen!=EShadowMenuScreen::Lobby || Direction==0) return;
     const int32 Presets[]={0,9,19,29,39};
     int32 Nearest=0;
@@ -368,6 +381,7 @@ void AShadowGameMode::MenuChangeBots(int32 Direction)
 
 void AShadowGameMode::MenuChooseClass(int32 Index)
 {
+    if (IsNetworkLobby()) return;
     if (HasAuthority() && MenuScreen==EShadowMenuScreen::Lobby) LobbyClass=FMath::Clamp(Index,0,4);
 }
 
@@ -381,4 +395,17 @@ void AShadowGameMode::ReloadMenu(bool bLobby)
     UGameplayStatics::SetGamePaused(this,false);
     const FString Options=bLobby?FString::Printf(TEXT("Lobby=1?Bots=%d?HeroClass=%d"),BotCount,LobbyClass):FString();
     UGameplayStatics::OpenLevel(this,FName(*UGameplayStatics::GetCurrentLevelName(this,true)),true,Options);
+}
+
+bool AShadowGameMode::IsNetworkLobby() const
+{
+    return GetNetMode()==NM_ListenServer || GetNetMode()==NM_DedicatedServer;
+}
+
+void AShadowGameMode::PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,FString& ErrorMessage)
+{
+    Super::PreLogin(Options,Address,UniqueId,ErrorMessage);
+    if (!ErrorMessage.IsEmpty()) return;
+    if (bMatchStarted) ErrorMessage=TEXT("Partida ja iniciada.");
+    else if (GetNumPlayers()>=NetworkLobbyCapacity) ErrorMessage=TEXT("Sala cheia.");
 }
