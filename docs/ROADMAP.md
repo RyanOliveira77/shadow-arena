@@ -85,3 +85,10 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [ ] Compilar e testar v0.1.7 com 2 clientes e meta 10; aumentar carga gradualmente.
 - [ ] Retorno coletivo ao lobby e revanche; senha para sala e tratamento de falhas de conexao.
 - [ ] Matchmaking e ranking somente apos validacao da rede e do fluxo completo.
+
+## v0.1.8
+- [x] Codigo de acesso LAN opcional e validacao PreLogin; sem criptografia.
+- [x] Retorno coletivo com novos pawns, limpeza de rodada e preservacao de sala.
+- [ ] Compilar e testar duas instancias, tres rodadas e rejeicao de codigo errado.
+- [ ] Interface de sala mais completa, descoberta LAN e tratamento de erros de conexao.
+- [ ] Matchmaking e ranking apos infraestrutura de autenticacao e servidores.
