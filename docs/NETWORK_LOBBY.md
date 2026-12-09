@@ -77,3 +77,15 @@ Apos o resultado, somente o anfitriao do listen server pode pressionar Enter par
 4. Confirmar retorno dos dois jogadores sem desconectar, classes e meta preservadas, pronto falso, vida/equipamento/XP reiniciados. Comecar segunda e terceira partida; conferir contagens de baus/bots/monstros e ausencia de atores antigos.
 5. Testar desconexao antes do reset, entrada apos retorno e saida do host. Conferir modo offline.
 6. Nenhuma compilacao, teste de rede ou seguranca foi executado neste ambiente.
+
+
+## v0.1.9 — Navegador LAN experimental
+No menu principal, O abre o navegador e inicia uma busca de 2,5 segundos. R atualiza. Setas cima/baixo selecionam; Enter conecta a sala escolhida, solicitando codigo se protegido. H cria sala aberta; P cria sala com codigo. Codigo de 6 a 32 caracteres, letras ASCII, numeros e hifen/sublinhado; Shift para maiusculas, Backspace apaga, Enter confirma e Esc cancela. O HUD mascara os caracteres. Esc sem dialogo retorna ao menu. Comandos diretos ShadowHost, ShadowHostProtected, ShadowJoin e ShadowJoinProtected permanecem como alternativa.
+
+Descoberta usa broadcast UDP IPv4 e loopback na porta 7778. Resposta ecoa nonce de busca e inclui porta do servidor, quantidade de humanos, meta de competidores e indicador de protecao (nunca o codigo). Apenas listen servers locais respondem quando aguardam jogadores e ainda tem vagas. Lista de ate 32 respostas deduplicadas por endereco, seis linhas visiveis por vez. Busca e resposta tem buffers e processamento limitados, sem thread extra. A lista e um snapshot: R para atualizar; servidor confirma admissibilidade no PreLogin. Nao ha descoberta pela internet, autenticacao forte, nome personalizado de sala nem reconexao automatica; falhas de viagem ainda dependem do tratamento padrao da Unreal. Codigo de acesso continua em URL sem criptografia. Nao exponha portas publicamente.
+
+### Testes pendentes
+- Compilar UE 5.8 e abrir duas instancias Standalone no mesmo mapa salvo. O anfitriao cria sala via H; no outro abrir O/R, selecionar e Enter. Testar dois PCs na mesma rede. Se necessario, permitir somente em rede privada UDP 7778 e porta de jogo (normalmente UDP 7777); roteadores com isolamento de clientes podem impedir descoberta.
+- Criar sala via P; confirmar mascara e validacao do codigo, entrada correta e rejeicao do incorreto; confirmar que busca nao exibe o codigo.
+- Conferir ocupacao e meta, ausencia de duplicatas na lista, R apos encerrar sala, ausencia de salas cheias/em partida, reaparecimento apos revanche. Testar fallback por IP.
+- Usar Standalone para teste de descoberta; PIE pode alterar portas, rotas e captura do teclado. Uma sala anunciada por maquina/porta de descoberta. Nenhuma compilacao ou teste de rede foi executado neste ambiente.
