@@ -40,6 +40,8 @@ public:
     UFUNCTION(Exec)
     void ShadowHost();
     UFUNCTION(Exec)
+    void ShadowProfileName(const FString& Name);
+    UFUNCTION(Exec)
     void ShadowHostProtected(const FString& Code);
     UFUNCTION(Exec)
     void ShadowJoinProtected(const FString& Address,const FString& Code);
