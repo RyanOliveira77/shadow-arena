@@ -14,6 +14,9 @@ void AShadowHero::InitializeBot(EShadowHeroClass NewClass,int32 Number)
     if (!HasAuthority() || bClassSelected) return;
     bIsBot=true;
     BotNumber=Number;
+    NetUpdateFrequency=20.f;
+    MinNetUpdateFrequency=5.f;
+    NetCullDistanceSquared=FMath::Square(15000.f);
     BotThinkAt=GetWorld()->GetTimeSeconds()+FMath::FRandRange(.15f,.75f);
     BotSteerSign=FMath::RandBool()?1.f:-1.f;
     GetCharacterMovement()->bRunPhysicsWithNoController=true;
