@@ -211,7 +211,7 @@ void AShadowPlayerController::Tick(float DeltaSeconds)
 void AShadowPlayerController::TickLanDiscovery()
 {
     const bool bHost=GetNetMode()==NM_ListenServer && HasAuthority();
-    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
     if (bHost && !bAdvertiseAttempted)
     {
         bAdvertiseAttempted=true;
@@ -308,7 +308,7 @@ void AShadowPlayerController::JoinSelectedRoom()
     }
 }
 
-bool AShadowPlayerController::InputKey(const FInputKeyParams& Params)
+bool AShadowPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
     if (bAccountMenuOpen && IsMainMenuOpen()) return HandleAccountKey(Params);
     if (IsMainMenuOpen() && Params.Key==EKeys::F8 && Params.Event==IE_Pressed)
@@ -404,7 +404,7 @@ void AShadowPlayerController::CloseAccountMenu()
     AccountField=0;
 }
 
-bool AShadowPlayerController::HandleAccountKey(const FInputKeyParams& Params)
+bool AShadowPlayerController::HandleAccountKey(const FInputKeyEventArgs& Params)
 {
     UShadowGameInstance* Instance=Cast<UShadowGameInstance>(GetGameInstance());
     if (!Instance) { CloseAccountMenu(); return true; }
