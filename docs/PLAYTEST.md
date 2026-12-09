@@ -1,4 +1,4 @@
-# Playtest — 0.1.0
+# Playtest — 0.1.1
 
 ## Requisitos
 - Unreal Engine 5.8 (versao instalada pelo desenvolvedor).
@@ -140,3 +140,12 @@ Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguic
 - [ ] Jogador eliminado entra em espectador automatico, muda de alvo quando necessario; ultimo vivo encerra partida; dano e acoes param.
 - [ ] T no resultado abre nova partida com selecao e reinicio da zona, loot, bau e progressao.
 - [ ] Observar bots presos em geometria e comportamento no circulo final; ajustar NavMesh e taticas conforme testes. Medir FPS e duracao em partidas completas.
+
+## Testes do menu e lobby v0.1.1
+- [ ] Ao abrir o nivel, menu principal; Enter abre lobby, O mostra estado online indisponivel, H mostra controles, Esc volta.
+- [ ] No lobby, F1-F5 muda somente a classe pre-selecionada; conferir passiva e habilidades. Setas percorrem 0/9/19/29/39 bots.
+- [ ] A partida comeca somente com Enter. Confirmar relogio da zona, classe fixa e quantidade real de competidores; zero bots permite treino.
+- [ ] Esc durante partida abre confirmacao e pausa; Esc novamente retoma; Enter abandona e recarrega lobby.
+- [ ] Apos resultado, Enter, T ou Esc retorna ao lobby, preservando classe e quantidade de bots selecionadas; iniciar novamente reinicia XP, loot, bau e zona.
+- [ ] Confirmar que controles de menu nao alteram classe nem quantidade de bots durante combate. Online nao tenta conectar.
+- [ ] Conferir texto, input e pausa em build Windows e no editor (Escape pode ser interceptado pelo PIE; testar em Standalone Game).
