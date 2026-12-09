@@ -23,7 +23,9 @@
 - [x] Implementar loot de monstros, cinco raridades, equipamento de melhorias, pocoes e HUD (teste pendente).
 - [ ] Validar loot, combate com equipamento e debuff, economia da partida.
 - [x] Bau lendario unico e mapa expandido para 480 x 480 m (teste pendente).
-- [ ] Monstros variados, chefes, loot espalhado pelo mapa e interface de inventario completa.
+- [x] Implementar tres ranks PvE, ataques em area de elites e chefes, loot por dificuldade e respawn limitado (teste pendente).
+- [ ] Validar combate e recompensas dos monstros, spawn, desempenho e balanceamento.
+- [ ] Loot espalhado pelo mapa e interface de inventario completa.
 - [ ] Substituir blocos por terreno, arquitetura e vegetação com arte realista licenciada.
 - [ ] Heróis originais com funções distintas.
 - [x] Implementar código da zona segura progressiva de 10 minutos e penalidade de dano fora da zona (teste pendente).
