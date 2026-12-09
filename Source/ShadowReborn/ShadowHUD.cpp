@@ -61,7 +61,7 @@ void AShadowHUD::DrawHUD()
     {
         const AShadowArena* Arena=*It;
         const FVector Local=Arena->GetActorTransform().InverseTransformPosition(Hero->GetActorLocation());
-        if (FMath::Abs(Local.X)>5000.f || FMath::Abs(Local.Y)>5000.f) continue;
+        if (FMath::Abs(Local.X)>AShadowArena::HalfMapSize+200.f || FMath::Abs(Local.Y)>AShadowArena::HalfMapSize+200.f) continue;
         const float Side=FMath::Min(160.f,Canvas->SizeX*.23f);
         const float MX=Canvas->SizeX-Side-20.f, MY=45.f;
         DrawText(Arena->GetDistrict(Hero->GetActorLocation()),FLinearColor::White,MX,MY-22.f);
@@ -70,11 +70,16 @@ void AShadowHUD::DrawHUD()
         DrawRect(FLinearColor(.34f,.30f,.22f),MX,MY+Side*.47f,Side,Side*.06f);
         auto Marker=[this,MX,MY,Side](FVector P,FLinearColor Color,float Size)
         {
-            if (FMath::Abs(P.X)>4800.f || FMath::Abs(P.Y)>4800.f) return;
-            DrawRect(Color,MX+Side*(P.Y/9600.f+.5f)-Size*.5f,
-                MY+Side*(.5f-P.X/9600.f)-Size*.5f,Size,Size);
+            if (FMath::Abs(P.X)>AShadowArena::HalfMapSize || FMath::Abs(P.Y)>AShadowArena::HalfMapSize) return;
+            DrawRect(Color,MX+Side*(P.Y/AShadowArena::MapSize+.5f)-Size*.5f,
+                MY+Side*(.5f-P.X/AShadowArena::MapSize)-Size*.5f,Size,Size);
         };
-        const float Radius=Arena->GetSafeRadius()/9600.f*Side;
+        for (float Offset : {-.25f,.25f})
+        {
+            DrawRect(FLinearColor(.29f,.26f,.19f),MX+Side*(.5f+Offset)-1.f,MY,2.f,Side);
+            DrawRect(FLinearColor(.29f,.26f,.19f),MX,MY+Side*(.5f+Offset)-1.f,Side,2.f);
+        }
+        const float Radius=Arena->GetSafeRadius()/AShadowArena::MapSize*Side;
         const float CX=MX+Side*.5f, CY=MY+Side*.5f;
         constexpr int32 Segments=128;
         for (int32 I=0;I<Segments;++I)
