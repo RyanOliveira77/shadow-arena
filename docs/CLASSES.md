@@ -1,6 +1,6 @@
 # Classes iniciais — v0.0.9
 
-F1 Cavaleiro, F2 Lutador, F3 Assassino, F4 Mago, F5 Arqueiro. Escolha fixa por partida; o relogio de 600 s da zona comeca depois da escolha.
+No lobby (v0.1.1), F1 Cavaleiro, F2 Lutador, F3 Assassino, F4 Mago, F5 Arqueiro. Enter confirma a selecao e inicia a partida. Escolha fixa durante a partida; o relogio de 600 s da zona comeca apos a confirmacao.
 
 | Classe | HP | Movimento cm/s | Corrida cm/s | Passiva |
 |---|---:|---:|---:|---|
