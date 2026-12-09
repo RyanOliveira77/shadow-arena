@@ -271,7 +271,7 @@ int32 AShadowGameMode::GetAliveCount() const
 {
     int32 Count=0;
     for (const auto& Hero : Competitors)
-        if (IsValid(Hero.Get()) && Hero->Health>0.f) ++Count;
+        if (IsValid(Hero.Get()) && Hero->Health>0.f && (!IsNetworkLobby() || Hero->GetController())) ++Count;
     return Count;
 }
 
@@ -280,14 +280,16 @@ void AShadowGameMode::NotifyElimination()
     if (!HasAuthority() || !bBattleRoyaleActive || bMatchFinished) return;
     if (GetAliveCount()>1)
     {
-        // Eliminated local player watches a surviving bot; never respawns.
-        if (APlayerController* PC=UGameplayStatics::GetPlayerController(this,0))
+        // Preserve the eliminated pawn/HUD and follow a surviving competitor.
+        for (FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)
         {
+            APlayerController* PC=(*It).Get();
+            if (!PC) continue;
             const AShadowHero* Local=Cast<AShadowHero>(PC->GetPawn());
             const AShadowHero* Current=Cast<AShadowHero>(PC->GetViewTarget());
-            if (Local && Local->Health<=0.f && (!Current || Current->Health<=0.f))
+            if (Local && Local->Health<=0.f && (!Current || Current->Health<=0.f || (IsNetworkLobby() && !Current->GetController())))
                 for (const auto& Other : Competitors)
-                    if (IsValid(Other.Get()) && Other->Health>0.f)
+                    if (IsValid(Other.Get()) && Other->Health>0.f && (!IsNetworkLobby() || Other->GetController()))
                     {
                         PC->SetViewTargetWithBlend(Other.Get(),.35f);
                         break;
@@ -299,7 +301,7 @@ void AShadowGameMode::NotifyElimination()
     for (const auto& Hero : Competitors)
     {
         if (!IsValid(Hero.Get())) continue;
-        if (Hero->Health>0.f) Winner=Hero;
+        if (Hero->Health>0.f && (!IsNetworkLobby() || Hero->GetController())) Winner=Hero;
         Hero->StopForMatchEnd();
     }
     if (AShadowGameState* State=GetGameState<AShadowGameState>()) { State->RefreshFromAuthority(); State->ForceNetUpdate(); }
@@ -491,5 +493,6 @@ void AShadowGameMode::Logout(AController* Exiting)
         Hero->StopForMatchEnd();
     }
     Super::Logout(Exiting);
-    if (bWasAlive) NotifyElimination();
+    if (IsNetworkLobby() && bMatchStarted)
+        GetWorld()->GetTimerManager().SetTimerForNextTick(this,&AShadowGameMode::NotifyElimination);
 }
