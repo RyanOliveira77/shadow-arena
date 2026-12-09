@@ -5,6 +5,7 @@
 #include "ShadowLegendaryChest.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
+#include "GameFramework/PlayerController.h"
 #include "ShadowTrainingTarget.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -212,7 +213,24 @@ int32 AShadowGameMode::GetAliveCount() const
 
 void AShadowGameMode::NotifyElimination()
 {
-    if (!HasAuthority() || !bBattleRoyaleActive || bMatchFinished || GetAliveCount()>1) return;
+    if (!HasAuthority() || !bBattleRoyaleActive || bMatchFinished) return;
+    if (GetAliveCount()>1)
+    {
+        // Eliminated local player watches a surviving bot; never respawns.
+        if (APlayerController* PC=UGameplayStatics::GetPlayerController(this,0))
+        {
+            const AShadowHero* Local=Cast<AShadowHero>(PC->GetPawn());
+            const AShadowHero* Current=Cast<AShadowHero>(PC->GetViewTarget());
+            if (Local && Local->Health<=0.f && (!Current || Current->Health<=0.f))
+                for (const auto& Other : Competitors)
+                    if (IsValid(Other.Get()) && Other->Health>0.f)
+                    {
+                        PC->SetViewTargetWithBlend(Other.Get(),.35f);
+                        break;
+                    }
+        }
+        return;
+    }
     bMatchFinished=true;
     for (const auto& Hero : Competitors)
     {
