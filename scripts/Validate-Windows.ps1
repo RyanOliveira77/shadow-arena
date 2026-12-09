@@ -30,7 +30,12 @@ $Index = Join-Path $Report 'index.json'
 if (!(Test-Path $Index)) { throw "Relatorio nao encontrado. Testes nao confirmados." }
 $Results = Get-Content $Index -Raw | ConvertFrom-Json
 $Tests = @($Results.tests | Where-Object { $_.fullTestPath -like 'ShadowReborn.Rules.*' })
-if ($Tests.Count -lt 4) { throw "Menos de quatro testes encontrados no relatorio." }
+$Required = @('Zone','Progression','Loot','RoomCode','CombatFreedom','InventoryLayout')
+foreach ($Name in $Required) {
+    if (!($Tests | Where-Object { $_.fullTestPath -eq "ShadowReborn.Rules.$Name" })) {
+        throw "Teste obrigatorio ausente: $Name"
+    }
+}
 $Failed = @($Tests | Where-Object { $_.state -ne 'Success' })
 if ($Failed.Count -gt 0) {
     $Failed | Select-Object fullTestPath,state | Format-Table
