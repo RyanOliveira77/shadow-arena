@@ -24,6 +24,7 @@ void AShadowPlayerController::ServerToggleLobbyReady_Implementation()
 {
     if (!CanChangeNetworkLobby()) return;
     if (AShadowPlayerState* State=GetPlayerState<AShadowPlayerState>()) State->ToggleReady();
+    if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->TryStartNetworkMatch();
 }
 
 void AShadowPlayerController::ShadowHost()
