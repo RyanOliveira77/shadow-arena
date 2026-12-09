@@ -2,6 +2,7 @@
 #include "ShadowHero.h"
 #include "ShadowHUD.h"
 #include "ShadowArena.h"
+#include "ShadowLegendaryChest.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
 #include "ShadowTrainingTarget.h"
@@ -80,9 +81,47 @@ void AShadowGameMode::StartArena()
         Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButDontSpawnIfColliding;
         GetWorld()->SpawnActor<AShadowTrainingTarget>(AShadowTrainingTarget::StaticClass(),Position,FRotator::ZeroRotator,Params);
     }
+    SpawnLegendaryChest();
 }
 
 float AShadowGameMode::GetOutgoingDamageMultiplier(const FVector& Position) const
 {
     return IsValid(ActiveArena) ? ActiveArena->GetOutgoingDamageMultiplier(Position) : 1.f;
+}
+
+void AShadowGameMode::SpawnLegendaryChest()
+{
+    if (!HasAuthority() || bLegendaryChestSpawned || !IsValid(ActiveArena)) return;
+
+    // Candidate sites in open corridors, away from the initial player spawn.
+    TArray<FVector> Sites={
+        FVector(3900,0,0), FVector(3000,400,0),
+        FVector(-3900,0,0), FVector(-2500,0,0),
+        FVector(0,4000,0), FVector(0,2300,0),
+        FVector(-780,-3300,0), FVector(780,-3300,0),
+        FVector(0,-1700,0), FVector(1800,0,0)
+    };
+    for (int32 I=Sites.Num()-1;I>0;--I) Sites.Swap(I,FMath::RandRange(0,I));
+
+    for (const FVector& Site : Sites)
+    {
+        const FVector P=ActiveArena->GetActorTransform().TransformPosition(Site);
+        FHitResult Floor;
+        FCollisionQueryParams Query;
+        if (!GetWorld()->LineTraceSingleByChannel(Floor,P+FVector(0,0,120),P-FVector(0,0,80),ECC_Visibility,Query)) continue;
+        if (Floor.ImpactNormal.Z<.9f || FMath::Abs(Floor.ImpactPoint.Z-P.Z)>10.f) continue;
+        const FVector Spawn=Floor.ImpactPoint+FVector(0,0,3);
+        if (GetWorld()->OverlapBlockingTestByProfile(Spawn+FVector(0,0,65),FQuat::Identity,
+            TEXT("Pawn"),FCollisionShape::MakeBox(FVector(100,85,55)),Query)) continue;
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        LegendaryChest=GetWorld()->SpawnActor<AShadowLegendaryChest>(AShadowLegendaryChest::StaticClass(),
+            Spawn,FRotator(0,FMath::RandRange(0,359),0),Params);
+        if (IsValid(LegendaryChest))
+        {
+            bLegendaryChestSpawned=true;
+            return;
+        }
+    }
+    UE_LOG(LogTemp,Warning,TEXT("Legendary chest: no valid spawn site in this arena."));
 }
