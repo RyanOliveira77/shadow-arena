@@ -21,8 +21,8 @@ AShadowTrainingTarget::AShadowTrainingTarget()
     PrimaryActorTick.bCanEverTick = true;
     bReplicates=true;
     SetReplicateMovement(true);
-    NetUpdateFrequency=15.f;
-    NetCullDistanceSquared=FMath::Square(12000.f);
+    SetNetUpdateFrequency(15.f);
+    SetNetCullDistanceSquared(FMath::Square(12000.f));
     Capsule = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule"));
     SetRootComponent(Capsule);
     Capsule->InitCapsuleSize(38.f, 96.f);
