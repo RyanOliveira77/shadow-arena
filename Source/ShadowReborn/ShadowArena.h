@@ -13,6 +13,18 @@ class SHADOWREBORN_API AShadowArena : public AActor
 public:
     AShadowArena();
     virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    // Match clock (not time spent outside). Distances in Unreal centimeters.
+    static constexpr float ClosingSeconds = 600.f;
+    static constexpr float StartRadius = 6800.f;
+    static constexpr float EndRadius = 500.f;
+    static constexpr float MinOutsideDamage = .20f;
+    static float RadiusAtTime(float Seconds);
+    static float OutsideDamageAtTime(float Seconds);
+    float GetMatchSeconds() const;
+    float GetSafeRadius() const;
+    bool IsOutsideSafeZone(const FVector& Position) const;
+    float GetOutgoingDamageMultiplier(const FVector& Position) const;
     void BuildArena();
     FVector GetPlayerSpawn() const;
     TArray<FVector> GetEnemySpawns() const;
@@ -41,7 +53,11 @@ protected:
     int32 WorldSeed = 4217;
 
 private:
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UInstancedStaticMeshComponent> ZoneRing;
     bool bBuilt = false;
+    float MatchStartTime = 0.f;
+    void UpdateZoneRing();
     void AddBlock(UInstancedStaticMeshComponent* Mesh, FVector Position, FVector Size, FRotator Rotation = FRotator::ZeroRotator);
     void BuildRuins();
     void BuildVillage();
