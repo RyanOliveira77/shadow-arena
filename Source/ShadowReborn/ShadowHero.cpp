@@ -290,7 +290,17 @@ void AShadowHero::BeginAttack(float Damage,float Reach,float Radius,float Windup
 void AShadowHero::ResolveHit()
 {
     const FVector Start = GetActorLocation();
-    const FVector Aim=ClassData().bRanged && Controller?Controller->GetControlRotation().Vector():GetActorForwardVector();
+    FVector Aim=GetActorForwardVector();
+    if (ClassData().bRanged && FollowCamera)
+    {
+        const FVector CameraStart=FollowCamera->GetComponentLocation();
+        const FVector CameraEnd=CameraStart+FollowCamera->GetForwardVector()*(PendingReach+500.f);
+        FHitResult AimHit;
+        FCollisionQueryParams AimParams;
+        AimParams.AddIgnoredActor(this);
+        const FVector AimPoint=GetWorld()->LineTraceSingleByChannel(AimHit,CameraStart,CameraEnd,ECC_Visibility,AimParams)?AimHit.ImpactPoint:CameraEnd;
+        Aim=(AimPoint-Start).GetSafeNormal();
+    }
     const FVector End = Start + Aim*PendingReach;
     FCollisionObjectQueryParams Objects;
     Objects.AddObjectTypesToQuery(ECC_Pawn);
@@ -399,7 +409,7 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
 
 void AShadowHero::ResetTraining()
 {
-    if (Health > 0.f) return;
+    if (!bClassSelected || Health > 0.f) return;
     Health=MaxHealth;
     Stamina=100.f;
     StunnedUntil=SlowedUntil=NextControlAt=0.f;
@@ -601,7 +611,7 @@ bool AShadowHero::IsStunned() const
 
 void AShadowHero::ApplyControl(float Stun,float Slow)
 {
-    if (!HasAuthority() || Health<=0.f || (!FMath::IsNearlyZero(Stun) && Stun<0.f)) return;
+    if (!HasAuthority() || Health<=0.f) return;
     const float Now=GetWorld()->GetTimeSeconds();
     if (Slow>0.f) SlowedUntil=FMath::Max(SlowedUntil,Now+Slow);
     if (Stun<=0.f || Now<NextControlAt) return;
