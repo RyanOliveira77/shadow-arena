@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "ShadowTrainingTarget.generated.h"
 
+class AShadowHero;
 class UCapsuleComponent;
 class UStaticMeshComponent;
 
@@ -58,6 +59,7 @@ protected:
 private:
     float SlowedUntil=0.f;
     float NextControlAt=0.f;
+    TWeakObjectPtr<AShadowHero> AttackTarget;
     float BaseDamage=16.f;
     float AttackReach=175.f;
     float WindupDuration=.65f;
