@@ -57,3 +57,23 @@ O servidor reserva spawns de humanos primeiro, gera PvE e baus e preenche as vag
 - Testar eliminacao de humano e bot, espectador de bot, vitoria de bot e desconexao. Conferir que bots nao ocupam PlayerArray nem vagas humanas.
 - Testar metas 20, 30 e 40 somente depois da estabilidade com 10; medir FPS, tempo de frame, banda e CPU no host. Nao existe garantia de 40 competidores simultaneos em hardware atual.
 - Sem compilacao UE, teste em rede ou benchmark neste ambiente.
+
+
+## v0.1.8 — Retorno coletivo e codigo de acesso LAN
+Apos o resultado, somente o anfitriao do listen server pode pressionar Enter para retornar todos ao lobby. O servidor prepara novos pawns antes de substituir os antigos, preserva PlayerStates, conexoes, classes, meta de competidores e codigo de sala. Pronto retorna a falso. Remove bots, baus, monstros gerados e loot da rodada na arena; reutiliza geometria e reinicia o relogio no proximo inicio. Vida, vigor, XP, equipamentos, eliminacoes e cooldowns voltam ao estado inicial por criacao de novo pawn. Nao ha nova conexao nem ServerTravel nesse retorno. Se a criacao dos novos pawns falhar, permanece no resultado e pode tentar novamente.
+
+### Codigo de acesso
+- Sala aberta: O e Enter, ou console ShadowHost.
+- Sala com codigo: no console do modo standalone, ShadowHostProtected Arena482 (exemplo).
+- Entrar: ShadowJoinProtected 192.168.1.10:7777 Arena482 (substitua IP e codigo).
+- Formato: 6 a 32 caracteres ASCII, letras, numeros, hifen e sublinhado, diferencia maiusculas/minusculas. PreLogin rejeita codigo incorreto, sala cheia, partida iniciada e reset em andamento.
+- O GameState publica apenas se a sala exige codigo; nao replica o valor. IMPORTANTE: codigo trafega como opcao de URL da Unreal e pode aparecer em logs/historico; nao ha criptografia de transporte ou autenticacao forte nesta etapa. Use codigo descartavel, nunca senha de conta, e limite a rede LAN confiavel. Nao publique a porta na internet.
+- Esc desconecta apenas o cliente que sai; se o host sair, a sala encerra. Nao ha migracao de host, reconexao automatica ou interface mascarada de senha.
+
+### Testes pendentes
+1. Compilar e testar duas instancias em standalone com mesmo mapa. Testar tambem PIE Listen Server para fluxo de revanche.
+2. Hospedar com codigo descartavel. Rejeitar entrada sem codigo, codigo errado e diferenca de maiusculas. Aceitar codigo correto. Confirmar que HUD nao exibe o valor.
+3. Selecionar meta 10 e classes diferentes. Jogar ate o resultado, verificar que cliente nao consegue resetar e host consegue.
+4. Confirmar retorno dos dois jogadores sem desconectar, classes e meta preservadas, pronto falso, vida/equipamento/XP reiniciados. Comecar segunda e terceira partida; conferir contagens de baus/bots/monstros e ausencia de atores antigos.
+5. Testar desconexao antes do reset, entrada apos retorno e saida do host. Conferir modo offline.
+6. Nenhuma compilacao, teste de rede ou seguranca foi executado neste ambiente.
