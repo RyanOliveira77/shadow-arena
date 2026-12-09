@@ -5,7 +5,7 @@
 bool FShadowClassVisual::IsComplete() const
 {
     if (!Mesh || !Mesh->GetSkeleton() || Location.ContainsNaN() || Rotation.ContainsNaN() ||
-        !FMath::IsFinite(Scale) || Scale<.1f || Scale>3.f) return false;
+        !FMath::IsFinite(Scale) || Scale<.1f || Scale>3.f || !FMath::IsFinite(BlendSeconds) || BlendSeconds<0.f || BlendSeconds>.25f) return false;
     // Idle through Death are mandatory. Optional directional/hit/jump clips may be absent.
     for (uint8 I=0;I<=static_cast<uint8>(EShadowVisualClip::Death);++I)
     {

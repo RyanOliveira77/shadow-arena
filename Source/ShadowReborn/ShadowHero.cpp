@@ -19,6 +19,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimSingleNodeInstance.h"
+#include "ShadowVisualAnimInstance.h"
+#include "Materials/MaterialInterface.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -74,6 +76,16 @@ AShadowHero::AShadowHero()
     GetMesh()->SetVisibility(false);
     GetMesh()->bEnableUpdateRateOptimizations=true;
     GetMesh()->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+
+    VisualRightHand=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("VisualRightHand"));
+    VisualLeftHand=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("VisualLeftHand"));
+    for (UStaticMeshComponent* Part : {VisualRightHand.Get(),VisualLeftHand.Get()})
+    {
+        Part->SetupAttachment(GetMesh());
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetGenerateOverlapEvents(false);
+        Part->SetVisibility(false);
+    }
 
     // Rig articulado com formas da engine, sem assets externos.
     VisualRoot = CreateDefaultSubobject<USceneComponent>(TEXT("VisualRoot"));
@@ -1150,7 +1162,7 @@ void AShadowHero::ApplyClassAppearance(EShadowHeroClass Appearance)
     GetComponents<UStaticMeshComponent>(Parts);
     for (UStaticMeshComponent* Part : Parts)
     {
-        if (!Part) continue;
+        if (!Part || !Part->IsAttachedTo(VisualRoot)) continue;
         const FString N=Part->GetName();
         if (N.StartsWith(TEXT("Bow"))) Part->SetVisibility(Archer);
         if (N==TEXT("StaffGem")) Part->SetVisibility(Mage);
@@ -1176,8 +1188,14 @@ void AShadowHero::ApplySkeletalAppearance(EShadowHeroClass Appearance)
 {
     ActiveVisual=nullptr;
     ActiveVisualSequence=nullptr;
+    PreviousVisualSequence=nullptr;
+    PreviousVisualTime=CurrentVisualTime=LocomotionTime=0.f;
+    LastVisualUpdate=LastVisualAttackStart=-1.f;
     VisualDodgeEnd=-1.f;
     if (GetNetMode()==NM_DedicatedServer || !GetMesh()) return;
+    ConfigureVisualAttachment(VisualRightHand,FShadowVisualAttachment());
+    ConfigureVisualAttachment(VisualLeftHand,FShadowVisualAttachment());
+    for (int32 I=0;I<GetMesh()->GetNumMaterials();++I) GetMesh()->SetMaterial(I,nullptr);
     if (!LoadedVisualCatalog && !VisualCatalog.IsNull())
         LoadedVisualCatalog=VisualCatalog.LoadSynchronous();
     if (LoadedVisualCatalog) ActiveVisual=LoadedVisualCatalog->Find(Appearance);
@@ -1191,9 +1209,50 @@ void AShadowHero::ApplySkeletalAppearance(EShadowHeroClass Appearance)
     GetMesh()->SetGenerateOverlapEvents(false);
     GetMesh()->SetOwnerNoSee(bOwnerCameraHidden);
     GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+    if (ActiveVisual->BlendAnimClass)
+    {
+        GetMesh()->SetAnimInstanceClass(ActiveVisual->BlendAnimClass.Get());
+        if (!Cast<UShadowVisualAnimInstance>(GetMesh()->GetAnimInstance()))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("Shadow visuals: invalid AnimBP; using single node."));
+            GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+        }
+    }
+    for (const auto& Pair : ActiveVisual->MaterialOverrides)
+    {
+        const int32 Slot=GetMesh()->GetMaterialIndex(Pair.Key);
+        if (Slot!=INDEX_NONE && Pair.Value) GetMesh()->SetMaterial(Slot,Pair.Value.Get());
+        else UE_LOG(LogTemp,Warning,TEXT("Shadow visuals: invalid material slot %s"),*Pair.Key.ToString());
+    }
+    // Keep bone transforms current when visible so attached props follow hands.
+    GetMesh()->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+    ConfigureVisualAttachment(VisualRightHand,ActiveVisual->RightHand);
+    ConfigureVisualAttachment(VisualLeftHand,ActiveVisual->LeftHand);
     VisualRoot->SetVisibility(false,true);
     GetMesh()->SetVisibility(true);
     UpdateSkeletalPose(CombatClock());
+}
+
+void AShadowHero::ConfigureVisualAttachment(UStaticMeshComponent* Part,const FShadowVisualAttachment& Attachment)
+{
+    if (!Part || !GetMesh()) return;
+    Part->SetVisibility(false);
+    Part->SetStaticMesh(nullptr);
+    Part->AttachToComponent(GetMesh(),FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+    if (!Attachment.Mesh) return;
+    const FVector Scale=Attachment.Offset.GetScale3D();
+    if (Attachment.Socket.IsNone() || !GetMesh()->DoesSocketExist(Attachment.Socket) ||
+        Attachment.Offset.ContainsNaN() || Scale.GetMin()<=0.f || Scale.GetMax()>5.f)
+    {
+        UE_LOG(LogTemp,Warning,TEXT("Shadow visuals: invalid equipment socket/offset %s"),*Attachment.Socket.ToString());
+        return;
+    }
+    if (!Part->AttachToComponent(GetMesh(),FAttachmentTransformRules::SnapToTargetIncludingScale,Attachment.Socket)) return;
+    Part->SetRelativeTransform(Attachment.Offset);
+    Part->SetStaticMesh(Attachment.Mesh.Get());
+    Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Part->SetOwnerNoSee(bOwnerCameraHidden);
+    Part->SetVisibility(true);
 }
 
 bool AShadowHero::UpdateSkeletalPose(float Now)
@@ -1229,16 +1288,35 @@ bool AShadowHero::UpdateSkeletalPose(float Now)
     const bool bLoop=State==EShadowVisualClip::Idle || State==EShadowVisualClip::Walk ||
         State==EShadowVisualClip::Run || State==EShadowVisualClip::Guard || State==EShadowVisualClip::Stun ||
         State==EShadowVisualClip::Jump;
-    if (ActiveVisualSequence!=Sequence || LastVisualClip!=State)
+    const float Delta=LastVisualUpdate<0.f?0.f:FMath::Clamp(Now-LastVisualUpdate,0.f,.10f);
+    LastVisualUpdate=Now;
+    UShadowVisualAnimInstance* BlendInstance=Cast<UShadowVisualAnimInstance>(GetMesh()->GetAnimInstance());
+    const bool bNewAttack=bAttack && AttackStart!=LastVisualAttackStart;
+    if (bAttack) LastVisualAttackStart=AttackStart;
+    if (ActiveVisualSequence!=Sequence || LastVisualClip!=State || bNewAttack)
     {
+        PreviousVisualSequence=ActiveVisualSequence?ActiveVisualSequence.Get():Sequence;
+        PreviousVisualTime=CurrentVisualTime;
+        VisualTransitionStarted=Now;
+        VisualTransitionDuration=ActiveVisualSequence?
+            ShadowVisualRules::TransitionDuration(ActiveVisual->BlendSeconds,bAttack,bDodge,HitAt-AttackStart):0.f;
+        if (State==EShadowVisualClip::Death) VisualTransitionDuration=0.f;
+        const bool bWasLocomotion=LastVisualClip==EShadowVisualClip::Walk || LastVisualClip==EShadowVisualClip::Run;
+        const bool bIsLocomotion=State==EShadowVisualClip::Walk || State==EShadowVisualClip::Run;
+        if (!bWasLocomotion || !bIsLocomotion) LocomotionTime=0.f;
+        else if (ActiveVisualSequence && ActiveVisualSequence->GetPlayLength()>0.f)
+            LocomotionTime=FMath::Fmod(LocomotionTime,ActiveVisualSequence->GetPlayLength())/ActiveVisualSequence->GetPlayLength()*Sequence->GetPlayLength();
         ActiveVisualSequence=Sequence;
         LastVisualClip=State;
         VisualStateStarted=Now;
-        GetMesh()->PlayAnimation(Sequence,bLoop);
-        // Use the authoritative replicated timing, not animation events/root motion.
-        GetMesh()->SetPlayRate(0.f);
-        if (UAnimSingleNodeInstance* Instance=GetMesh()->GetSingleNodeInstance())
-            Instance->SetPlaying(false);
+        if (!BlendInstance)
+        {
+            GetMesh()->PlayAnimation(Sequence,bLoop);
+            // Use authoritative replicated timing, not animation events/root motion.
+            GetMesh()->SetPlayRate(0.f);
+            if (UAnimSingleNodeInstance* Instance=GetMesh()->GetSingleNodeInstance())
+                Instance->SetPlaying(false);
+        }
     }
     const float Length=Sequence->GetPlayLength();
     float Position=FMath::Max(0.f,Now-VisualStateStarted);
@@ -1248,10 +1326,15 @@ bool AShadowHero::UpdateSkeletalPose(float Now)
     {
         const float Rate=State==EShadowVisualClip::Walk?FMath::Clamp(static_cast<float>(GetVelocity().Size2D())/FMath::Max(1.f,WalkSpeed),.5f,1.5f):
             State==EShadowVisualClip::Run?FMath::Clamp(static_cast<float>(GetVelocity().Size2D())/FMath::Max(1.f,SprintSpeed),.5f,1.5f):1.f;
-        Position=FMath::Fmod(Position*Rate,Length);
+        LocomotionTime=FMath::Fmod(LocomotionTime+Delta*Rate,Length);
+        Position=LocomotionTime;
     }
     else Position=FMath::Min(Position,Length);
-    GetMesh()->SetPosition(Position,false);
+    CurrentVisualTime=Position;
+    if (BlendInstance)
+        BlendInstance->SetVisualFrame(PreviousVisualSequence.Get(),PreviousVisualTime,Sequence,Position,
+            ShadowVisualRules::BlendAlpha(Now-VisualTransitionStarted,VisualTransitionDuration));
+    else GetMesh()->SetPosition(Position,false);
     return true;
 }
 

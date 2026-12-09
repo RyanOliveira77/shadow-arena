@@ -172,6 +172,20 @@ private:
     TObjectPtr<UShadowHeroVisualCatalog> LoadedVisualCatalog=nullptr;
     UPROPERTY(Transient)
     TObjectPtr<UAnimSequence> ActiveVisualSequence=nullptr;
+    UPROPERTY(Transient)
+    TObjectPtr<UAnimSequence> PreviousVisualSequence=nullptr;
+    UPROPERTY(VisibleAnywhere, Category="Visual")
+    TObjectPtr<UStaticMeshComponent> VisualRightHand;
+    UPROPERTY(VisibleAnywhere, Category="Visual")
+    TObjectPtr<UStaticMeshComponent> VisualLeftHand;
+    float PreviousVisualTime=0.f;
+    float CurrentVisualTime=0.f;
+    float VisualTransitionStarted=0.f;
+    float VisualTransitionDuration=0.f;
+    float LastVisualUpdate=-1.f;
+    float LocomotionTime=0.f;
+    float LastVisualAttackStart=-1.f;
+    void ConfigureVisualAttachment(UStaticMeshComponent* Part,const FShadowVisualAttachment& Attachment);
     const FShadowClassVisual* ActiveVisual=nullptr;
     EShadowVisualClip LastVisualClip=EShadowVisualClip::Idle;
     float VisualStateStarted=0.f;

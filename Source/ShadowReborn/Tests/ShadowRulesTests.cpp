@@ -208,4 +208,19 @@ bool FShadowVisualRulesTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Incomplete content falls back"),Empty.IsComplete());
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowVisualTransitionTest,"ShadowReborn.Rules.VisualTransitions",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FShadowVisualTransitionTest::RunTest(const FString& Parameters)
+{
+    TestEqual(TEXT("Zero duration"),ShadowVisualRules::BlendAlpha(0.f,0.f),1.f);
+    TestEqual(TEXT("Before blend"),ShadowVisualRules::BlendAlpha(-1.f,.12f),0.f);
+    TestTrue(TEXT("Half blend"),FMath::IsNearlyEqual(ShadowVisualRules::BlendAlpha(.06f,.12f),.5f,.001f));
+    TestEqual(TEXT("Complete blend"),ShadowVisualRules::BlendAlpha(.2f,.12f),1.f);
+    TestTrue(TEXT("Attack blend ends before impact"),FMath::IsNearlyEqual(ShadowVisualRules::TransitionDuration(.2f,true,false,.1f),.05f,.001f));
+    TestTrue(TEXT("Quick dodge transition"),FMath::IsNearlyEqual(ShadowVisualRules::TransitionDuration(.12f,false,true,0.f),.05f,.001f));
+    TestTrue(TEXT("Blend capped"),FMath::IsNearlyEqual(ShadowVisualRules::TransitionDuration(1.f,false,false,0.f),.25f,.001f));
+    FShadowVisualAttachment Empty;
+    TestTrue(TEXT("No required equipment by default"),Empty.Mesh==nullptr && Empty.Socket.IsNone());
+    return true;
+}
 #endif
