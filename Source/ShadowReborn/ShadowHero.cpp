@@ -321,7 +321,7 @@ void AShadowHero::ResolveHit()
     const FVector Start = GetActorLocation();
     FVector Aim=GetActorForwardVector();
     if (!HasAuthority()) return;
-    if (ClassData().bRanged && GetNetMode()!=NM_Standalone) Aim=NetworkAttackAim;
+    if (ClassData().bRanged && GetNetMode()!=NM_Standalone && !bIsBot) Aim=NetworkAttackAim;
     else if (ClassData().bRanged && FollowCamera && !bIsBot)
     {
         const FVector CameraStart=FollowCamera->GetComponentLocation();
@@ -714,11 +714,25 @@ void AShadowHero::MenuControls()
 }
 void AShadowHero::MenuLessBots()
 {
-    if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->MenuChangeBots(-1);
+    if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>())
+    {
+        if (Mode->IsNetworkLobby())
+        {
+            if (IsLocallyControlled() && !bIsBot) Mode->ChangeNetworkFill(-1);
+        }
+        else Mode->MenuChangeBots(-1);
+    }
 }
 void AShadowHero::MenuMoreBots()
 {
-    if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->MenuChangeBots(1);
+    if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>())
+    {
+        if (Mode->IsNetworkLobby())
+        {
+            if (IsLocallyControlled() && !bIsBot) Mode->ChangeNetworkFill(1);
+        }
+        else Mode->MenuChangeBots(1);
+    }
 }
 
 void AShadowHero::SelectClass(EShadowHeroClass NewClass)
@@ -936,6 +950,7 @@ void AShadowHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
     DOREPLIFETIME(AShadowHero,Experience);
     DOREPLIFETIME(AShadowHero,SkillPoints);
     DOREPLIFETIME(AShadowHero,bIsBot);
+    DOREPLIFETIME(AShadowHero,BotNumber);
     DOREPLIFETIME(AShadowHero,Eliminations);
     DOREPLIFETIME(AShadowHero,FogDamageMultiplier);
     DOREPLIFETIME(AShadowHero,FogDebuffExpires);
