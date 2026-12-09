@@ -71,6 +71,7 @@ private:
     UPROPERTY()
     TObjectPtr<AShadowHero> Winner;
     bool bBattleRoyaleActive=false;
+    bool bOfflineResultRecorded=false;
     bool bMatchFinished=false;
     void SpawnCompetitors(AShadowHero* Player);
     void FillWithBots(int32 TargetTotal);
