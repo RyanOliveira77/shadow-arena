@@ -15,10 +15,25 @@ void AShadowHUD::DrawHUD()
     Super::DrawHUD();
     const AShadowHero* Hero = PlayerOwner ? Cast<AShadowHero>(PlayerOwner->GetPawn()) : nullptr;
     if (!Hero || !Canvas) return;
+    if (!Hero->bClassSelected)
+    {
+        const float Left=Canvas->SizeX*.10f;
+        DrawRect(FLinearColor(.025f,.025f,.04f,.94f),0,0,Canvas->SizeX,Canvas->SizeY);
+        DrawText(TEXT("SHADOW REBORN - Escolha sua classe"),FLinearColor::White,Left,Canvas->SizeY*.12f,nullptr,1.5f);
+        for (int32 I=0;I<5;++I)
+        {
+            const auto& D=GetShadowClassData(static_cast<EShadowHeroClass>(I));
+            const float Y=Canvas->SizeY*(.24f+I*.12f);
+            DrawText(FString::Printf(TEXT("[F%d] %s | %.0f HP"),I+1,D.Name,D.Health),FLinearColor::White,Left,Y);
+            DrawText(D.Passive,FLinearColor(.75f,.76f,.82f),Left,Y+22.f);
+        }
+        DrawText(TEXT("A classe fica fixa durante a partida."),FLinearColor::White,Left,Canvas->SizeY*.88f);
+        return;
+    }
     const float X = 24.f, Y = Canvas->SizeY - 140.f, W = 260.f;
     DrawRect(FLinearColor(0.03f,0.03f,0.03f,0.85f), X,Y,W,20.f);
-    DrawRect(FLinearColor(0.65f,0.08f,0.08f), X,Y,W*FMath::Clamp(Hero->Health/100.f,0.f,1.f),20.f);
-    DrawText(FString::Printf(TEXT("HP %.0f / 100"), Hero->Health),FLinearColor::White,X+6.f,Y);
+    DrawRect(FLinearColor(0.65f,0.08f,0.08f), X,Y,W*FMath::Clamp(Hero->Health/FMath::Max(1.f,Hero->MaxHealth),0.f,1.f),20.f);
+    DrawText(FString::Printf(TEXT("HP %.0f / %.0f"), Hero->Health,Hero->MaxHealth),FLinearColor::White,X+6.f,Y);
     DrawRect(FLinearColor(0.03f,0.03f,0.03f,0.85f),X,Y+27.f,W,20.f);
     DrawRect(FLinearColor(0.15f,0.7f,0.3f),X,Y+27.f,W*FMath::Clamp(Hero->Stamina/100.f,0.f,1.f),20.f);
     DrawText(FString::Printf(TEXT("Vigor %.0f / 100"),Hero->Stamina),FLinearColor::White,X+6.f,Y+27.f);
@@ -26,8 +41,8 @@ void AShadowHUD::DrawHUD()
     FString Skills;
     for (int32 Index=0; Index<4; ++Index)
     {
-        static const TCHAR* Names[] = {TEXT("Q Corte"), TEXT("E Estocada"), TEXT("F Escudo"), TEXT("R Ruptura")};
-        Skills += FString::Printf(TEXT("%s %.1fs   "),Names[Index],Hero->GetSkillCooldown(Index));
+        static const TCHAR* Keys[]={TEXT("Q"),TEXT("E"),TEXT("F"),TEXT("R")};
+        Skills += FString::Printf(TEXT("%s %s %.1fs   "),Keys[Index],Hero->ClassData().Skills[Index].Name,Hero->GetSkillCooldown(Index));
     }
     DrawText(Skills,FLinearColor::White,X,Y+80.f);
     DrawText(FString::Printf(TEXT("Combo: %d | %s"),Hero->GetComboStep(),Hero->Health <= 0.f ? TEXT("Derrotado - T reinicia") : Hero->IsGuarding() ? TEXT("Guardando") : TEXT("Treino")),FLinearColor::White,X,24.f);
@@ -44,6 +59,8 @@ void AShadowHUD::DrawHUD()
     }
     if (const AShadowLoot* Item=Hero->FindNearbyLoot())
         DrawText(FString::Printf(TEXT("[G] Coletar %s"),*Item->GetLootName()),AShadowLoot::TierColor(Item->Tier),Canvas->SizeX*.5f-115.f,Canvas->SizeY*.5f+38.f);
+    DrawText(FString::Printf(TEXT("Classe: %s"),Hero->ClassData().Name),FLinearColor::White,X,212.f);
+    if (Hero->IsStunned()) DrawText(TEXT("ATORDOADO"),FLinearColor(1.f,.5f,.2f),X,234.f);
     const AShadowTrainingTarget* Closest = nullptr;
     float BestDist = FMath::Square(1200.f);
     for (TActorIterator<AShadowTrainingTarget> It(GetWorld()); It; ++It)
