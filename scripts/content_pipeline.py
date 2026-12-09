@@ -81,9 +81,12 @@ def read_manifest(path, inbox=INBOX):
         require(assets.get(entry.get("mesh")) == "skeletal_mesh", "Missing character mesh")
         animations = entry.get("animations")
         require(isinstance(animations, dict) and set(animations) <=
-                {"idle", "walk", "run", "basic_1", "basic_2", "basic_3", "q", "e", "f", "r", "dodge", "death"},
+                {"idle", "walk", "run", "guard", "basic_1", "basic_2", "basic_3", "q", "e", "f", "r", "dodge", "death"},
                 "Invalid animation mapping")
         require(all(assets.get(v) == "animation" for v in animations.values()), "Unknown animation ID")
+        for key in ("right_hand", "left_hand"):
+            if key in entry:
+                require(assets.get(entry[key]) == "static_mesh", "Unknown equipment mesh: " + key)
     return data
 
 
