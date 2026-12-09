@@ -1,5 +1,6 @@
 #include "ShadowTrainingTarget.h"
 #include "ShadowHero.h"
+#include "ShadowLoot.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -178,6 +179,7 @@ float AShadowTrainingTarget::TakeDamage(float DamageAmount, FDamageEvent const& 
         SetActorHiddenInGame(true);
         SetActorEnableCollision(false);
         RespawnAt = GetWorld()->GetTimeSeconds() + 3.f;
+        if (HasAuthority()) AShadowLoot::SpawnRandomDrop(GetWorld(),GetActorLocation()-FVector(0,0,55));
     }
     Super::TakeDamage(Actual, DamageEvent, EventInstigator, DamageCauser);
     return Actual;
