@@ -36,6 +36,9 @@ void AShadowGameState::RefreshFromAuthority()
         Mode->HasMatchStarted()?EShadowMatchPhase::Active:EShadowMatchPhase::Waiting;
     Next.bBattleRoyale=Mode->IsBattleRoyale();
     Next.bNetworkLobby=Mode->IsNetworkLobby();
+    Next.bDedicatedRoom=GetNetMode()==NM_DedicatedServer;
+    Next.MinimumHumans=Mode->GetMinimumHumans();
+    Next.DedicatedResetTime=Mode->GetDedicatedResetTime();
     Next.bRoomProtected=Mode->IsRoomProtected();
     Next.StartingCompetitors=Mode->GetStartingCount();
     Next.NetworkFillTarget=Mode->GetNetworkFillTarget();
