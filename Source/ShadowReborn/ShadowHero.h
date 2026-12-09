@@ -75,6 +75,13 @@ public:
     UFUNCTION(BlueprintPure, Category="Progression")
     bool CanUpgradeSkill(int32 Index) const;
     void AwardExperience(int32 Amount);
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Match")
+    bool bIsBot=false;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Match")
+    int32 Eliminations=0;
+    FString GetCompetitorName() const;
+    void InitializeBot(EShadowHeroClass NewClass,int32 Number);
+    void StopForMatchEnd();
 
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
@@ -138,6 +145,17 @@ private:
     void ChooseAssassin();
     void ChooseMage();
     void ChooseArcher();
+    int32 BotNumber=0;
+    float BotThinkAt=0.f;
+    float BotWanderUntil=0.f;
+    FVector BotWander=FVector::ZeroVector;
+    FVector BotMoveGoal=FVector::ZeroVector;
+    bool bBotMove=false;
+    float BotSteerSign=1.f;
+    void TickBot(float DeltaSeconds,float Now);
+    bool BotHasSight(const AActor* Target) const;
+    void BotMoveTowards(const FVector& Goal);
+    void DropEquipment();
     int32 SkillRanks[4]={1,1,1,0};
     void ResetProgression();
     void UpgradeSkill(int32 Index);
