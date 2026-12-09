@@ -38,13 +38,25 @@ void AShadowHUD::DrawHUD()
     DrawRect(FLinearColor(0.15f,0.7f,0.3f),X,Y+27.f,W*FMath::Clamp(Hero->Stamina/100.f,0.f,1.f),20.f);
     DrawText(FString::Printf(TEXT("Vigor %.0f / 100"),Hero->Stamina),FLinearColor::White,X+6.f,Y+27.f);
     DrawText(TEXT("LMB combo | RMB guarda | Space salto | Alt esquiva | Shift corrida"),FLinearColor::White,X,Y+54.f);
-    FString Skills;
-    for (int32 Index=0; Index<4; ++Index)
+    for (int32 Index=0;Index<4;++Index)
     {
         static const TCHAR* Keys[]={TEXT("Q"),TEXT("E"),TEXT("F"),TEXT("R")};
-        Skills += FString::Printf(TEXT("%s %s %.1fs   "),Keys[Index],Hero->ClassData().Skills[Index].Name,Hero->GetSkillCooldown(Index));
+        const int32 Rank=Hero->GetSkillRank(Index);
+        const FString State=Rank==0 ? FString(TEXT("bloq. ate Nv4")) : FString::Printf(TEXT("Nv%d %.1fs"),Rank,Hero->GetSkillCooldown(Index));
+        const FString Upgrade=Hero->CanUpgradeSkill(Index)?FString::Printf(TEXT(" [+%d]"),Index+2):FString();
+        const float SX=X+(Index%2)*FMath::Min(280.f,Canvas->SizeX*.42f);
+        DrawText(FString::Printf(TEXT("%s %s | %s%s"),Keys[Index],Hero->ClassData().Skills[Index].Name,*State,*Upgrade),
+            Hero->CanUpgradeSkill(Index)?FLinearColor(1.f,.8f,.35f):FLinearColor::White,SX,Y+80.f+(Index/2)*20.f,nullptr,.85f);
     }
-    DrawText(Skills,FLinearColor::White,X,Y+80.f);
+    const int32 NextXP=Hero->GetXPToNextLevel();
+    const float XPFraction=NextXP>0?FMath::Clamp(static_cast<float>(Hero->Experience)/NextXP,0.f,1.f):1.f;
+    DrawRect(FLinearColor(.04f,.04f,.07f,.9f),X,Y-25.f,W,15.f);
+    DrawRect(FLinearColor(.66f,.45f,.12f),X,Y-25.f,W*XPFraction,15.f);
+    const FString XPLabel=NextXP>0?FString::Printf(TEXT("Nv %d | XP %d/%d | Pontos %d"),Hero->HeroLevel,Hero->Experience,NextXP,Hero->SkillPoints):
+        FString::Printf(TEXT("Nv %d MAX | Pontos %d"),Hero->HeroLevel,Hero->SkillPoints);
+    DrawText(XPLabel,FLinearColor::White,X+4.f,Y-27.f,nullptr,.85f);
+    if (Hero->SkillPoints>0)
+        DrawText(TEXT("2: Q | 3: E | 4: F | 5: R - melhorar"),FLinearColor(1.f,.8f,.35f),X,Y-47.f,nullptr,.85f);
     DrawText(FString::Printf(TEXT("Combo: %d | %s"),Hero->GetComboStep(),Hero->Health <= 0.f ? TEXT("Derrotado - T reinicia") : Hero->IsGuarding() ? TEXT("Guardando") : TEXT("Treino")),FLinearColor::White,X,24.f);
     DrawText(FString::Printf(TEXT("Espada: %s (+%.0f%% dano)"),*AShadowLoot::TierName(Hero->WeaponTier),AShadowLoot::WeaponBonus(Hero->WeaponTier)*100.f),AShadowLoot::TierColor(Hero->WeaponTier),X,130.f);
     DrawText(FString::Printf(TEXT("Armadura: %s (-%.0f%% dano recebido)"),*AShadowLoot::TierName(Hero->ArmorTier),AShadowLoot::ArmorReduction(Hero->ArmorTier)*100.f),AShadowLoot::TierColor(Hero->ArmorTier),X,150.f);
