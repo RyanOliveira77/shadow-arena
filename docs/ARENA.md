@@ -23,4 +23,15 @@ Cinco pontos de inimigos, um por distrito. O minimapa indica jogador (ciano) e i
 Terreno plano, blocos e primitivas, sem arte realista, NavMesh ou mapa .umap. Nenhuma compilacao ou execucao foi feita. A IA usa perseguicao direta e pode ficar bloqueada por obstaculos. O tamanho e a densidade foram escolhidos para um prototipo leve, nao para 40 jogadores. As cores dependem do parametro do material basico. O minimapa de treino mostra todos os inimigos vivos; futura partida competitiva devera limitar informacao por visibilidade.
 
 ## Proxima iteracao
-Loot, raridades, consumiveis, equipamentos e monstros variados; depois expansao do mapa e zona de nevoa.
+Loot, raridades, consumiveis, equipamentos e monstros variados; depois expansao do mapa, bots competidores e vitoria do ultimo sobrevivente.
+
+## Zona segura v0.0.5
+- Centro fixo no centro da arena nesta primeira iteracao.
+- Raio inicial de 68 m (cobre o mapa quadrado de 96 m); raio final de 5 m.
+- Fecha continuamente durante 600 s, permanecendo no raio final.
+- Multiplicador fora da zona: max(0.2, 1 - 0.8 * clamp(tempo_da_partida/600,0,1)).
+- Dentro da zona: multiplicador 1, inclusive imediatamente ao retornar.
+- Avaliado na posicao do atacante no momento do impacto; ataques basicos e habilidades passam pela mesma funcao.
+- A zona nao retira vida. Monstros de treino nao sao competidores e mantem dano normal. Bots competidores futuros devem usar a mesma regra dos jogadores.
+- Limite visual com segmentos instanciados sem colisao e circulo no minimapa. Nao ha ainda efeito de nevoa exclusivo para quem esta fora.
+- Raio, centro e curva sao escolhas iniciais de balanceamento, ainda sem playtest.
