@@ -16,6 +16,10 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -63,6 +67,13 @@ AShadowHero::AShadowHero()
     FollowCamera->bUsePawnControlRotation = false;
     FollowCamera->FieldOfView = 90.f;
     FollowCamera->PostProcessBlendWeight=0.f;
+
+    // Optional cosmetic mesh; capsule and gameplay continue to own movement.
+    GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    GetMesh()->SetGenerateOverlapEvents(false);
+    GetMesh()->SetVisibility(false);
+    GetMesh()->bEnableUpdateRateOptimizations=true;
+    GetMesh()->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 
     // Rig articulado com formas da engine, sem assets externos.
     VisualRoot = CreateDefaultSubobject<USceneComponent>(TEXT("VisualRoot"));
@@ -494,7 +505,11 @@ void AShadowHero::Tick(float DeltaSeconds)
             return;
         }
     }
-    if (!bClassSelected) return;
+    if (!bClassSelected)
+    {
+        if (bClassPreview) UpdateSkeletalPose(Now);
+        return;
+    }
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
     if (Mode && Mode->IsMatchFinished()) { UpdatePrototypePose(DeltaSeconds,Now); return; }
     RefreshSpeed();
@@ -593,6 +608,7 @@ void AShadowHero::ResetTraining()
 
 void AShadowHero::UpdatePrototypePose(float DeltaSeconds,float Now)
 {
+    if (GetNetMode()==NM_DedicatedServer || UpdateSkeletalPose(Now)) return;
     const float Speed=GetVelocity().Size2D();
     const float Weight=FMath::Clamp(Speed/FMath::Max(1.f,WalkSpeed),0.f,1.25f);
     GaitPhase=FMath::Fmod(GaitPhase+DeltaSeconds*(Speed/55.f),2.f*PI);
@@ -1116,6 +1132,8 @@ AShadowLegendaryChest* AShadowHero::FindNearbyChest() const
 
 void AShadowHero::ApplyClassAppearance(EShadowHeroClass Appearance)
 {
+    if (GetNetMode()==NM_DedicatedServer) return;
+    VisualRoot->SetVisibility(true,true);
     const bool Knight=Appearance==EShadowHeroClass::Knight, Fighter=Appearance==EShadowHeroClass::Fighter,
         Assassin=Appearance==EShadowHeroClass::Assassin, Mage=Appearance==EShadowHeroClass::Mage, Archer=Appearance==EShadowHeroClass::Archer;
     Shield->SetVisibility(Knight);
@@ -1151,6 +1169,87 @@ void AShadowHero::ApplyClassAppearance(EShadowHeroClass Appearance)
         if (!MID) MID=Part->CreateDynamicMaterialInstance(0);
         if (MID) MID->SetVectorParameterValue(TEXT("Color"),Color);
     }
+    ApplySkeletalAppearance(Appearance);
+}
+
+void AShadowHero::ApplySkeletalAppearance(EShadowHeroClass Appearance)
+{
+    ActiveVisual=nullptr;
+    ActiveVisualSequence=nullptr;
+    if (GetNetMode()==NM_DedicatedServer || !GetMesh()) return;
+    if (!LoadedVisualCatalog && !VisualCatalog.IsNull())
+        LoadedVisualCatalog=VisualCatalog.LoadSynchronous();
+    if (LoadedVisualCatalog) ActiveVisual=LoadedVisualCatalog->Find(Appearance);
+    GetMesh()->SetVisibility(false);
+    GetMesh()->SetSkeletalMesh(ActiveVisual?ActiveVisual->Mesh.Get():nullptr);
+    if (!ActiveVisual) return; // Keep original class-specific static parts visible.
+    GetMesh()->SetRelativeLocationAndRotation(ActiveVisual->Location,ActiveVisual->Rotation);
+    GetMesh()->SetRelativeScale3D(FVector(ActiveVisual->Scale));
+    CacheInitialMeshOffset(ActiveVisual->Location,ActiveVisual->Rotation);
+    GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    GetMesh()->SetGenerateOverlapEvents(false);
+    GetMesh()->SetOwnerNoSee(bOwnerCameraHidden);
+    GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+    VisualRoot->SetVisibility(false,true);
+    GetMesh()->SetVisibility(true);
+    UpdateSkeletalPose(CombatClock());
+}
+
+bool AShadowHero::UpdateSkeletalPose(float Now)
+{
+    if (!ActiveVisual || !GetMesh()) return false;
+    EShadowVisualClip State=EShadowVisualClip::Idle;
+    if (Health<=0.f) State=EShadowVisualClip::Death;
+    else if (bClassSelected && Now<DodgeEnds)
+    {
+        if (LastVisualClip!=EShadowVisualClip::Dodge && LastVisualClip!=EShadowVisualClip::DodgeBack &&
+            LastVisualClip!=EShadowVisualClip::DodgeLeft && LastVisualClip!=EShadowVisualClip::DodgeRight)
+            VisualDodgeClip=ShadowVisualRules::ChooseDodge(ClassData().bRanged,FVector::DotProduct(DodgeDirection,GetActorRightVector()));
+        State=VisualDodgeClip;
+    }
+    else if (bClassSelected && bAttacking) State=ShadowVisualRules::AttackClip(AttackStyle);
+    else if (bClassSelected && IsStunned()) State=EShadowVisualClip::Stun;
+    else if (bClassSelected && bGuarding) State=EShadowVisualClip::Guard;
+    else if (GetCharacterMovement()->IsFalling()) State=EShadowVisualClip::Jump;
+    else if (bClassSelected && Now<HurtUntil) State=EShadowVisualClip::Hurt;
+    else if (GetVelocity().SizeSquared2D()>FMath::Square(15.f))
+        State=bSprinting?EShadowVisualClip::Run:EShadowVisualClip::Walk;
+
+    const FShadowVisualAnimation* Clip=ActiveVisual->Clips.Find(State);
+    const bool bDodge=State==EShadowVisualClip::Dodge || State==EShadowVisualClip::DodgeBack ||
+        State==EShadowVisualClip::DodgeLeft || State==EShadowVisualClip::DodgeRight;
+    if (!Clip && bDodge) Clip=ActiveVisual->Clips.Find(EShadowVisualClip::Dodge);
+    if (!Clip) Clip=ActiveVisual->Clips.Find(EShadowVisualClip::Idle);
+    if (!Clip || !Clip->Sequence) return false;
+    UAnimSequence* Sequence=Clip->Sequence.Get();
+    const bool bAttack=bClassSelected && bAttacking && State==ShadowVisualRules::AttackClip(AttackStyle);
+    const bool bLoop=State==EShadowVisualClip::Idle || State==EShadowVisualClip::Walk ||
+        State==EShadowVisualClip::Run || State==EShadowVisualClip::Guard || State==EShadowVisualClip::Stun ||
+        State==EShadowVisualClip::Jump;
+    if (ActiveVisualSequence!=Sequence || LastVisualClip!=State)
+    {
+        ActiveVisualSequence=Sequence;
+        LastVisualClip=State;
+        VisualStateStarted=Now;
+        GetMesh()->PlayAnimation(Sequence,bLoop);
+        // Use the authoritative replicated timing, not animation events/root motion.
+        GetMesh()->SetPlayRate(0.f);
+        if (UAnimSingleNodeInstance* Instance=GetMesh()->GetSingleNodeInstance())
+            Instance->SetPlaying(false);
+    }
+    const float Length=Sequence->GetPlayLength();
+    float Position=FMath::Max(0.f,Now-VisualStateStarted);
+    if (bAttack) Position=Length*ShadowVisualRules::AttackPhase(Now,AttackStart,HitAt,AttackEnds,Clip->ImpactPhase);
+    else if (bDodge) Position=Length*ShadowVisualRules::Phase(Now,DodgeEnds-DodgeDuration(),DodgeEnds);
+    else if (bLoop)
+    {
+        const float Rate=State==EShadowVisualClip::Walk?FMath::Clamp(static_cast<float>(GetVelocity().Size2D())/FMath::Max(1.f,WalkSpeed),.5f,1.5f):
+            State==EShadowVisualClip::Run?FMath::Clamp(static_cast<float>(GetVelocity().Size2D())/FMath::Max(1.f,SprintSpeed),.5f,1.5f):1.f;
+        Position=FMath::Fmod(Position*Rate,Length);
+    }
+    else Position=FMath::Min(Position,Length);
+    GetMesh()->SetPosition(Position,false);
+    return true;
 }
 
 void AShadowHero::UpdateClassPreview()
@@ -1198,6 +1297,7 @@ void AShadowHero::UpdateCameraVisibility()
     const bool bHide=!bClassPreview && bClassSelected && Distance<FMath::Square(bOwnerCameraHidden?155.0:125.0);
     if (bHide==bOwnerCameraHidden) return;
     bOwnerCameraHidden=bHide;
+    if (GetMesh()) GetMesh()->SetOwnerNoSee(bHide);
     TArray<UStaticMeshComponent*> Parts;
     GetComponents<UStaticMeshComponent>(Parts);
     for (UStaticMeshComponent* Part : Parts)

@@ -8,6 +8,7 @@
 #include "../ShadowInventoryLayout.h"
 #include "../ShadowCombatFeedback.h"
 #include "../ShadowHitRules.h"
+#include "../ShadowHeroVisualCatalog.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -187,6 +188,24 @@ bool FShadowHitRulesTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Guard armor passive"),FMath::IsNearlyEqual(ShadowHitRules::Incoming(100,150,.2f,.6f,.85f),6.8f,.001f));
     TestEqual(TEXT("Overkill limited to health"),ShadowHitRules::Incoming(100,10,1,0,1),10.f);
     TestEqual(TEXT("Negative damage rejected"),ShadowHitRules::Incoming(-1,100,1,0,1),0.f);
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowVisualRulesTest,"ShadowReborn.Rules.VisualTiming",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FShadowVisualRulesTest::RunTest(const FString& Parameters)
+{
+    TestEqual(TEXT("Before attack"),ShadowVisualRules::AttackPhase(9,10,11,12,.4f),0.f);
+    TestTrue(TEXT("Contact follows server hit"),FMath::IsNearlyEqual(ShadowVisualRules::AttackPhase(11,10,11,12,.4f),.4f,.001f));
+    TestTrue(TEXT("Recovery phase"),FMath::IsNearlyEqual(ShadowVisualRules::AttackPhase(11.5,10,11,12,.4f),.7f,.001f));
+    TestEqual(TEXT("After attack"),ShadowVisualRules::AttackPhase(13,10,11,12,.4f),1.f);
+    TestTrue(TEXT("Basic clip"),ShadowVisualRules::AttackClip(0)==EShadowVisualClip::Basic1);
+    TestTrue(TEXT("Ultimate clip"),ShadowVisualRules::AttackClip(6)==EShadowVisualClip::SkillR);
+    TestTrue(TEXT("Melee dodge"),ShadowVisualRules::ChooseDodge(false,1)==EShadowVisualClip::Dodge);
+    TestTrue(TEXT("Ranged left"),ShadowVisualRules::ChooseDodge(true,-1)==EShadowVisualClip::DodgeLeft);
+    TestTrue(TEXT("Ranged right"),ShadowVisualRules::ChooseDodge(true,1)==EShadowVisualClip::DodgeRight);
+    TestTrue(TEXT("Ranged retreat"),ShadowVisualRules::ChooseDodge(true,0)==EShadowVisualClip::DodgeBack);
+    FShadowClassVisual Empty;
+    TestFalse(TEXT("Incomplete content falls back"),Empty.IsComplete());
     return true;
 }
 #endif

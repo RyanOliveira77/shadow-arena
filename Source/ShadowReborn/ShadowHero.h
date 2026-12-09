@@ -4,6 +4,7 @@
 #include "GameFramework/Character.h"
 #include "ShadowClassData.h"
 #include "ShadowLoot.h"
+#include "ShadowHeroVisualCatalog.h"
 #include "ShadowHero.generated.h"
 
 class USpringArmComponent;
@@ -15,7 +16,7 @@ class UDamageType;
 class AShadowLoot;
 class AShadowLegendaryChest;
 
-UCLASS()
+UCLASS(Config=Game)
 class SHADOWREBORN_API AShadowHero : public ACharacter
 {
     GENERATED_BODY()
@@ -164,6 +165,19 @@ private:
     bool bSingleTarget=false;
     void SelectClass(EShadowHeroClass NewClass);
     void ApplyClassAppearance(EShadowHeroClass Appearance);
+    // Catalog is optional; hard references inside it keep reviewed resources together.
+    UPROPERTY(Config, EditDefaultsOnly, Category="Visual")
+    TSoftObjectPtr<UShadowHeroVisualCatalog> VisualCatalog;
+    UPROPERTY(Transient)
+    TObjectPtr<UShadowHeroVisualCatalog> LoadedVisualCatalog=nullptr;
+    UPROPERTY(Transient)
+    TObjectPtr<UAnimSequence> ActiveVisualSequence=nullptr;
+    const FShadowClassVisual* ActiveVisual=nullptr;
+    EShadowVisualClip LastVisualClip=EShadowVisualClip::Idle;
+    float VisualStateStarted=0.f;
+    EShadowVisualClip VisualDodgeClip=EShadowVisualClip::Dodge;
+    void ApplySkeletalAppearance(EShadowHeroClass Appearance);
+    bool UpdateSkeletalPose(float Now);
     int32 LastLobbyAppearance=INDEX_NONE;
     bool bClassPreview=false;
     void UpdateClassPreview();
