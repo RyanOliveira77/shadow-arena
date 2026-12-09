@@ -73,6 +73,7 @@ void AShadowGameMode::StartArena()
     if (!Arena) { SpawnTrainingTarget(); return; }
     Arena->BuildArena();
     ActiveArena=Arena;
+    Arena->ResetMatchClock();
     Hero->GetCharacterMovement()->StopMovementImmediately();
     Hero->SetActorLocation(Arena->GetPlayerSpawn(),false,nullptr,ETeleportType::TeleportPhysics);
     Hero->SetActorRotation(Arena->GetActorRotation());
