@@ -23,9 +23,12 @@ AShadowArena::AShadowArena()
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cone(TEXT("/Engine/BasicShapes/Cone.Cone"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-    UStaticMesh* BoxMesh = Cube.Succeeded() ? Cube.Object : nullptr;
-    UStaticMesh* ConeMesh = Cone.Succeeded() ? Cone.Object : nullptr;
-    UStaticMesh* SphereMesh = Sphere.Succeeded() ? Sphere.Object : nullptr;
+    UStaticMesh* BoxMesh = nullptr;
+    UStaticMesh* ConeMesh = nullptr;
+    UStaticMesh* SphereMesh = nullptr;
+    if (Cube.Succeeded()) BoxMesh=Cube.Object;
+    if (Cone.Succeeded()) ConeMesh=Cone.Object;
+    if (Sphere.Succeeded()) SphereMesh=Sphere.Object;
     auto MakeBatch = [this](FName Name,UStaticMesh* Mesh,bool bSolid)
     {
         UInstancedStaticMeshComponent* Batch = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
@@ -220,7 +223,8 @@ void AShadowArena::BuildLighting()
         for (float Y : {-850.f,850.f})
             if (APointLight* Light=World->SpawnActor<APointLight>(GetActorTransform().TransformPosition(FVector(X,Y,260)),FRotator::ZeroRotator))
             {
-                auto* C=Light->PointLightComponent;
+                UPointLightComponent* C=Cast<UPointLightComponent>(Light->GetLightComponent());
+                if (!C) continue;
                 C->SetMobility(EComponentMobility::Movable);
                 C->SetIntensity(1100.f);
                 C->SetAttenuationRadius(650.f);
