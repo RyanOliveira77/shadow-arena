@@ -62,6 +62,20 @@ public:
     bool CanReceiveLoot(const AShadowLoot* Item) const;
     AShadowLoot* FindNearbyLoot() const;
 
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Progression")
+    int32 HeroLevel=1;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Progression")
+    int32 Experience=0;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Progression")
+    int32 SkillPoints=0;
+    UFUNCTION(BlueprintPure, Category="Progression")
+    int32 GetXPToNextLevel() const;
+    UFUNCTION(BlueprintPure, Category="Progression")
+    int32 GetSkillRank(int32 Index) const;
+    UFUNCTION(BlueprintPure, Category="Progression")
+    bool CanUpgradeSkill(int32 Index) const;
+    void AwardExperience(int32 Amount);
+
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
 protected:
@@ -124,6 +138,13 @@ private:
     void ChooseAssassin();
     void ChooseMage();
     void ChooseArcher();
+    int32 SkillRanks[4]={1,1,1,0};
+    void ResetProgression();
+    void UpgradeSkill(int32 Index);
+    void UpgradeQ();
+    void UpgradeE();
+    void UpgradeF();
+    void UpgradeR();
     float GaitPhase = 0.f;
     float HurtUntil = 0.f;
     int32 AttackStyle = 0; // 0..2 combo, 3..6 skills
