@@ -43,3 +43,17 @@ Substitui a limitacao de PvE ausente da v0.1.5. O servidor usa a mesma rotina de
 - Confirmar expiração do loot apos 90s no servidor, sem item fantasma no cliente; derrotado PvP solta equipamento e pocoes, sem respawn.
 - Confirmar modo offline com bots continua funcionando. Testar desconexao e vitoria no PvPvE.
 - Ainda sem bots LAN, senha ou matchmaking. Replicacao e desempenho precisam de validacao em execucao; nenhum build/teste UE foi executado neste ambiente.
+
+
+## v0.1.7 — Bots LAN
+Substitui a limitacao de ausencia de bots da v0.1.6. Antes de todos ficarem prontos, o anfitriao listen server usa setas esquerda/direita para selecionar meta de competidores: somente humanos, 10, 20, 30 ou 40. Padrao 10. Sala continua limitada a 2-8 humanos; bots ocupam somente as vagas restantes. Exemplo: 2 humanos + meta 10 = ate 8 bots; 8 humanos + meta 40 = ate 32 bots. A meta e replicada; clientes nao podem altera-la. Nao e matchmaking nem suporte a 40 conexoes humanas.
+
+O servidor reserva spawns de humanos primeiro, gera PvE e baus e preenche as vagas em locais validados por piso, colisao e espacamento. Candidatos extras de spawn foram adicionados; se nao houver locais livres suficientes, a partida inicia com o total efetivamente criado, sem sobrepor atores. O log mostra humanos/bots/total/meta. Bots nao precisam de PlayerState nem de Controller, contam como competidores validos, podem vencer e ser observados. IA usa o mesmo sistema offline (navegacao direta com desvios, sem NavMesh), classes, habilidades, equipamentos, XP, pocoes e penalidade de nevoa. Mira a distancia do bot usa sua orientacao, nao mira de cliente. Frequencia de atualizacao de bots configurada para 20 Hz (minima 5), relevancia por distancia de 150 m; a efetividade dessas configuracoes precisa ser medida. O HUD mostra humanos e bots vivos separadamente. O modo offline continua disponivel.
+
+### Testes de aceite — pendentes
+- Compilar v0.1.7 na UE 5.8. Testar offline e LAN com 2 instancias.
+- Selecionar somente humanos; conferir ausencia de bots. Recriar sala e testar meta 10, com 2 humanos e ate 8 bots. Cliente nao altera a meta. Todos prontos iniciam.
+- Confirmar que os bots sao vistos nos dois clientes, que andam, atacam, coletam e disputam baus, sobem de nivel e convergem para a zona. Confirmar contagem real e IDs distintos.
+- Testar eliminacao de humano e bot, espectador de bot, vitoria de bot e desconexao. Conferir que bots nao ocupam PlayerArray nem vagas humanas.
+- Testar metas 20, 30 e 40 somente depois da estabilidade com 10; medir FPS, tempo de frame, banda e CPU no host. Nao existe garantia de 40 competidores simultaneos em hardware atual.
+- Sem compilacao UE, teste em rede ou benchmark neste ambiente.
