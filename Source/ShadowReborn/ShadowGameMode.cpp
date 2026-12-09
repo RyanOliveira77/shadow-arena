@@ -1,5 +1,6 @@
 #include "ShadowGameMode.h"
 #include "ShadowGameState.h"
+#include "ShadowGameInstance.h"
 #include "ShadowPlayerState.h"
 #include "ShadowPlayerController.h"
 #include "ShadowHero.h"
@@ -291,7 +292,19 @@ int32 AShadowGameMode::GetAliveCount() const
 void AShadowGameMode::NotifyElimination()
 {
     if (!HasAuthority() || !bBattleRoyaleActive || bMatchFinished) return;
-    if (GetAliveCount()>1)
+    const int32 Alive=GetAliveCount();
+    if (!bOfflineResultRecorded && GetNetMode()==NM_Standalone)
+    {
+        const AShadowHero* Local=Cast<AShadowHero>(UGameplayStatics::GetPlayerPawn(this,0));
+        if (IsValid(Local) && (Local->Health<=0.f || Alive<=1))
+        {
+            bOfflineResultRecorded=true;
+            const bool bWon=Local->Health>0.f && Alive==1;
+            if (UShadowGameInstance* Instance=Cast<UShadowGameInstance>(GetGameInstance()))
+                Instance->RecordOfflineResult(bWon,Local->Eliminations,bWon?1:FMath::Clamp(Alive+1,1,40));
+        }
+    }
+    if (Alive>1)
     {
         // Preserve the eliminated pawn/HUD and follow a surviving competitor.
         for (FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)
