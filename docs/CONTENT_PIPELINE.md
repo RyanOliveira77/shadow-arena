@@ -29,3 +29,6 @@ pipeline["import_in_editor"](r"D:\Jogos\ShadowReborn\ContentInbox\manifest.json"
 ```
 A importação é interativa, em pastas novas /Game/ShadowReborn/Imported/<id>, sem substituir recursos existentes nem salvar automaticamente. Selecionar o tipo de importação e o esqueleto correto nas opções FBX; revisar mesh, escala, normal maps, materiais, LOD e animações antes de salvar. Se cancelar ou falhar, pode haver importações parciais ainda não salvas; não apagar assets automaticamente. O AssetImportTask/AssetTools é a API documentada da Unreal; funcionamento na instalação 5.8 ainda precisa ser testado.
 Próxima etapa: ligar SkeletalMesh, AnimBlueprint e montages aos heróis, com retarget e materiais PBR, depois DataTables aprovadas para gameplay. O catálogo CSV é intermediário, não uma DataTable runtime pronta. Sem mudança nas regras de vigor, níveis, mapa ou rede.
+
+## Integração com o personagem
+Depois de importar e revisar os arquivos, configurar o [catálogo visual de heróis](HERO_VISUALS.md) da v0.3.5. O manifesto de ingestão não gera o Data Asset automaticamente.

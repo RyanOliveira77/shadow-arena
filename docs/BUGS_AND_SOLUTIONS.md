@@ -14,6 +14,8 @@ Status: confirmado resolvido = evidência de teste; mitigado/pendente = alteraç
 | SR-008 | SDKs não-Windows inválidos e aviso de includes | Não bloquearam build Win64 confirmado |
 | SR-009 | MCP sem conexão verificada | Aberto |
 | SR-010 | Build/gameplay v0.3.x não confirmados | Aberto — prioridade |
+| SR-011 | Ferramentas externas sem assets autorizados incluídos | Aberto |
+| SR-012 | Catálogo esquelético depende de recursos e teste Editor | Aberto |
 
 ## Registro inicial — 09/12/2026
 ### SR-001 — UE 5.8
@@ -45,3 +47,6 @@ ID, data/versão, sintomas, reprodução, causa confirmada ou hipótese, correç
 
 ### SR-011 — Conteúdo externo e licenças
 ZIPs não contêm modelos/animações do jogo. Licença não comercial do extractor, MIT limitada ao fork do unpacker, sem licença de assets BDO. Solução: pipeline independente e staging local, apenas recursos autorizados; validação Editor pendente. HEAD verificado ainda v0.3.4; expansão v0.3.5 não publicada.
+
+### SR-012 — Visual esquelético
+A v0.3.5 possui caminho opcional de mesh e clipes; conteúdo real ausente. Não há evidência de regressão resolvida de câmera nem de melhora gráfica em runtime. Testar fallback e perfil completo, escala, skeleton incompatível, colisão, impactos e esquiva direcional consecutiva. Nove testes de regras previstos, não executados.

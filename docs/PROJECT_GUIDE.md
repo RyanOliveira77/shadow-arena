@@ -19,7 +19,7 @@
 - [Lobby](LOBBY.md), [rede LAN](NETWORK_LOBBY.md), [servidor dedicado](DEDICATED_SERVER.md).
 - [Perfis](PLAYER_PROFILES.md), [autenticação](AUTHENTICATION.md).
 - [Playtest](PLAYTEST.md), [setup MCP](UNREAL_MCP_SETUP.md), [guia MCP original](UE5_MCP_GUIDE.md).
-- [Pipeline de conteúdo e licenças](CONTENT_PIPELINE.md).
+- [Pipeline de conteúdo e licenças](CONTENT_PIPELINE.md), [catálogo visual de heróis](HERO_VISUALS.md).
 - [Roadmap](ROADMAP.md), [histórico de versões](CHANGELOG.md), [registros de sessões](sessions/).
 
 Documentos históricos podem conter regras substituídas. Conferir código e decisões vigentes antes de alterar.

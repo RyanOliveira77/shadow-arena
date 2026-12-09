@@ -23,3 +23,5 @@ Versões descrevem entregas de código; testes só quando explicitamente confirm
 - Checkpoint de documentação: três arquivos principais (guia curto, estado atual, bugs/soluções), histórico de sessões e regra de encerramento em AGENTS.md. Sem mudança de gameplay (v0.3.4).
 
 - Infraestrutura de conteúdo: análise dos dois ZIPs e criação do pipeline independente para catálogos e importação interativa de recursos autorizados; sem mudança de gameplay. Testes pendentes.
+
+- v0.3.5 (visual): catálogo de mesh esquelético e sequências por classe, sincronização visual de ataque/esquiva, fallback procedural, proteção de câmera, novo teste VisualTiming; nove testes exigidos. Sem assets novos ou gameplay alterado. Build/Editor pendentes.

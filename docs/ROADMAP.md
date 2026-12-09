@@ -148,3 +148,8 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [x] Acertos circulares e fórmulas centralizadas de dano.
 - [x] Teste HitResolution obrigatório.
 - [ ] Build e playtest Win64/LAN; balanceamento baseado em resultados.
+
+## v0.3.5 — visual
+- [x] Catálogo esquelético opcional, sincronização de clipes e fallback.
+- [ ] Build/nove testes e importação de um conjunto de arte autorizado.
+- [ ] AnimBlueprint, transições, sockets, retarget e materiais após teste.

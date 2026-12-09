@@ -176,6 +176,7 @@ private:
     EShadowVisualClip LastVisualClip=EShadowVisualClip::Idle;
     float VisualStateStarted=0.f;
     EShadowVisualClip VisualDodgeClip=EShadowVisualClip::Dodge;
+    float VisualDodgeEnd=-1.f;
     void ApplySkeletalAppearance(EShadowHeroClass Appearance);
     bool UpdateSkeletalPose(float Now);
     int32 LastLobbyAppearance=INDEX_NONE;

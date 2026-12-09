@@ -1176,6 +1176,7 @@ void AShadowHero::ApplySkeletalAppearance(EShadowHeroClass Appearance)
 {
     ActiveVisual=nullptr;
     ActiveVisualSequence=nullptr;
+    VisualDodgeEnd=-1.f;
     if (GetNetMode()==NM_DedicatedServer || !GetMesh()) return;
     if (!LoadedVisualCatalog && !VisualCatalog.IsNull())
         LoadedVisualCatalog=VisualCatalog.LoadSynchronous();
@@ -1202,9 +1203,11 @@ bool AShadowHero::UpdateSkeletalPose(float Now)
     if (Health<=0.f) State=EShadowVisualClip::Death;
     else if (bClassSelected && Now<DodgeEnds)
     {
-        if (LastVisualClip!=EShadowVisualClip::Dodge && LastVisualClip!=EShadowVisualClip::DodgeBack &&
-            LastVisualClip!=EShadowVisualClip::DodgeLeft && LastVisualClip!=EShadowVisualClip::DodgeRight)
+        if (VisualDodgeEnd!=DodgeEnds)
+        {
+            VisualDodgeEnd=DodgeEnds;
             VisualDodgeClip=ShadowVisualRules::ChooseDodge(ClassData().bRanged,FVector::DotProduct(DodgeDirection,GetActorRightVector()));
+        }
         State=VisualDodgeClip;
     }
     else if (bClassSelected && bAttacking) State=ShadowVisualRules::AttackClip(AttackStyle);
