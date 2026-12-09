@@ -162,3 +162,8 @@ Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguic
 ## v0.2.0 — Validacao Windows
 Fechar UnrealEditor; na raiz do repositorio executar `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Validate-Windows.ps1`. O script compila o editor Win64, executa o grupo ShadowReborn.Rules em modo sem renderizacao e exige relatorio com pelo menos quatro testes bem-sucedidos. Logs em Saved/Validation/<data-hora>/. Para compilar sem rodar testes usar -SkipTests. Para engine em outro diretorio usar -EngineRoot. Nenhum teste foi executado no ambiente de desenvolvimento remoto.
 Depois do sucesso, abrir o projeto, testar offline com 9 bots, checar os tres tipos de bau e o circulo. Testar duas instancias Standalone com mesmo mapa, meta 10, sala aberta e protegida, combate, disputa de loot, vencedor, revanche e desconexao. Repetir tres partidas e aumentar carga gradualmente. Se houver erro de build ou teste, enviar o primeiro erro do log completo. Sem aprovacao integrada, nao considerar o jogo estavel nem pronto para internet.
+
+## v0.2.4 — Ajuste visual experimental
+- Compilacao Win64 e quatro testes de regras aprovados no PC do jogador antes deste ajuste.
+- Terreno em tons terrosos, detalhes decorativos sem colisao, variacao de folhagem, nevoa atmosferica reduzida, luz mais neutra e camera elevada. Mantidos DX11, Nanite/Lumen desativados; TAA e motion blur desativado.
+- O relato de tela verde ainda nao tem captura ou diagnostico conclusivo. Testar novamente no Standalone com viewport Lit; se persistir, identificar se o verde aparece no menu, no mundo 3D ou tambem no editor, e capturar a tela. Nao alterar a mecanica da zona Battle Royale. Compilar e repetir os testes apos este ajuste.
