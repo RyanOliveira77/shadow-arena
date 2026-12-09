@@ -34,7 +34,7 @@ void AShadowHUD::DrawHUD()
             DrawText(TEXT("[ESC] Sair da sala"),Gold,W*.29f,H*.62f);
             return;
         }
-        DrawText(FString::Printf(TEXT("LAN PvP | Vivos: %d/%d | Eliminacoes: %d"),MatchData->AliveCompetitors,MatchData->StartingCompetitors,Hero->Eliminations),
+        DrawText(FString::Printf(TEXT("LAN PvPvE | Vivos: %d/%d | Eliminacoes: %d"),MatchData->AliveCompetitors,MatchData->StartingCompetitors,Hero->Eliminations),
             Gold,24,24);
         const int32 Seconds=FMath::CeilToInt(FMath::Max(0.f,AShadowArena::ClosingSeconds-MatchData->MatchSeconds));
         DrawText(FString::Printf(TEXT("Zona: %02d:%02d | Raio: %.0f m"),Seconds/60,Seconds%60,MatchData->SafeRadius/100.f),FLinearColor::White,24,48);
@@ -54,9 +54,60 @@ void AShadowHUD::DrawHUD()
             const FString Status=Hero->GetSkillRank(I)<=0?TEXT("Bloqueada"):Cooldown>0.f?FString::Printf(TEXT("%.1fs"),Cooldown):TEXT("Pronta");
             DrawText(FString::Printf(TEXT("%s: %s"),Keys[I],*Status),Gold,24+I*110.f,Y+55,nullptr,.9f);
         }
-        DrawText(TEXT("LMB ataque | RMB guarda | Alt esquiva | 2-5 evoluir"),FLinearColor::White,24,Y+82,nullptr,.9f);
+        DrawText(TEXT("LMB ataque | RMB guarda | G coletar | 1 pocao | 2-5 evoluir"),FLinearColor::White,24,Y+82,nullptr,.9f);
         DrawText(FString::Printf(TEXT("Dano atual: %.0f%%"),Hero->GetFogDamageMultiplier()*100.f),
             Hero->GetFogDamageMultiplier()<1.f?FLinearColor(1.f,.4f,.2f):FLinearColor::White,24,96);
+        DrawText(FString::Printf(TEXT("Baus fechados: %d comuns | %d raros | %d lendarios"),
+            MatchData->CommonChests,MatchData->RareChests,MatchData->LegendaryChests),Gold,24,120,nullptr,.9f);
+        DrawText(FString::Printf(TEXT("Arma: %s | Armadura: %s | Pocoes: %d"),*AShadowLoot::TierName(Hero->WeaponTier),
+            *AShadowLoot::TierName(Hero->ArmorTier),Hero->PotionCount),FLinearColor::White,24,142,nullptr,.9f);
+        if (Hero->Health>0.f)
+        {
+            if (const AShadowLegendaryChest* Chest=Hero->FindNearbyChest())
+                DrawText(FString::Printf(TEXT("[G] Abrir %s"),*Chest->GetChestName()),Chest->GetChestColor(),W*.5f-100.f,H*.5f+20.f);
+            if (const AShadowLoot* Item=Hero->FindNearbyLoot())
+                DrawText(FString::Printf(TEXT("[G] Coletar %s"),*Item->GetLootName()),AShadowLoot::TierColor(Item->Tier),W*.5f-100.f,H*.5f+42.f);
+            const AShadowTrainingTarget* NearbyMonster=nullptr;
+            double BestDistance=FMath::Square(1200.f);
+            for (TActorIterator<AShadowTrainingTarget> It(GetWorld());It;++It)
+            {
+                const double D=FVector::DistSquared(Hero->GetActorLocation(),It->GetActorLocation());
+                if (It->Health>0.f && D<BestDistance) { NearbyMonster=*It; BestDistance=D; }
+            }
+            if (NearbyMonster)
+            {
+                DrawText(FString::Printf(TEXT("%s: %.0f / %.0f HP"),*NearbyMonster->GetMonsterName(),
+                    NearbyMonster->Health,NearbyMonster->MaxHealth),NearbyMonster->GetMonsterColor(),W*.4f,24);
+                if (NearbyMonster->IsWindingUp())
+                    DrawText(NearbyMonster->IsHeavyAttack()?TEXT("ATAQUE EM AREA!"):TEXT("ATAQUE INIMIGO!"),
+                        FLinearColor(1.f,.4f,.1f),W*.4f,48);
+            }
+        }
+        const float Side=FMath::Min(160.f,W*.23f),MX=W-Side-20.f,MY=45.f;
+        DrawRect(FLinearColor(.08f,.10f,.075f,.9f),MX,MY,Side,Side);
+        auto MapMarker=[this,MX,MY,Side,MatchData](const FVector& WorldPosition,FLinearColor Color,float Size)
+        {
+            const FVector P=WorldPosition-MatchData->ZoneCenter;
+            if (FMath::Abs(P.X)>AShadowArena::HalfMapSize || FMath::Abs(P.Y)>AShadowArena::HalfMapSize) return;
+            DrawRect(Color,MX+Side*(P.Y/AShadowArena::MapSize+.5f)-Size*.5f,
+                MY+Side*(.5f-P.X/AShadowArena::MapSize)-Size*.5f,Size,Size);
+        };
+        const float Radius=MatchData->SafeRadius/AShadowArena::MapSize*Side;
+        for (int32 I=0;I<96;++I)
+        {
+            const float A=2.f*PI*I/96.f,B=2.f*PI*(I+1)/96.f;
+            const FVector2D P(MX+Side*.5f+Radius*FMath::Cos(A),MY+Side*.5f+Radius*FMath::Sin(A));
+            const FVector2D Q(MX+Side*.5f+Radius*FMath::Cos(B),MY+Side*.5f+Radius*FMath::Sin(B));
+            if (P.X>=MX && P.X<=MX+Side && P.Y>=MY && P.Y<=MY+Side && Q.X>=MX && Q.X<=MX+Side && Q.Y>=MY && Q.Y<=MY+Side)
+                DrawLine(P.X,P.Y,Q.X,Q.Y,FLinearColor(.85f,.9f,1.f),2.f);
+        }
+        for (TActorIterator<AShadowLegendaryChest> It(GetWorld());It;++It)
+            if (!It->IsOpened() && FVector::DistSquared2D(Hero->GetActorLocation(),It->GetActorLocation())<=FMath::Square(3500.f))
+                MapMarker(It->GetActorLocation(),It->GetChestColor(),7.f);
+        for (TActorIterator<AShadowTrainingTarget> It(GetWorld());It;++It)
+            if (It->Health>0.f && FVector::DistSquared2D(Hero->GetActorLocation(),It->GetActorLocation())<=FMath::Square(3500.f))
+                MapMarker(It->GetActorLocation(),It->GetMonsterColor(),4.f);
+        MapMarker(Hero->GetActorLocation(),FLinearColor(.2f,.9f,1.f),6.f);
         if (Hero->Health<=0.f)
             DrawText(TEXT("ELIMINADO - aguarde o resultado ou ESC para sair"),Gold,W*.18f,H*.24f);
         DrawRect(FLinearColor::White,W*.5f-2.f,H*.5f-2.f,4,4);
@@ -96,7 +147,7 @@ void AShadowHUD::DrawHUD()
         else DrawText(TEXT("Sincronizando sala..."),FLinearColor::White,28,54);
         DrawText(TEXT("F1-F5: classe | ENTER: pronto / cancelar"),Gold,28,252,nullptr,.9f);
         DrawText(TEXT("WASD: mover | Mouse: camera | ESC: sair"),FLinearColor::White,28,274,nullptr,.9f);
-        DrawText(TEXT("Minimo 2 jogadores; todos prontos iniciam PvP."),FLinearColor::White,28,298,nullptr,.85f);
+        DrawText(TEXT("Minimo 2 jogadores; todos prontos iniciam PvPvE."),FLinearColor::White,28,298,nullptr,.85f);
         DrawText(TEXT("Sala por IP, sem senha ou matchmaking."),FLinearColor::White,28,320,nullptr,.85f);
         return;
     }
@@ -148,7 +199,7 @@ void AShadowHUD::DrawHUD()
             DrawText(TEXT("[ENTER] Hospedar sala por IP"),FLinearColor::White,Left,H*.36f);
             DrawText(TEXT("Para entrar: console (~) -> ShadowJoin IP:7777"),FLinearColor::White,Left,H*.45f);
             DrawText(TEXT("2 a 8 jogadores; todos prontos iniciam PvP."),Muted,Left,H*.54f);
-            DrawText(TEXT("PvP experimental, sem senha, PvE ou matchmaking."),Muted,Left,H*.63f);
+            DrawText(TEXT("PvPvE experimental, sem senha ou matchmaking."),Muted,Left,H*.63f);
             DrawText(TEXT("[ESC] Voltar"),Gold,Left,H*.80f);
         }
         else if (Screen==EShadowMenuScreen::Controls)
