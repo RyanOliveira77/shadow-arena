@@ -57,6 +57,25 @@ void AShadowHUD::DrawHUD()
             DrawRect(Color,MX+Side*(P.Y/9600.f+.5f)-Size*.5f,
                 MY+Side*(.5f-P.X/9600.f)-Size*.5f,Size,Size);
         };
+        const float Radius=Arena->GetSafeRadius()/9600.f*Side;
+        const float CX=MX+Side*.5f, CY=MY+Side*.5f;
+        constexpr int32 Segments=128;
+        for (int32 I=0;I<Segments;++I)
+        {
+            const float A=2.f*PI*I/Segments, B=2.f*PI*(I+1)/Segments;
+            const FVector2D P(CX+Radius*FMath::Cos(A),CY+Radius*FMath::Sin(A));
+            const FVector2D Q(CX+Radius*FMath::Cos(B),CY+Radius*FMath::Sin(B));
+            if (P.X>=MX && P.X<=MX+Side && P.Y>=MY && P.Y<=MY+Side &&
+                Q.X>=MX && Q.X<=MX+Side && Q.Y>=MY && Q.Y<=MY+Side)
+                DrawLine(P.X,P.Y,Q.X,Q.Y,FLinearColor(.85f,.9f,1.f),2.f);
+        }
+        const bool bOutside=Arena->IsOutsideSafeZone(Hero->GetActorLocation());
+        const float DamagePercent=Arena->GetOutgoingDamageMultiplier(Hero->GetActorLocation())*100.f;
+        const int32 Seconds=FMath::CeilToInt(FMath::Max(0.f,AShadowArena::ClosingSeconds-Arena->GetMatchSeconds()));
+        DrawText(FString::Printf(TEXT("Zona: %02d:%02d"),Seconds/60,Seconds%60),FLinearColor::White,MX,MY+Side+6.f);
+        DrawText(FString::Printf(TEXT("Dano: %.0f%%"),DamagePercent),bOutside?FLinearColor(1.f,.45f,.2f):FLinearColor::White,MX,MY+Side+25.f);
+        if (bOutside)
+            DrawText(TEXT("FORA DA ZONA - DANO REDUZIDO"),FLinearColor(1.f,.45f,.2f),24.f,102.f);
         Marker(Local,FLinearColor(.2f,.9f,1.f),6.f);
         for (TActorIterator<AShadowTrainingTarget> Enemy(GetWorld());Enemy;++Enemy)
             if (Enemy->Health>0.f) Marker(Arena->GetActorTransform().InverseTransformPosition(Enemy->GetActorLocation()),FLinearColor(.95f,.2f,.15f),4.f);
