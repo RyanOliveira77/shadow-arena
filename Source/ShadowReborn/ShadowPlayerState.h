@@ -14,6 +14,7 @@ public:
     bool IsReady() const { return bReady; }
     void SelectLobbyClass(int32 Index);
     void ToggleReady();
+    void ResetLobbyReady();
 private:
     UPROPERTY(Replicated)
     EShadowHeroClass SelectedClass=EShadowHeroClass::Knight;
