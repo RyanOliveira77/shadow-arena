@@ -1,5 +1,13 @@
 # Shadow Reborn
 
+## Documentação vigente — comece aqui
+- [Documento mestre de design e arquitetura](docs/PROJECT_BIBLE.md)
+- [Estado, validação e próxima etapa](docs/PROJECT_STATUS.md)
+- [Histórico consolidado](docs/CHANGELOG.md)
+- [Regras de continuidade para agentes e desenvolvedores](AGENTS.md)
+
+Os guias antigos e o resumo histórico abaixo contêm valores de versões anteriores; não substituir as regras vigentes por eles. PC Windows 64 bits exclusivamente. Sem vigor, nível 20, mapa ~8 km², zona por etapas de 5 minutos.
+
 Projeto independente de jogo de ação medieval em terceira pessoa, inspirado na experiência de Shadow Arena. Não afiliado à Pearl Abyss.
 
 ## Objetivo

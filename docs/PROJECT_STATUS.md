@@ -1,0 +1,36 @@
+# Estado atual e retomada
+09/12/2026 — v0.3.2, baseline b72490c72f75dafdbf584787e6d83b77bd745964.
+| Área | Evidência |
+|---|---|
+| Win64 UE 5.8 e quatro testes v0.2.4 | aprovados no PC do proprietário antes das alterações v0.3.x |
+| API local | mensagem de inicialização 127.0.0.1:8765 confirmada; login/testes Python não confirmados |
+| v0.3.0–0.3.2 | código no GitHub, compilação e gameplay pendentes |
+| Tela verde | arqueiro relatado, lutador cenário estranho, mago normal, cavaleiro aparentemente normal; mitigação v0.3.1 sem confirmação |
+| Vigor | v0.3.2 remove custos legados e espera de 2s; confirmação local pendente |
+| Inventário mouse | código implementado; foco, cursor, cliques e resolução pendentes |
+| LAN/dedicado/contas | experimental, não produção |
+
+## Retomar no Windows
+Fechar Unreal. Pasta local D:\Jogos\ShadowReborn; engine padrão C:\Users\raito\Epic Games\UE_5.8.
+```powershell
+cd D:\Jogos\ShadowReborn
+git status
+git pull --ff-only origin main
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Validate-Windows.ps1
+```
+Se configurações locais impedirem pull, preserve com git stash push -m "Backup configuracoes locais" antes de atualizar; revise diff antes de reaplicar (não git reset --hard, não stash pop às cegas). Conferir git stash list. Script exige Zone, Progression, Loot, RoomCode, CombatFreedom, InventoryLayout; logs Saved/Validation/<data>/. SDK Win64 válido é relevante; SDKs de outras plataformas não são necessários. Enviar primeiro erro e log. Aviso include order UE5.6 não bloqueou compilação anterior.
+Abrir Invoke-Item .\ShadowReborn.uproject, salvar/configurar mapa Basic local com piso/PlayerStart e ShadowGameMode (mapa .umap não está no Git); jogar Standalone. Backend em terminal separado: python backend/server.py; teste: python -m unittest discover -s backend -p "test_*.py" -v. Health Invoke-RestMethod http://127.0.0.1:8765/health. Não usar senhas reais.
+
+## Validação prioritária
+- [ ] Build atual e todos os testes nomeados.
+- [ ] Todas as cinco classes, spawn, câmera perto de paredes/árvores, tela verde; screenshot e Saved/Logs se persistir.
+- [ ] Corrida, guarda e ataques repetidos sem energia; esquiva consecutiva sem espera extra; Q/E/F/R com recargas; colisão e vulnerabilidade.
+- [ ] Zona em etapas, sem HP perdido pela zona; dentro/borda 100%, fora redução. Mapa, desempenho FPS e bots.
+- [ ] Nível 20, atributos, troca sem cura, crítico, soltar/recoletar sem reroll, mochila cheia, inventário mouse/teclado.
+- [ ] Treino, partida completa, morte/espectador, vitória, revanche e perfil offline.
+- [ ] Python, F8 cadastro/login/perfil/logout, servidor desligado, token expirado.
+- [ ] LAN 2 instâncias, código/descoberta, loot, combate, desconexão, 3 rodadas; depois dedicado PIE e build Server.
+- [ ] Verificar pacote Windows (ainda não produzido).
+
+## Próxima etapa
+v0.3.3: feedback de dano e críticos, efeitos visuais leves de acerto e habilidades, sem mudar custos/níveis/zonas. Antes de declarar estável, obter build e playtest. Depois balanceamento e UI/arte; rede pública somente após segurança e testes. Atualizar este arquivo e CHANGELOG em cada mudança.

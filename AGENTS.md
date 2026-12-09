@@ -1,0 +1,10 @@
+# Shadow Reborn — continuidade
+Antes de alterar o jogo, leia docs/PROJECT_BIBLE.md, docs/PROJECT_STATUS.md e docs/CHANGELOG.md. Confira HEAD e código real. Documentos anteriores são históricos; não reintroduza decisões substituídas.
+- PC Windows 64 bits, teclado e mouse, UE 5.8 C++, DX11 leve. Sem mobile/consoles.
+- Battle Royale medieval PvPvE original, inspirado em Shadow Arena, sem copiar recursos proprietários.
+- SEM vigor/stamina/mana como custo de ataque, guarda, corrida ou esquiva. Sem cooldown extra de esquiva: repetir após terminar o movimento. Q/E/F/R mantêm recargas.
+- Nível 20 por partida, vida/dano crescentes, inventário com escolha por atributos (crítico, armadura, redução, HP, ataque).
+- Mapa de aproximadamente 8 km² de área, zona fecha em etapas de 5 minutos. Dentro/borda: ataque normal; fora: somente redução do dano causado, nunca HP. Não cobrir visão com efeito verde.
+- Esquivas diferentes por classe; animação e visual originais/licenciados, priorizar desempenho RX 550 4 GB.
+- Preservar autoridade do servidor; nunca expor backend local, senhas/tokens ou SQLite; ranking depende de identidade e resultado verificados.
+A cada mudança: verificar código e dependências, preservar alterações locais, atualizar documentação vigente e testes, criar commits claros sem force push. Distinguir implementado, compilado, testado. Não marcar como validado sem evidência. Priorizar regressões antes das etapas futuras. Não versionar Saved/Binaries/Intermediate, banco ou segredos. Esta referência versionada não garante que um agente futuro a leia automaticamente.

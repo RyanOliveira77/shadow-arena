@@ -1,0 +1,15 @@
+# Histórico consolidado
+Versões descrevem entregas de código; testes só quando explicitamente confirmados. Histórico original preservado em commits e docs anteriores.
+- v0.0.x: UE5 C++, personagem articulado, câmera, ataque/combos/guarda/esquiva, alvo de treino, arena procedural, zona, loot e baú lendário, mapa 480×480m, PvE comum/elite/chefe, cinco classes.
+- v0.1.x inicial: progressão 1–10 (histórica), bots BR, último sobrevivente, menu/lobby, baús comuns/raros e GameState.
+- v0.1.4–0.1.9: LAN IP, classe/pronto, combate replicado, PvPvE, bots, revanche, código de sala, descoberta UDP.
+- v0.2.0: validação Windows, testes de regras, falhas de rede.
+- v0.2.1: target dedicado e ciclo automático.
+- v0.2.2: perfil offline e esquema SQLite.
+- v0.2.3: API local Python, autenticação, sessões e migrações.
+- v0.2.4: tela F8/HTTP; correções UE5.8 InputKey e GetNumPlayers; compilação e 4 testes aprovados pelo proprietário após corrigir arredondamento da zona. Backend iniciou localmente.
+- Ajustes visuais: terreno terroso, luz neutra, câmera, TAA, fog desativada; zona só reduz dano causado fora, sem penalidade residual.
+- v0.3.0: nível 20, atributos aleatórios, mochila, remoção inicial de vigor, esquivas por classe, modelos 3D/preview, arena ~8 km², etapas 5 min (ce2f8e872c2d97c84e94cf0dc8996a23bde673ae).
+- v0.3.1: mitigação de câmera/spawn/tela verde, 256 pisos, movimento de esquiva/investida com sweep, poses por classe, braseiros (2a40f0f902e3fde30a748eeabb3b65997fd4294a).
+- v0.3.2: eliminação de custos legados e cooldown extra de esquiva, janelas de proteção, inventário mouse (a64d6c58519c8bc2a8c3b66f11c89f7a1afb5444); seis testes obrigatórios (b72490c72f75dafdbf584787e6d83b77bd745964). Build/playtest atual pendente.
+- Documentação consolidada: AGENTS.md, PROJECT_BIBLE, PROJECT_STATUS e este histórico; documentos antigos mantidos como referência histórica.
