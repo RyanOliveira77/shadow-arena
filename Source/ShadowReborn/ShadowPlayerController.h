@@ -23,6 +23,12 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual bool InputKey(const FInputKeyParams& Params) override;
+    bool IsAccountMenuOpen() const { return bAccountMenuOpen; }
+    bool IsRegisterMode() const { return bRegisterMode; }
+    int32 GetAccountField() const { return AccountField; }
+    const FString& GetAccountUsername() const { return AccountUsername; }
+    const FString& GetAccountDisplayName() const { return AccountDisplayName; }
+    int32 GetAccountPasswordLength() const { return AccountPassword.Len(); }
     void StartRoomSearch();
     void StopRoomSearch();
     const TArray<FShadowLanRoom>& GetDiscoveredRooms() const { return Rooms; }
@@ -50,6 +56,14 @@ public:
     void ServerRequestRematch();
     void LeaveNetworkLobby();
 private:
+    bool bAccountMenuOpen=false;
+    bool bRegisterMode=false;
+    bool bAccountShift=false;
+    int32 AccountField=0;
+    FString AccountUsername,AccountPassword,AccountDisplayName;
+    bool IsMainMenuOpen() const;
+    bool HandleAccountKey(const FInputKeyParams& Params);
+    void CloseAccountMenu();
     bool CanChangeNetworkLobby();
     void HostWithCode(const FString& Code);
     void JoinWithCode(const FString& Address,const FString& Code);
