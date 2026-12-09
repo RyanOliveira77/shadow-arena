@@ -31,7 +31,9 @@ void AShadowHUD::DrawHUD()
             DrawText(FString::Printf(TEXT("Vencedor: %s"),MatchData->WinnerName.IsEmpty()?TEXT("Nenhum"):*MatchData->WinnerName),
                 FLinearColor::White,W*.29f,H*.43f);
             DrawText(FString::Printf(TEXT("Suas eliminacoes: %d"),Hero->Eliminations),FLinearColor::White,W*.29f,H*.51f);
-            DrawText(TEXT("[ESC] Sair da sala"),Gold,W*.29f,H*.62f);
+            DrawText(GetWorld()->GetNetMode()==NM_ListenServer?TEXT("[ENTER] Retornar todos ao lobby"):TEXT("Aguarde o anfitriao iniciar a revanche."),
+                Gold,W*.29f,H*.62f);
+            DrawText(TEXT("[ESC] Sair da sala"),FLinearColor::White,W*.29f,H*.70f);
             return;
         }
         DrawText(FString::Printf(TEXT("LAN PvPvE | Vivos: %d/%d | Eliminacoes: %d"),MatchData->AliveCompetitors,MatchData->StartingCompetitors,Hero->Eliminations),
@@ -156,7 +158,8 @@ void AShadowHUD::DrawHUD()
         DrawText(GetWorld()->GetNetMode()==NM_ListenServer?TEXT("Anfitriao: setas esquerda/direita mudam a meta"):
             TEXT("O anfitriao escolhe a quantidade de competidores"),FLinearColor::White,28,320,nullptr,.85f);
         DrawText(TEXT("Minimo 2 humanos; todos prontos iniciam."),FLinearColor::White,28,342,nullptr,.85f);
-        DrawText(TEXT("Sala por IP, sem senha ou matchmaking."),FLinearColor::White,28,364,nullptr,.85f);
+        DrawText(MatchData && MatchData->bRoomProtected?TEXT("Sala com codigo de acesso | LAN"):TEXT("Sala aberta por IP | LAN"),
+            FLinearColor::White,28,364,nullptr,.85f);
         return;
     }
     if (MatchMode && MatchMode->GetMenuScreen()!=EShadowMenuScreen::Match)
@@ -207,8 +210,10 @@ void AShadowHUD::DrawHUD()
             DrawText(TEXT("[ENTER] Hospedar sala por IP"),FLinearColor::White,Left,H*.36f);
             DrawText(TEXT("Para entrar: console (~) -> ShadowJoin IP:7777"),FLinearColor::White,Left,H*.45f);
             DrawText(TEXT("2 a 8 humanos; ate 40 competidores com bots."),Muted,Left,H*.54f);
-            DrawText(TEXT("PvPvE experimental, sem senha ou matchmaking."),Muted,Left,H*.63f);
-            DrawText(TEXT("[ESC] Voltar"),Gold,Left,H*.80f);
+            DrawText(TEXT("Console: ShadowHostProtected CODIGO"),Muted,Left,H*.62f);
+            DrawText(TEXT("ShadowJoinProtected IP:7777 CODIGO"),Muted,Left,H*.69f);
+            DrawText(TEXT("Codigo LAN simples; nao use senha pessoal."),Muted,Left,H*.76f);
+            DrawText(TEXT("[ESC] Voltar"),Gold,Left,H*.87f);
         }
         else if (Screen==EShadowMenuScreen::Controls)
         {
