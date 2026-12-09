@@ -367,3 +367,10 @@ void AShadowArena::UpdateZoneRing()
         else ZoneRing->UpdateInstanceTransform(I,T,false,I==Segments-1,true);
     }
 }
+
+void AShadowArena::ResetMatchClock()
+{
+    if (!HasAuthority() || !GetWorld()) return;
+    MatchStartTime=GetWorld()->GetTimeSeconds();
+    UpdateZoneRing();
+}
