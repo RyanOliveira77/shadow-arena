@@ -21,6 +21,8 @@ struct FShadowMatchSnapshot
     UPROPERTY(BlueprintReadOnly, Category="Match")
     bool bNetworkLobby=false;
     UPROPERTY(BlueprintReadOnly, Category="Match")
+    bool bRoomProtected=false;
+    UPROPERTY(BlueprintReadOnly, Category="Match")
     bool bArenaReady=false;
     UPROPERTY(BlueprintReadOnly, Category="Match")
     int32 StartingCompetitors=0;
