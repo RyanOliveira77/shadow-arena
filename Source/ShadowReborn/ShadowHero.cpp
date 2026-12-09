@@ -846,12 +846,13 @@ void AShadowHero::DropEquipment()
 AShadowLegendaryChest* AShadowHero::FindNearbyChest() const
 {
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
-    if (!Mode || !Mode->IsMatchInputAllowed()) return nullptr;
+    const AShadowGameState* State=GetWorld()->GetGameState<AShadowGameState>();
+    if (Mode ? !Mode->IsMatchInputAllowed() : (!State || State->GetSnapshot().Phase!=EShadowMatchPhase::Active)) return nullptr;
     AShadowLegendaryChest* Best=nullptr;
     float BestDistance=FMath::Square(250.f);
     for (TActorIterator<AShadowLegendaryChest> It(GetWorld());It;++It)
     {
-        if (!Mode->IsRegisteredChest(*It) || !It->CanInteract(this)) continue;
+        if ((Mode && !Mode->IsRegisteredChest(*It)) || !It->CanInteract(this)) continue;
         const float D=FVector::DistSquared(GetActorLocation(),It->GetActorLocation()+FVector(0,0,45));
         if (D<=BestDistance) { BestDistance=D; Best=*It; }
     }
