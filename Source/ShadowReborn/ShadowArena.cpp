@@ -1,4 +1,5 @@
 #include "ShadowArena.h"
+#include "ShadowGameState.h"
 #include "Components/SceneComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -17,6 +18,9 @@
 
 AShadowArena::AShadowArena()
 {
+    bReplicates=true;
+    bAlwaysRelevant=true;
+    SetReplicateMovement(true);
     PrimaryActorTick.bCanEverTick = true;
     PrimaryActorTick.TickInterval = .25f;
     ArenaRoot = CreateDefaultSubobject<USceneComponent>(TEXT("ArenaRoot"));
@@ -328,6 +332,9 @@ float AShadowArena::OutsideDamageAtTime(float Seconds)
 
 float AShadowArena::GetMatchSeconds() const
 {
+    if (GetNetMode()==NM_Client)
+        if (const AShadowGameState* State=GetWorld()->GetGameState<AShadowGameState>())
+            return State->GetSnapshot().MatchSeconds;
     return bBuilt && GetWorld() ? FMath::Max(0.f,GetWorld()->GetTimeSeconds()-MatchStartTime) : 0.f;
 }
 
