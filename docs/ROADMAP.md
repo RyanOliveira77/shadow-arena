@@ -112,3 +112,9 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [ ] Compilar v0.2.1, validar PIE dedicado e regressao offline/LAN.
 - [ ] Build com engine adequada, cook de mapa e teste do executavel dedicado.
 - [ ] Contas, autenticacao e matchmaking apos validacao; nao expor servidor publicamente.
+
+## v0.2.2
+- [x] Perfil local e estatisticas offline persistentes (codigo).
+- [x] Esquema SQLite de desenvolvimento e inicializador.
+- [ ] Compilar e testar perfil; executar inicializador e testar constraints.
+- [ ] Autenticacao real e API autorizada de resultados; matchmaking apenas apos validacao.
