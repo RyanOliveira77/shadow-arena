@@ -113,6 +113,7 @@ void AShadowGameMode::StartArena()
         }
     }
     SpawnLegendaryChest();
+    SpawnCompetitors(Hero);
 }
 
 float AShadowGameMode::GetOutgoingDamageMultiplier(const FVector& Position) const
@@ -158,4 +159,65 @@ void AShadowGameMode::SpawnLegendaryChest()
         }
     }
     UE_LOG(LogTemp,Warning,TEXT("Legendary chest: no valid spawn site in this arena."));
+}
+
+void AShadowGameMode::SpawnCompetitors(AShadowHero* Player)
+{
+    if (!HasAuthority() || !IsValid(ActiveArena) || !IsValid(Player) || Competitors.Num()>0) return;
+    Competitors.Add(Player);
+    // Open main and secondary roads; test the floor and capsule before every spawn.
+    TArray<FVector> Sites;
+    for (float D : {-21000.f,-17000.f,-13000.f,-9000.f,-5000.f,5000.f,9000.f,13000.f,17000.f,21000.f})
+    {
+        Sites.Add(FVector(D,0,0));
+        Sites.Add(FVector(0,D,0));
+        Sites.Add(FVector(D,12000,0));
+        Sites.Add(FVector(D,-12000,0));
+        Sites.Add(FVector(12000,D,0));
+        Sites.Add(FVector(-12000,D,0));
+    }
+    for (int32 I=Sites.Num()-1;I>0;--I) Sites.Swap(I,FMath::RandRange(0,I));
+    for (const FVector& Site : Sites)
+    {
+        if (Competitors.Num()-1>=FMath::Clamp(BotCount,0,39)) break;
+        const FVector P=ActiveArena->GetActorTransform().TransformPosition(Site);
+        FHitResult Floor;
+        FCollisionQueryParams Query;
+        if (!GetWorld()->LineTraceSingleByChannel(Floor,P+FVector(0,0,130),P-FVector(0,0,100),ECC_Visibility,Query)) continue;
+        if (Floor.ImpactNormal.Z<.9f || FMath::Abs(Floor.ImpactPoint.Z-P.Z)>15.f) continue;
+        const FVector Spawn=Floor.ImpactPoint+FVector(0,0,100);
+        if (GetWorld()->OverlapBlockingTestByProfile(Spawn,FQuat::Identity,TEXT("Pawn"),FCollisionShape::MakeCapsule(42.f,96.f),Query)) continue;
+        bool bCrowded=false;
+        for (const auto& Other : Competitors)
+            if (IsValid(Other.Get()) && FVector::DistSquared2D(Spawn,Other->GetActorLocation())<FMath::Square(1000.f)) { bCrowded=true; break; }
+        if (bCrowded) continue;
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
+        if (AShadowHero* Bot=GetWorld()->SpawnActor<AShadowHero>(AShadowHero::StaticClass(),Spawn,FRotator::ZeroRotator,Params))
+        {
+            Bot->InitializeBot(static_cast<EShadowHeroClass>(FMath::RandRange(0,4)),Competitors.Num());
+            Competitors.Add(Bot);
+        }
+    }
+    bBattleRoyaleActive=Competitors.Num()>1;
+}
+
+int32 AShadowGameMode::GetAliveCount() const
+{
+    int32 Count=0;
+    for (const auto& Hero : Competitors)
+        if (IsValid(Hero.Get()) && Hero->Health>0.f) ++Count;
+    return Count;
+}
+
+void AShadowGameMode::NotifyElimination()
+{
+    if (!HasAuthority() || !bBattleRoyaleActive || bMatchFinished || GetAliveCount()>1) return;
+    bMatchFinished=true;
+    for (const auto& Hero : Competitors)
+    {
+        if (!IsValid(Hero.Get())) continue;
+        if (Hero->Health>0.f) Winner=Hero;
+        Hero->StopForMatchEnd();
+    }
 }
