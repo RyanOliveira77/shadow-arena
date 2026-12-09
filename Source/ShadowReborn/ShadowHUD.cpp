@@ -3,6 +3,7 @@
 #include "ShadowLoot.h"
 #include "ShadowLegendaryChest.h"
 #include "ShadowGameMode.h"
+#include "ShadowGameState.h"
 #include "Engine/World.h"
 #include "ShadowArena.h"
 #include "ShadowTrainingTarget.h"
@@ -16,6 +17,8 @@ void AShadowHUD::DrawHUD()
     const AShadowHero* Hero = PlayerOwner ? Cast<AShadowHero>(PlayerOwner->GetPawn()) : nullptr;
     if (!Hero || !Canvas) return;
     const AShadowGameMode* MatchMode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    const AShadowGameState* PublicState=GetWorld()->GetGameState<AShadowGameState>();
+    const FShadowMatchSnapshot* MatchData=PublicState?&PublicState->GetSnapshot():nullptr;
     if (MatchMode && MatchMode->GetMenuScreen()!=EShadowMenuScreen::Match)
     {
         const auto Screen=MatchMode->GetMenuScreen();
@@ -87,7 +90,7 @@ void AShadowHUD::DrawHUD()
     if (MatchMode && MatchMode->IsBattleRoyale())
     {
         const float CX=Canvas->SizeX*.5f;
-        DrawText(FString::Printf(TEXT("Vivos: %d/%d | Eliminacoes: %d"),MatchMode->GetAliveCount(),MatchMode->GetStartingCount(),Hero->Eliminations),
+        DrawText(FString::Printf(TEXT("Vivos: %d/%d | Eliminacoes: %d"),MatchData && MatchData->bBattleRoyale?MatchData->AliveCompetitors:MatchMode->GetAliveCount(),MatchData && MatchData->bBattleRoyale?MatchData->StartingCompetitors:MatchMode->GetStartingCount(),Hero->Eliminations),
             FLinearColor::White,CX-130.f,24.f);
         if (MatchMode->IsMatchFinished())
         {
