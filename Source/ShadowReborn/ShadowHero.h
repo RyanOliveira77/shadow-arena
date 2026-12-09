@@ -143,6 +143,8 @@ private:
     float PendingSlow=0.f;
     bool bSingleTarget=false;
     void SelectClass(EShadowHeroClass NewClass);
+    void ApplyClassAppearance(EShadowHeroClass Appearance);
+    int32 LastLobbyAppearance=INDEX_NONE;
     void RequestLobbyClass(int32 Index);
     void MenuConfirm();
     void MenuBack();
