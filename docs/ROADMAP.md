@@ -125,3 +125,10 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [ ] Executar testes Python, compilacao UE e regressao multiplayer.
 - [ ] Integrar cliente HTTP, interface de cadastro/login e perfil autenticado na Unreal.
 - [ ] Autorizacao do servidor, identidade de producao e HTTPS antes de matchmaking publico.
+
+## v0.2.4
+- [x] Cliente HTTP/JSON e menu de cadastro/login/perfil por teclado (codigo).
+- [x] Sessao em memoria, logout e mensagens de erro.
+- [ ] Compilar e testar integracao Unreal/API, regressao offline/LAN.
+- [ ] Autorizacao de entrada e resultados de partidas pelo servidor, com identidades verificadas.
+- [ ] HTTPS e infraestrutura de producao antes de matchmaking publico.
