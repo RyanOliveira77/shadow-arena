@@ -1,6 +1,8 @@
 #include "ShadowTrainingTarget.h"
 #include "ShadowHero.h"
 #include "ShadowLoot.h"
+#include "ShadowProgression.h"
+#include "GameFramework/Controller.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -201,6 +203,9 @@ float AShadowTrainingTarget::TakeDamage(float DamageAmount, FDamageEvent const& 
         SetActorEnableCollision(false);
         RespawnAt=GetWorld()->GetTimeSeconds()+(bArenaMonster?60.f:3.f);
         AShadowLoot::SpawnMonsterDrop(GetWorld(),GetActorLocation()-FVector(0,0,55),static_cast<int32>(Rank));
+        AShadowHero* Killer=Cast<AShadowHero>(DamageCauser);
+        if (!Killer && EventInstigator) Killer=Cast<AShadowHero>(EventInstigator->GetPawn());
+        if (IsValid(Killer)) Killer->AwardExperience(ShadowProgression::KillXP(static_cast<int32>(Rank)));
         if (Rank!=EShadowMonsterRank::Common) SetActorTickEnabled(false);
     }
     Super::TakeDamage(Actual, DamageEvent, EventInstigator, DamageCauser);
