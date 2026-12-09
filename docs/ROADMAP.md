@@ -153,3 +153,8 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [x] Catálogo esquelético opcional, sincronização de clipes e fallback.
 - [ ] Build/nove testes e importação de um conjunto de arte autorizado.
 - [ ] AnimBlueprint, transições, sockets, retarget e materiais após teste.
+
+## v0.3.6
+- [x] Campos de acessórios e materiais, contrato AnimBP e matemática de transições.
+- [ ] Validar build e dez testes; obter/importar conjunto autorizado completo, configurar sockets/materiais/AnimBP, testar visual e FPS.
+- [ ] Após validação: retarget/IK e melhorias de conteúdo conforme playtest.

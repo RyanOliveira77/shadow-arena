@@ -1,10 +1,10 @@
 # Estado atual e retomada
-09/12/2026 — v0.3.5 (integração visual), baseline anterior b72490c72f75dafdbf584787e6d83b77bd745964; documentação consolidada em a1e25c3ef6b04fa2348ff0634c816f4ff9d079a7; ver HEAD para o novo código.
+09/12/2026 — v0.3.6 (encaixes e transições), baseline anterior b72490c72f75dafdbf584787e6d83b77bd745964; documentação consolidada em a1e25c3ef6b04fa2348ff0634c816f4ff9d079a7; ver HEAD para o novo código.
 | Área | Evidência |
 |---|---|
 | Win64 UE 5.8 e quatro testes v0.2.4 | aprovados no PC do proprietário antes das alterações v0.3.x |
 | API local | mensagem de inicialização 127.0.0.1:8765 confirmada; login/testes Python não confirmados |
-| v0.3.0–0.3.5 | código no GitHub, compilação e gameplay pendentes |
+| v0.3.0–0.3.6 | código no GitHub, compilação e gameplay pendentes |
 | Tela verde | arqueiro relatado, lutador cenário estranho, mago normal, cavaleiro aparentemente normal; mitigação v0.3.1 sem confirmação |
 | Vigor | v0.3.2 remove custos legados e espera de 2s; confirmação local pendente |
 | Inventário mouse | código implementado; foco, cursor, cliques e resolução pendentes |
@@ -18,7 +18,7 @@ git status
 git pull --ff-only origin main
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Validate-Windows.ps1
 ```
-Se configurações locais impedirem pull, preserve com git stash push -m "Backup configuracoes locais" antes de atualizar; revise diff antes de reaplicar (não git reset --hard, não stash pop às cegas). Conferir git stash list. Script exige Zone, Progression, Loot, RoomCode, CombatFreedom, InventoryLayout, Feedback, HitResolution, VisualTiming; logs Saved/Validation/<data>/. SDK Win64 válido é relevante; SDKs de outras plataformas não são necessários. Enviar primeiro erro e log. Aviso include order UE5.6 não bloqueou compilação anterior.
+Se configurações locais impedirem pull, preserve com git stash push -m "Backup configuracoes locais" antes de atualizar; revise diff antes de reaplicar (não git reset --hard, não stash pop às cegas). Conferir git stash list. Script exige Zone, Progression, Loot, RoomCode, CombatFreedom, InventoryLayout, Feedback, HitResolution, VisualTiming, VisualTransitions; logs Saved/Validation/<data>/. SDK Win64 válido é relevante; SDKs de outras plataformas não são necessários. Enviar primeiro erro e log. Aviso include order UE5.6 não bloqueou compilação anterior.
 Abrir Invoke-Item .\ShadowReborn.uproject, salvar/configurar mapa Basic local com piso/PlayerStart e ShadowGameMode (mapa .umap não está no Git); jogar Standalone. Backend em terminal separado: python backend/server.py; teste: python -m unittest discover -s backend -p "test_*.py" -v. Health Invoke-RestMethod http://127.0.0.1:8765/health. Não usar senhas reais.
 
 ## Validação prioritária
@@ -33,7 +33,7 @@ Abrir Invoke-Item .\ShadowReborn.uproject, salvar/configurar mapa Basic local co
 - [ ] Verificar pacote Windows (ainda não produzido).
 
 ## Próxima etapa — ponto de retomada
-v0.3.5 visual publicada em 34663f520394af75d07b3934d6e462bbf6444565 (checkpoint subsequente ajusta esquivas e docs). Primeiro validar compilação e nove testes no Windows, testar fallback sem assets, depois importar conjunto autorizado de uma classe e configurar catálogo conforme [HERO_VISUALS.md](HERO_VISUALS.md). A expansão anterior de classes/itens não foi publicada; cinco classes continuam. Último checkpoint: [sessão 2026-12-09-03](sessions/2026-12-09-03.md). Consultar [bugs](BUGS_AND_SOLUTIONS.md) e [guia](PROJECT_GUIDE.md).
+v0.3.6 publicada em b06ca475c3f82f749f72f2773aa981bccf938567. Validar compilação e dez testes no Windows; conferir fallback sem assets. Importar um conjunto original/licenciado, configurar catálogo, sockets, materiais e Animation Blueprint conforme [HERO_VISUALS.md](HERO_VISUALS.md). Nenhum asset real novo disponível; cinco classes permanecem. Antes de avançar em mudanças de combate, confirmar build e playtest. Último checkpoint: [sessão 2026-12-09-04](sessions/2026-12-09-04.md). Consultar [bugs](BUGS_AND_SOLUTIONS.md) e [guia](PROJECT_GUIDE.md).
 
 ## Integração Unreal MCP
 Guia original e setup local adicionados. ModelContextProtocol e AllToolsets opcionais, somente Editor. Conexão, disponibilidade dos plugins e testes visuais MCP pendentes no PC; nenhuma alteração de gameplay. Ver [setup](UNREAL_MCP_SETUP.md).
@@ -46,3 +46,6 @@ ZIPs analisados; ferramenta própria de preparação de catálogo e importação
 
 ## v0.3.5 — visual
 Catálogo opcional por classe, sincronização dos clipes com estado e tempos existentes, fallback procedural e proteção de câmera. Sem assets 3D novos, AnimBlueprint ou montages; build/testes pendentes. Versão 0.3.5 corresponde à integração visual, não à tentativa anterior de expansão de conteúdo.
+
+## v0.3.6 — aparência
+Dois acessórios opcionais presos aos ossos/sockets das mãos, material override por slot, interface AnimInstance para dois Sequence Evaluators e blend com tempos de combate existentes, fase de locomoção acumulada. Sem ABP/mesh/arma/material real incluído. Fallback procedural e Single Node preservados. Testes novos escritos, ainda não executados; configuração e renderização dependem do Editor.

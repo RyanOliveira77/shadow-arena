@@ -16,6 +16,7 @@ Status: confirmado resolvido = evidência de teste; mitigado/pendente = alteraç
 | SR-010 | Build/gameplay v0.3.x não confirmados | Aberto — prioridade |
 | SR-011 | Ferramentas externas sem assets autorizados incluídos | Aberto |
 | SR-012 | Catálogo esquelético depende de recursos e teste Editor | Aberto |
+| SR-013 | Encaixes e blend dependem de configuração de assets/AnimBP | Aberto |
 
 ## Registro inicial — 09/12/2026
 ### SR-001 — UE 5.8
@@ -50,3 +51,6 @@ ZIPs não contêm modelos/animações do jogo. Licença não comercial do extrac
 
 ### SR-012 — Visual esquelético
 A v0.3.5 possui caminho opcional de mesh e clipes; conteúdo real ausente. Não há evidência de regressão resolvida de câmera nem de melhora gráfica em runtime. Testar fallback e perfil completo, escala, skeleton incompatível, colisão, impactos e esquiva direcional consecutiva. Nove testes de regras previstos, não executados.
+
+### SR-013 — sockets, materiais e blend
+v0.3.6 adiciona campos e lógica cosmética, sem conteúdo real. Socket/offset inválido oculta acessório; slot inexistente gera aviso; instância incompatível usa Single Node. Um grafo AnimBP mal configurado pode produzir pose inválida e transições interrompidas podem apresentar salto. Desativar BlendAnimClass para diagnóstico. Nenhum novo bug reproduzido nem resolvido em execução; testar no Editor e LAN. Dez testes previstos.
