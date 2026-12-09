@@ -84,3 +84,26 @@ void AShadowLoot::SpawnRandomDrop(UWorld* World,const FVector& Position)
     if (AShadowLoot* Item=World->SpawnActor<AShadowLoot>(AShadowLoot::StaticClass(),Position,FRotator::ZeroRotator,Params))
         Item->InitializeLoot(Type,RollTier(FMath::FRand()));
 }
+
+int32 AShadowLoot::RollMonsterTier(int32 MonsterRank,float Roll)
+{
+    if (MonsterRank>=2) return Roll<.90f ? 4 : 5;
+    if (MonsterRank==1) return Roll<.75f ? 3 : Roll<.97f ? 4 : 5;
+    return RollTier(Roll);
+}
+
+void AShadowLoot::SpawnMonsterDrop(UWorld* World,const FVector& Position,int32 MonsterRank)
+{
+    if (!World || World->GetNetMode()==NM_Client) return;
+    if (MonsterRank<=0) { SpawnRandomDrop(World,Position); return; }
+    const int32 Count=MonsterRank>=2 ? 2 : 1;
+    for (int32 I=0;I<Count;++I)
+    {
+        const EShadowLootKind Type=FMath::RandBool()?EShadowLootKind::Weapon:EShadowLootKind::Armor;
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        const FVector Offset(0.f,Count==2 ? (I==0?-45.f:45.f) : 0.f,0.f);
+        if (AShadowLoot* Item=World->SpawnActor<AShadowLoot>(AShadowLoot::StaticClass(),Position+Offset,FRotator::ZeroRotator,Params))
+            Item->InitializeLoot(Type,RollMonsterTier(MonsterRank,FMath::FRand()));
+    }
+}
