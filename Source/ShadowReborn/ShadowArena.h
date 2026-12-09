@@ -39,6 +39,10 @@ protected:
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UInstancedStaticMeshComponent> Ground;
     UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UInstancedStaticMeshComponent> TerrainDetail;
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UInstancedStaticMeshComponent> FoliageAccent;
+    UPROPERTY(VisibleAnywhere)
     TObjectPtr<UInstancedStaticMeshComponent> Stone;
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UInstancedStaticMeshComponent> Wood;
