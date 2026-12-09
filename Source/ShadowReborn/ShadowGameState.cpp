@@ -35,6 +35,7 @@ void AShadowGameState::RefreshFromAuthority()
     Next.Phase=Mode->IsMatchFinished()?EShadowMatchPhase::Finished:
         Mode->HasMatchStarted()?EShadowMatchPhase::Active:EShadowMatchPhase::Waiting;
     Next.bBattleRoyale=Mode->IsBattleRoyale();
+    Next.bNetworkLobby=Mode->IsNetworkLobby();
     Next.StartingCompetitors=Mode->GetStartingCount();
     Next.AliveCompetitors=Mode->GetAliveCount();
     Next.CommonChests=Mode->GetChestCount(1);
