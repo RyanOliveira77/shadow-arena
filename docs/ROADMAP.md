@@ -79,3 +79,9 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [ ] Compilacao e teste de disputa de loot, IA, morte/respawn e modo offline.
 - [ ] Bots autoritativos em partidas LAN e ajuste do total de competidores.
 - [ ] Fluxo de retorno ao lobby, senha e matchmaking.
+
+## v0.1.7
+- [x] Bots autoritativos LAN, metas de preenchimento, prioridade humana, vitoria e espectador incluindo IA.
+- [ ] Compilar e testar v0.1.7 com 2 clientes e meta 10; aumentar carga gradualmente.
+- [ ] Retorno coletivo ao lobby e revanche; senha para sala e tratamento de falhas de conexao.
+- [ ] Matchmaking e ranking somente apos validacao da rede e do fluxo completo.
