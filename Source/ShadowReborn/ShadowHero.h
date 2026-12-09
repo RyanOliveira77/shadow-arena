@@ -10,6 +10,7 @@ class UStaticMeshComponent;
 class UInputComponent;
 class USceneComponent;
 class UDamageType;
+class AShadowLoot;
 
 UCLASS()
 class SHADOWREBORN_API AShadowHero : public ACharacter
@@ -39,6 +40,17 @@ public:
     bool IsInFog() const { return bInFog; }
     UFUNCTION(BlueprintPure, Category="Combat|Fog")
     float GetFogDebuffRemaining() const;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Loot")
+    int32 WeaponTier = 0;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Loot")
+    int32 ArmorTier = 0;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Loot")
+    int32 PotionCount = 0;
+    static constexpr int32 MaxPotions = 3;
+    float GetPotionCooldown() const;
+    bool CanReceiveLoot(const AShadowLoot* Item) const;
+    AShadowLoot* FindNearbyLoot() const;
 
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
@@ -87,6 +99,9 @@ private:
     bool bInFog = false;
     void UpdateFogDebuff();
     void ClearFogDebuff();
+    float NextPotionAt = 0.f;
+    void CollectLoot();
+    void DrinkPotion();
     float GaitPhase = 0.f;
     float HurtUntil = 0.f;
     int32 AttackStyle = 0; // 0..2 combo, 3..6 skills
