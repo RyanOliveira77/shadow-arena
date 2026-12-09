@@ -1,4 +1,4 @@
-# Playtest — 0.0.9
+# Playtest — 0.0.10
 
 ## Requisitos
 - Unreal Engine 5.8 (versao instalada pelo desenvolvedor).
@@ -121,3 +121,13 @@ Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguic
 - [ ] Testar stun, slow, resistencia de elite e imunidade de chefe. Repetir stun antes da janela de imunidade acabar.
 - [ ] Conferir poções limitadas ao HP maximo de cada classe e debuff de nevoa combinado com passiva e equipamento.
 - [ ] Conferir que T reinicia treino sem trocar classe. Nenhum teste realizado na engine ainda.
+
+## Testes de progressao v0.0.10
+- [ ] Comecar nivel 1, Q/E/F rank 1, R bloqueado e zero XP/pontos.
+- [ ] Matar um comum: 60 XP, nivel 2, um ponto. Elite: 180 XP; chefe: 400 XP; apenas golpe fatal concede XP, sem duplicacao por morte.
+- [ ] Verificar sobra de XP e varios niveis em uma recompensa; teto de nivel 10, 1620 XP acumulados.
+- [ ] Teclas 2/3/4/5 melhoram Q/E/F/R. Rank maximo 3; Q/E/F rank 2 no nivel 2, rank 3 no nivel 5; R ranks 1/2/3 nos niveis 4/7/10.
+- [ ] Validar que R bloqueado nao gasta vigor nem inicia cooldown, e que melhoria custa um ponto sem reiniciar recarga atual.
+- [ ] Conferir HP +5% base por nivel, ataque basico +3% base por nivel; habilidade +10% dano e -5% recarga por rank adicional. Controle e custos inalterados.
+- [ ] Confirmar multiplicador da nevoa aplicado depois de rank/arma/passiva e debuff residual de 15 s.
+- [ ] T apos derrota no treino reinicia progressao sem trocar classe ou ressurgir bau/chefes. Nova partida reinicia tudo.
