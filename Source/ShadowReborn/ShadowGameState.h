@@ -25,6 +25,12 @@ struct FShadowMatchSnapshot
     UPROPERTY(BlueprintReadOnly, Category="Match")
     int32 StartingCompetitors=0;
     UPROPERTY(BlueprintReadOnly, Category="Match")
+    int32 NetworkFillTarget=10;
+    UPROPERTY(BlueprintReadOnly, Category="Match")
+    int32 StartingBots=0;
+    UPROPERTY(BlueprintReadOnly, Category="Match")
+    int32 AliveBots=0;
+    UPROPERTY(BlueprintReadOnly, Category="Match")
     int32 AliveCompetitors=0;
     UPROPERTY(BlueprintReadOnly, Category="Match")
     int32 CommonChests=0;
