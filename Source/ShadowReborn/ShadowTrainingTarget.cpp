@@ -27,6 +27,7 @@ AShadowTrainingTarget::AShadowTrainingTarget()
     SetRootComponent(Capsule);
     Capsule->InitCapsuleSize(38.f, 96.f);
     Capsule->SetCollisionProfileName(TEXT("Pawn"));
+    Capsule->SetCollisionResponseToChannel(ECC_Camera,ECR_Ignore);
     Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
     Body->SetupAttachment(Capsule);
     Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);

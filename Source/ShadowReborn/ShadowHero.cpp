@@ -33,6 +33,7 @@ AShadowHero::AShadowHero()
     SetReplicateMovement(true);
     SpawnCollisionHandlingMethod=ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
     GetCapsuleComponent()->InitCapsuleSize(42.f, 96.f);
+    GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera,ECR_Ignore);
     bUseControllerRotationPitch = false;
     bUseControllerRotationYaw = false;
     bUseControllerRotationRoll = false;
@@ -52,11 +53,14 @@ AShadowHero::AShadowHero()
     CameraBoom->SocketOffset = FVector(0.f, 50.f, 75.f);
     CameraBoom->bUsePawnControlRotation = true;
     CameraBoom->bDoCollisionTest = true;
+    CameraBoom->ProbeSize=15.f;
+    CameraBoom->ProbeChannel=ECC_Camera;
 
     FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
     FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
     FollowCamera->bUsePawnControlRotation = false;
     FollowCamera->FieldOfView = 90.f;
+    FollowCamera->PostProcessBlendWeight=0.f;
 
     // Rig articulado com formas da engine, sem assets externos.
     VisualRoot = CreateDefaultSubobject<USceneComponent>(TEXT("VisualRoot"));
@@ -224,7 +228,7 @@ void AShadowHero::StopSprint() { if (ForwardCombatAction(8)) return; bSprinting 
 
 void AShadowHero::RefreshSpeed()
 {
-    GetCharacterMovement()->bOrientRotationToMovement = !bGuarding;
+    GetCharacterMovement()->bOrientRotationToMovement = !bGuarding && !bAttacking && CombatClock()>=DodgeEnds;
     GetCharacterMovement()->MaxWalkSpeed = bGuarding ? WalkSpeed*0.48f :
         (bSprinting ? SprintSpeed : WalkSpeed);
     if (GetWorld() && CombatClock()<SlowedUntil) GetCharacterMovement()->MaxWalkSpeed *= .65f;
@@ -280,7 +284,9 @@ void AShadowHero::Dodge()
     DodgeEnds=Now+DodgeDuration();
     NextDodgeAt=Now+2.f;
     GetCharacterMovement()->StopMovementImmediately();
-    LaunchCharacter(Direction*ClassData().DodgeSpeed,true,false);
+    DodgeDirection=Direction.GetSafeNormal2D();
+    DodgeTravel=0.f;
+    RefreshSpeed();
 }
 
 void AShadowHero::BasicAttack()
@@ -327,12 +333,6 @@ void AShadowHero::UseSkill(int32 Index)
     PendingStun=Skill.Stun;
     PendingSlow=Skill.Slow;
     bSingleTarget=Skill.bSingleTarget;
-    if (Index==1 && (HeroClass==EShadowHeroClass::Knight || HeroClass==EShadowHeroClass::Assassin))
-    {
-        FaceCamera();
-        FHitResult Block;
-        AddActorWorldOffset(GetActorForwardVector()*90.f,true,&Block);
-    }
     BeginAttack(Skill.Damage*ShadowProgression::SkillDamageMultiplier(SkillRanks[Index]),Skill.Reach,Skill.Radius,Skill.Windup,Skill.Duration);
 }
 
@@ -341,6 +341,8 @@ void AShadowHero::BeginAttack(float Damage,float Reach,float Radius,float Windup
     FaceCamera();
     if (Controller) NetworkAttackAim=Controller->GetControlRotation().Vector().GetSafeNormal();
     GetCharacterMovement()->StopMovementImmediately();
+    AttackDirection=GetActorForwardVector().GetSafeNormal2D();
+    AttackTravel=0.f;
     AttackStart = GetWorld()->GetTimeSeconds();
     HitAt = AttackStart + Windup;
     AttackEnds = AttackStart + Duration;
@@ -420,6 +422,7 @@ void AShadowHero::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     UpdateClassPreview();
+    UpdateCameraVisibility();
     const float Now = GetWorld()->GetTimeSeconds();
     if (GetNetMode()!=NM_Standalone)
     {
@@ -453,6 +456,7 @@ void AShadowHero::Tick(float DeltaSeconds)
     if (Mode && Mode->IsMatchFinished()) { UpdatePrototypePose(DeltaSeconds,Now); return; }
     RefreshSpeed();
     if (Health <= 0.f) { UpdatePrototypePose(DeltaSeconds,Now); return; }
+    UpdateCombatTravel(Now);
     UpdateFogDebuff();
     if (bIsBot) TickBot(DeltaSeconds,Now);
     if (bGuarding) FaceCamera();
@@ -534,64 +538,123 @@ void AShadowHero::ResetTraining()
     HurtUntil=0.f;
     ComboStep=0;
     ComboExpires=AttackStart=HitAt=AttackEnds=DodgeEnds=NextDodgeAt=0.f;
+    DodgeDirection=FVector::ZeroVector;
+    DodgeTravel=AttackTravel=0.f;
     for (float& Time : NextSkill) Time=0.f;
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     RefreshSpeed();
 }
 
-void AShadowHero::UpdatePrototypePose(float DeltaSeconds, float Now)
+void AShadowHero::UpdatePrototypePose(float DeltaSeconds,float Now)
 {
-    const float Speed = GetVelocity().Size2D();
-    const float Weight = FMath::Clamp(Speed/WalkSpeed,0.f,1.f);
-    GaitPhase = FMath::Fmod(GaitPhase+DeltaSeconds*(Speed/55.f),2.f*PI);
-    const float Stride = FMath::Sin(GaitPhase)*34.f*Weight;
-    FRotator Torso(0,0,0), ArmR(-12.f-Stride*.65f,0,0), ArmL(-12.f+Stride*.65f,0,0);
-    FRotator LegR(Stride,0,0), LegL(-Stride,0,0), Weapon(0,0,0);
-    FVector RootOffset(0,0,FMath::Abs(FMath::Sin(GaitPhase))*2.5f*Weight);
-    if (Health <= 0.f)
+    const float Speed=GetVelocity().Size2D();
+    const float Weight=FMath::Clamp(Speed/FMath::Max(1.f,WalkSpeed),0.f,1.25f);
+    GaitPhase=FMath::Fmod(GaitPhase+DeltaSeconds*(Speed/55.f),2.f*PI);
+    const float Stride=FMath::Sin(GaitPhase)*38.f*Weight;
+    const float Idle=FMath::Sin(Now*2.3f)*1.6f;
+    FRotator Torso(Weight*8.f,0,Stride*.06f),ArmR(-12.f-Stride*.7f,0,8),ArmL(-12.f+Stride*.7f,0,-8);
+    FRotator LegR(Stride,0,0),LegL(-Stride,0,0),Weapon(0,0,0);
+    FVector RootOffset(0,0,Idle+FMath::Abs(FMath::Sin(GaitPhase))*3.f*Weight);
+    const auto Smooth=[](float V){ V=FMath::Clamp(V,0.f,1.f); return V*V*(3.f-2.f*V); };
+    const bool bDodge=Health>0.f && Now<DodgeEnds;
+    const bool bRoll=bDodge && (HeroClass==EShadowHeroClass::Knight || HeroClass==EShadowHeroClass::Fighter);
+    if (Health<=0.f)
     {
-        Torso = FRotator(-85,0,0); RootOffset.Z=-62.f;
+        Torso=FRotator(-85,0,0); RootOffset.Z=-62.f;
         ArmR=ArmL=LegR=LegL=FRotator::ZeroRotator;
     }
-    else if (Now < DodgeEnds)
+    else if (bDodge)
     {
-        const float Phase=FMath::Clamp(1.f-(DodgeEnds-Now)/DodgeDuration(),0.f,1.f);
-        if (HeroClass==EShadowHeroClass::Knight || HeroClass==EShadowHeroClass::Fighter)
+        const float P=FMath::Clamp(1.f-(DodgeEnds-Now)/DodgeDuration(),0.f,1.f);
+        const float Crouch=FMath::Sin(P*PI);
+        if (bRoll)
         {
-            Torso=FRotator(-360.f*Phase,0,0);
-            RootOffset.Z=-45.f*FMath::Sin(Phase*PI);
-            LegR=LegL=FRotator(-65,0,0);
-            ArmR=ArmL=FRotator(75,0,0);
+            Torso=FRotator(-360.f*Smooth(P),0,0);
+            RootOffset.Z=-46.f*Crouch;
+            ArmR=ArmL=FRotator(75.f*Crouch,0,0);
+            LegR=LegL=FRotator(-85.f*Crouch,0,0);
         }
         else
         {
-            Torso=FRotator(HeroClass==EShadowHeroClass::Assassin?35.f:-20.f,0,0);
-            RootOffset.Z=-12.f*FMath::Sin(Phase*PI);
-            LegR=FRotator(-35,0,0); LegL=FRotator(40,0,0);
-            ArmR=ArmL=FRotator(-25,0,0);
+            const float Side=static_cast<float>(FVector::DotProduct(DodgeDirection,GetActorRightVector()));
+            Torso=FRotator((HeroClass==EShadowHeroClass::Assassin?43.f:-19.f)*Crouch,0,Side*24.f*Crouch);
+            RootOffset.Z=-15.f*Crouch;
+            LegR=FRotator(-48.f*Crouch,0,Side*20.f);
+            LegL=FRotator(38.f*Crouch,0,Side*20.f);
+            ArmR=FRotator(-38.f*Crouch,0,15);
+            ArmL=FRotator(22.f*Crouch,0,-15);
         }
     }
     else if (bAttacking)
     {
-        const float Wind = FMath::Clamp((Now-AttackStart)/FMath::Max(.01f,HitAt-AttackStart),0.f,1.f);
-        const float Recovery = FMath::Clamp((Now-HitAt)/FMath::Max(.01f,AttackEnds-HitAt),0.f,1.f);
-        const float Stroke = Now < HitAt ? FMath::Lerp(-1.f,0.65f,Wind) : FMath::Lerp(.65f,0.f,Recovery);
-        const float Direction = AttackStyle == 1 ? -1.f : 1.f;
-        LegR=FRotator(-14,0,0); LegL=FRotator(14,0,0);
-        Torso=FRotator(0,Stroke*25.f*Direction,0);
-        if (AttackStyle == 5) { ArmL=FRotator(65.f*FMath::Sin(Wind*PI*.5f)*(1.f-Recovery),0,0); Torso.Pitch=12.f; }
-        else if (AttackStyle == 4) { ArmR=FRotator(75.f*FMath::Sin(Wind*PI*.5f)*(1.f-Recovery),0,0); Torso.Pitch=12.f; }
-        else if (AttackStyle == 6) { ArmR=FRotator(FMath::Lerp(-100.f,65.f,Wind)*(1.f-Recovery),0,0); Weapon.Pitch=-35.f; }
-        else { ArmR=FRotator(55,Stroke*75.f*Direction,0); Weapon.Yaw=Stroke*55.f*Direction; }
+        const float Wind=FMath::Clamp((Now-AttackStart)/FMath::Max(.01f,HitAt-AttackStart),0.f,1.f);
+        const float Recover=Smooth((Now-HitAt)/FMath::Max(.01f,AttackEnds-HitAt));
+        const float Prepare=Now<HitAt?Smooth(Wind/.62f)*(1.f-Smooth((Wind-.62f)/.38f)):0.f;
+        const float Impact=Now<HitAt?Smooth((Wind-.62f)/.38f):1.f-Recover;
+        const float Side=AttackStyle==1?-1.f:1.f;
+        const bool bSkill=AttackStyle>=3;
+        const bool bHeavy=AttackStyle==2 || AttackStyle==6;
+        const float Force=bHeavy?1.25f:1.f;
+        LegR=FRotator(-22.f*(Prepare+Impact),0,0);
+        LegL=FRotator(18.f*(Prepare+Impact),0,0);
+        RootOffset.Z=-9.f*(Prepare+Impact);
+        RootOffset.X=10.f*Impact;
+        if (HeroClass==EShadowHeroClass::Archer)
+        {
+            Torso=FRotator(-5.f*Prepare,25.f*Prepare,0);
+            ArmR=FRotator(55.f, -42.f*Prepare+15.f*Impact,12.f);
+            ArmL=FRotator(70.f-12.f*Impact,32.f*Prepare, -14.f);
+            Weapon=FRotator(0,-12.f*Prepare,0);
+        }
+        else if (HeroClass==EShadowHeroClass::Mage)
+        {
+            Torso=FRotator(-15.f*Prepare+18.f*Impact,16.f*Side*Impact,0);
+            ArmR=FRotator(-70.f*Prepare+85.f*Impact,30.f*Side*Impact,0);
+            ArmL=FRotator(30.f+50.f*Prepare-35.f*Impact,-20.f,0);
+            Weapon=FRotator(-30.f*Impact,0,0);
+        }
+        else if (HeroClass==EShadowHeroClass::Fighter)
+        {
+            Torso=FRotator(15.f*Impact,Side*(-38.f*Prepare+44.f*Impact),0);
+            ArmR=FRotator(25.f+75.f*Impact*Force, -25.f*Prepare+18.f*Impact,8);
+            ArmL=FRotator(65.f*Prepare+25.f,-15.f,-8);
+            if (AttackStyle==4) { LegR=FRotator(-85.f*Impact,0,0); Torso.Roll=25.f*Impact; }
+            else if (AttackStyle==5) ArmR=FRotator(-30.f*Prepare+115.f*Impact,0,0);
+            else if (AttackStyle==6) { ArmL=ArmR; Torso.Pitch=35.f*Impact; }
+        }
+        else
+        {
+            Torso=FRotator(-9.f*Prepare+22.f*Impact,Side*(-35.f*Prepare+46.f*Impact)*Force,0);
+            ArmR=FRotator(25.f+45.f*Impact,Side*(-100.f*Prepare+78.f*Impact),12.f);
+            ArmL=FRotator(25.f+30.f*Prepare,-20.f,-10);
+            Weapon=FRotator(-24.f*Impact,Side*48.f*Impact,0);
+            if (AttackStyle==4)
+            {
+                Torso=FRotator(32.f*Impact,0,0);
+                ArmR=FRotator(15.f+85.f*Impact,0,0);
+                LegR=FRotator(-45.f*Impact,0,0); LegL=FRotator(35.f*Impact,0,0);
+            }
+            else if (AttackStyle==5 && HeroClass==EShadowHeroClass::Knight)
+            {
+                ArmL=FRotator(20.f+95.f*Impact,0,0); ArmR=FRotator(30.f,0,0);
+            }
+            else if (bHeavy || bSkill)
+                ArmR.Pitch=-105.f*Prepare+100.f*Impact;
+        }
     }
-    else if (bGuarding) { ArmL=FRotator(70,0,0); ArmR=FRotator(20,0,0); Torso.Pitch=8.f; }
-    else if (GetCharacterMovement()->IsFalling()) { LegR=FRotator(-35,0,0); LegL=FRotator(25,0,0); ArmR=ArmL=FRotator(-25,0,0); }
-    if (Health > 0.f && Now < HurtUntil) Torso.Pitch-=18.f*(HurtUntil-Now)/.16f;
-    const float Blend = bAttacking ? 35.f : 14.f;
-    auto Pose = [DeltaSeconds,Blend](USceneComponent* Part, FRotator Target)
+    else if (bGuarding)
+    {
+        ArmL=FRotator(72,0,-12); ArmR=FRotator(28,0,10); Torso.Pitch=12.f; RootOffset.Z=-5.f;
+    }
+    else if (GetCharacterMovement()->IsFalling())
+    {
+        LegR=FRotator(-35,0,0); LegL=FRotator(25,0,0); ArmR=ArmL=FRotator(-25,0,0);
+    }
+    if (Health>0.f && Now<HurtUntil && !bDodge) Torso.Pitch-=18.f*(HurtUntil-Now)/.16f;
+    const float Blend=bAttacking||bDodge?40.f:14.f;
+    auto Pose=[DeltaSeconds,Blend](USceneComponent* Part,FRotator Target)
     { Part->SetRelativeRotation(FMath::RInterpTo(Part->GetRelativeRotation(),Target,DeltaSeconds,Blend)); };
-    if (Health>0.f && Now<DodgeEnds && (HeroClass==EShadowHeroClass::Knight || HeroClass==EShadowHeroClass::Fighter)) VisualRoot->SetRelativeRotation(Torso);
-    else Pose(VisualRoot,Torso);
+    if (bRoll) VisualRoot->SetRelativeRotation(Torso); else Pose(VisualRoot,Torso);
     Pose(RightArm,ArmR); Pose(LeftArm,ArmL); Pose(RightLeg,LegR); Pose(LeftLeg,LegL); Pose(WeaponPivot,Weapon);
     VisualRoot->SetRelativeLocation(FMath::VInterpTo(VisualRoot->GetRelativeLocation(),RootOffset,DeltaSeconds,Blend));
 }
@@ -789,6 +852,7 @@ void AShadowHero::SelectClass(EShadowHeroClass NewClass)
     SprintSpeed=Data.Sprint;
     bClassSelected=true;
     ApplyClassAppearance(HeroClass);
+    if (IsLocallyControlled()) ResetGameplayCamera();
     RefreshSpeed();
     if (!bIsBot && GetNetMode()==NM_Standalone)
         if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->BeginSelectedMatch();
@@ -878,6 +942,7 @@ FString AShadowHero::GetCompetitorName() const
 void AShadowHero::StopForMatchEnd()
 {
     bAttacking=bHitPending=bComboQueued=bSprinting=bGuarding=false;
+    DodgeDirection=FVector::ZeroVector;
     bBotMove=false;
     GetCharacterMovement()->StopMovementImmediately();
     GetCharacterMovement()->DisableMovement();
@@ -1005,6 +1070,7 @@ void AShadowHero::ApplyClassAppearance(EShadowHeroClass Appearance)
     const bool Knight=Appearance==EShadowHeroClass::Knight, Fighter=Appearance==EShadowHeroClass::Fighter,
         Assassin=Appearance==EShadowHeroClass::Assassin, Mage=Appearance==EShadowHeroClass::Mage, Archer=Appearance==EShadowHeroClass::Archer;
     Shield->SetVisibility(Knight);
+    Head->SetVisibility(!Knight && !Assassin && !Mage && !Archer);
     Sword->SetVisibility(!Fighter && !Archer);
     Sword->SetRelativeScale3D(Mage?FVector(1.45,.06,.06):Assassin?FVector(.48,.09,.05):FVector(1.02,.12,.055));
     Sword->SetRelativeLocation(FVector(Assassin?25.f:53.f,0,0));
@@ -1051,20 +1117,80 @@ void AShadowHero::UpdateClassPreview()
         {
             CameraBoom->bUsePawnControlRotation=false;
             CameraBoom->SetRelativeRotation(FRotator(-5,165,0));
-            CameraBoom->TargetArmLength=275.f;
+            CameraBoom->TargetArmLength=300.f;
             CameraBoom->SocketOffset=FVector(0,0,0);
             FollowCamera->FieldOfView=50.f;
             bClassPreview=true;
         }
     }
-    else if (bClassPreview)
+    else if (bClassPreview) ResetGameplayCamera();
+}
+
+void AShadowHero::ResetGameplayCamera()
+{
+    if (!CameraBoom || !FollowCamera || !IsLocallyControlled()) return;
+    CameraBoom->SetRelativeLocation(FVector(0,0,55));
+    CameraBoom->SetRelativeRotation(FRotator::ZeroRotator);
+    CameraBoom->bUsePawnControlRotation=true;
+    CameraBoom->TargetArmLength=435.f;
+    CameraBoom->SocketOffset=FVector(0,45,65);
+    CameraBoom->bDoCollisionTest=true;
+    FollowCamera->FieldOfView=90.f;
+    FollowCamera->PostProcessBlendWeight=0.f;
+    bClassPreview=false;
+}
+
+void AShadowHero::UpdateCameraVisibility()
+{
+    if (!IsLocallyControlled() || !FollowCamera) return;
+    // Never allow the local cape, hood or armor to fill the camera when the
+    // spring arm retracts against a wall. Other players still see the model.
+    const double Distance=FVector::DistSquared(FollowCamera->GetComponentLocation(),GetActorLocation());
+    const bool bHide=!bClassPreview && bClassSelected && Distance<FMath::Square(bOwnerCameraHidden?155.0:125.0);
+    if (bHide==bOwnerCameraHidden) return;
+    bOwnerCameraHidden=bHide;
+    TArray<UStaticMeshComponent*> Parts;
+    GetComponents<UStaticMeshComponent>(Parts);
+    for (UStaticMeshComponent* Part : Parts)
+        if (Part) Part->SetOwnerNoSee(bHide);
+}
+
+bool AShadowHero::MoveCombatStep(const FVector& Direction,float Distance)
+{
+    if (!HasAuthority() || Distance<=0.f || Direction.IsNearlyZero()) return false;
+    const FVector Goal=GetActorLocation()+Direction*Distance;
+    FCollisionQueryParams Query;
+    Query.AddIgnoredActor(this);
+    FHitResult Floor;
+    const float HalfHeight=GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    if (!GetWorld()->LineTraceSingleByChannel(Floor,Goal+FVector(0,0,15),Goal-FVector(0,0,HalfHeight+45.f),ECC_Visibility,Query)
+        || Floor.ImpactNormal.Z<.65f || FMath::Abs(Floor.ImpactPoint.Z+HalfHeight-Goal.Z)>40.f) return false;
+    FHitResult Block;
+    AddActorWorldOffset(Direction*Distance,true,&Block);
+    return !Block.bBlockingHit;
+}
+
+void AShadowHero::UpdateCombatTravel(float Now)
+{
+    if (!HasAuthority() || Health<=0.f || IsStunned()) { DodgeDirection=FVector::ZeroVector; return; }
+    if (!DodgeDirection.IsNearlyZero())
     {
-        CameraBoom->SetRelativeRotation(FRotator::ZeroRotator);
-        CameraBoom->bUsePawnControlRotation=true;
-        CameraBoom->TargetArmLength=390.f;
-        CameraBoom->SocketOffset=FVector(0,50,75);
-        FollowCamera->FieldOfView=90.f;
-        bClassPreview=false;
+        const float Phase=FMath::Clamp(1.f-(DodgeEnds-Now)/DodgeDuration(),0.f,1.f);
+        const float Length=HeroClass==EShadowHeroClass::Knight?260.f:HeroClass==EShadowHeroClass::Fighter?285.f:
+            HeroClass==EShadowHeroClass::Assassin?340.f:240.f;
+        const float Target=Length*Phase*Phase*(3.f-2.f*Phase);
+        const bool bBlocked=Target>DodgeTravel && !MoveCombatStep(DodgeDirection,Target-DodgeTravel);
+        DodgeTravel=Target;
+        if (bBlocked || Phase>=1.f) DodgeDirection=FVector::ZeroVector;
+    }
+    if (bAttacking && !ClassData().bRanged && bHitPending)
+    {
+        const float P=FMath::Clamp((Now-AttackStart)/FMath::Max(.01f,HitAt-AttackStart),0.f,1.f);
+        const bool bCharge=AttackStyle==4 && (HeroClass==EShadowHeroClass::Knight || HeroClass==EShadowHeroClass::Assassin);
+        const float Length=bCharge?(HeroClass==EShadowHeroClass::Assassin?220.f:180.f):(AttackStyle<3?30.f:0.f);
+        const float Target=Length*P*P*(3.f-2.f*P);
+        if (Target>AttackTravel && !MoveCombatStep(AttackDirection,Target-AttackTravel)) AttackTravel=Length;
+        else AttackTravel=FMath::Max(AttackTravel,Target);
     }
 }
 
@@ -1156,5 +1282,6 @@ void AShadowHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
     DOREPLIFETIME(AShadowHero,HitAt);
     DOREPLIFETIME(AShadowHero,AttackEnds);
     DOREPLIFETIME(AShadowHero,DodgeEnds);
+    DOREPLIFETIME(AShadowHero,DodgeDirection);
     DOREPLIFETIME(AShadowHero,NextSkill);
 }

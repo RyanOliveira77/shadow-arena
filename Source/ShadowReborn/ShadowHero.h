@@ -98,6 +98,7 @@ public:
     void StartNetworkClass(EShadowHeroClass NewClass);
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     void StopForMatchEnd();
+    void ResetGameplayCamera();
 
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
@@ -166,6 +167,15 @@ private:
     int32 LastLobbyAppearance=INDEX_NONE;
     bool bClassPreview=false;
     void UpdateClassPreview();
+    void UpdateCameraVisibility();
+    bool bOwnerCameraHidden=false;
+    UPROPERTY(Replicated)
+    FVector DodgeDirection=FVector::ZeroVector;
+    float DodgeTravel=0.f;
+    float AttackTravel=0.f;
+    FVector AttackDirection=FVector::ZeroVector;
+    void UpdateCombatTravel(float Now);
+    bool MoveCombatStep(const FVector& Direction,float Distance);
     void RequestLobbyClass(int32 Index);
     void MenuConfirm();
     void MenuBack();

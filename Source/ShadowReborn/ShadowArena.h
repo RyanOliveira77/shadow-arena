@@ -5,6 +5,7 @@
 
 class USceneComponent;
 class UInstancedStaticMeshComponent;
+class UPointLightComponent;
 
 UCLASS()
 class SHADOWREBORN_API AShadowArena : public AActor
@@ -72,6 +73,9 @@ private:
     bool bBuilt = false;
     float MatchStartTime = 0.f;
     float LastRingRadius=-1.f;
+    TArray<TWeakObjectPtr<UPointLightComponent>> BrazierLights;
+    TArray<FTransform> EmberBaseTransforms;
+    void UpdateSceneryAnimation();
     void BuildExpandedDistricts();
     void UpdateZoneRing();
     void AddBlock(UInstancedStaticMeshComponent* Mesh, FVector Position, FVector Size, FRotator Rotation = FRotator::ZeroRotator);

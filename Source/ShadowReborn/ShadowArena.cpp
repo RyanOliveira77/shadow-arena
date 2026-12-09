@@ -20,7 +20,7 @@ AShadowArena::AShadowArena()
     bAlwaysRelevant=true;
     SetReplicateMovement(true);
     PrimaryActorTick.bCanEverTick = true;
-    PrimaryActorTick.TickInterval = .25f;
+    PrimaryActorTick.TickInterval = .10f;
     ArenaRoot = CreateDefaultSubobject<USceneComponent>(TEXT("ArenaRoot"));
     SetRootComponent(ArenaRoot);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -82,17 +82,23 @@ void AShadowArena::BuildArena()
     bBuilt=true;
     MatchStartTime=GetWorld()->GetTimeSeconds();
     // Muted earth, not a saturated green plane.
-    ColorMesh(Ground,FLinearColor(.24f,.20f,.16f));
+    ColorMesh(Ground,FLinearColor(.29f,.245f,.19f));
     ColorMesh(TerrainDetail,FLinearColor(.27f,.235f,.19f));
-    ColorMesh(FoliageAccent,FLinearColor(.16f,.21f,.105f));
-    ColorMesh(Stone,FLinearColor(.35f,.34f,.32f));
+    ColorMesh(FoliageAccent,FLinearColor(.21f,.25f,.13f));
+    ColorMesh(Stone,FLinearColor(.39f,.37f,.34f));
     ColorMesh(Wood,FLinearColor(.24f,.145f,.085f));
     ColorMesh(Leaves,FLinearColor(.10f,.145f,.085f));
     ColorMesh(Roof,FLinearColor(.33f,.15f,.10f));
     ColorMesh(Path,FLinearColor(.42f,.36f,.28f));
     ColorMesh(Rock,FLinearColor(.23f,.25f,.24f));
     ColorMesh(Ember,FLinearColor(1.f,.28f,.025f));
-    AddBlock(Ground,FVector(0,0,-80),FVector(MapSize,MapSize,160));
+    // Separate manageable ground tiles instead of one extremely scaled mesh.
+    constexpr int32 Tiles=16;
+    constexpr float TileSize=MapSize/Tiles;
+    for (int32 X=0;X<Tiles;++X)
+        for (int32 Y=0;Y<Tiles;++Y)
+            AddBlock(Ground,FVector(-HalfMapSize+TileSize*(X+.5f),-HalfMapSize+TileSize*(Y+.5f),-80),
+                FVector(TileSize,TileSize,160));
     // Sparse, deterministic earth variations; no collision or gameplay changes.
     FRandomStream TerrainRandom(WorldSeed+71);
     for (int32 I=0;I<110;++I)
@@ -118,6 +124,12 @@ void AShadowArena::BuildArena()
     BuildOuterDistricts();
     BuildExpandedDistricts();
     BuildLighting();
+    if (GetNetMode()!=NM_DedicatedServer)
+        for (int32 I=0;I<Ember->GetInstanceCount();++I)
+        {
+            FTransform T;
+            if (Ember->GetInstanceTransform(I,T,false)) EmberBaseTransforms.Add(T);
+        }
     ColorMesh(ZoneRing,FLinearColor(.85f,.52f,.15f));
     UpdateZoneRing();
 }
@@ -213,8 +225,10 @@ void AShadowArena::BuildForest()
             if (FMath::Abs(PX)<550.f || (FMath::Abs(PX+1750.f)<400.f && FMath::Abs(PY-3000.f)<400.f)) continue;
             const float H=R.FRandRange(380,650);
             AddBlock(Wood,FVector(PX,PY,H*.5f),FVector(65,65,H));
+            AddBlock(Wood,FVector(PX+22,PY,H*.65f),FVector(36,36,H*.36f),FRotator(25,0,0));
             AddBlock(Leaves,FVector(PX,PY,H*.78f),FVector(300,300,H*.72f));
             AddBlock((X+Y)%3==0?FoliageAccent.Get():Leaves.Get(),FVector(PX,PY,H*1.12f),FVector(215,215,H*.60f));
+            if ((X+Y)%4==0) AddBlock(FoliageAccent,FVector(PX+145,PY-110,38),FVector(125,115,75));
         }
     // Campos ao sul (-X), com pedras esparsas nas laterais.
     for (int32 I=0;I<12;++I)
@@ -339,6 +353,7 @@ void AShadowArena::BuildLighting()
                 C->SetAttenuationRadius(650.f);
                 C->SetLightColor(FLinearColor(1.f,.38f,.12f));
                 C->SetCastShadows(false);
+                BrazierLights.Add(C);
             }
 }
 
@@ -432,7 +447,25 @@ float AShadowArena::GetOutgoingDamageMultiplier(const FVector& Position) const
 void AShadowArena::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (bBuilt) UpdateZoneRing();
+    if (bBuilt) { UpdateZoneRing(); UpdateSceneryAnimation(); }
+}
+
+void AShadowArena::UpdateSceneryAnimation()
+{
+    if (GetNetMode()==NM_DedicatedServer || !GetWorld()) return;
+    const float T=GetWorld()->GetTimeSeconds();
+    for (int32 I=0;I<BrazierLights.Num();++I)
+        if (UPointLightComponent* Light=BrazierLights[I].Get())
+            Light->SetIntensity(1100.f*(1.f+.12f*FMath::Sin(T*6.f+I)+.06f*FMath::Sin(T*11.f+I*2.f)));
+    for (int32 I=0;I<EmberBaseTransforms.Num();++I)
+    {
+        FTransform Pose=EmberBaseTransforms[I];
+        const float Pulse=1.f+.13f*FMath::Sin(T*7.f+I*2.f);
+        FVector Scale=Pose.GetScale3D();
+        Scale.Z*=Pulse;
+        Pose.SetScale3D(Scale);
+        Ember->UpdateInstanceTransform(I,Pose,false,I==EmberBaseTransforms.Num()-1,true);
+    }
 }
 
 void AShadowArena::UpdateZoneRing()

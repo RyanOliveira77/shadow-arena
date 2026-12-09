@@ -118,12 +118,36 @@ void AShadowGameMode::StartArena()
     if (!Arena) { SpawnTrainingTarget(); return; }
     Arena->BuildArena();
     ActiveArena=Arena;
+    FVector SafeSpawn=FVector::ZeroVector;
+    bool bFound=false;
+    const FVector Desired=Arena->GetPlayerSpawn();
+    FCollisionQueryParams Query;
+    Query.AddIgnoredActor(Hero);
+    for (const FVector& Offset : {FVector::ZeroVector,FVector(-300,0,0),FVector(0,350,0),FVector(0,-350,0),FVector(-700,0,0)})
+    {
+        const FVector Candidate=Desired+Offset;
+        FHitResult Floor;
+        if (!GetWorld()->LineTraceSingleByChannel(Floor,Candidate+FVector(0,0,150),Candidate-FVector(0,0,180),ECC_Visibility,Query)) continue;
+        if (Floor.GetActor()!=Arena || Floor.ImpactNormal.Z<.85f) continue;
+        const FVector Spawn=Floor.ImpactPoint+FVector(0,0,Hero->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()+4.f);
+        if (GetWorld()->OverlapBlockingTestByProfile(Spawn,FQuat::Identity,TEXT("Pawn"),FCollisionShape::MakeCapsule(42.f,96.f),Query)) continue;
+        SafeSpawn=Spawn; bFound=true; break;
+    }
+    if (!bFound)
+    {
+        UE_LOG(LogTemp,Error,TEXT("Shadow arena: no safe initial spawn; returning to lobby."));
+        ReloadMenu(true);
+        return;
+    }
     Arena->ResetMatchClock();
     Hero->GetCharacterMovement()->StopMovementImmediately();
-    Hero->SetActorLocation(Arena->GetPlayerSpawn(),false,nullptr,ETeleportType::TeleportPhysics);
-    Hero->SetActorRotation(Arena->GetActorRotation());
+    Hero->SetActorLocationAndRotation(SafeSpawn,Arena->GetActorRotation(),false,nullptr,ETeleportType::TeleportPhysics);
+    Hero->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+    Hero->ResetGameplayCamera();
     if (AController* Controller=Hero->GetController())
         Controller->SetControlRotation(FRotator(-8,Arena->GetActorRotation().Yaw,0));
+    if (APlayerController* PC=Cast<APlayerController>(Hero->GetController())) PC->SetViewTarget(Hero);
+    UE_LOG(LogTemp,Log,TEXT("Shadow spawn: class=%d location=%s zoneRadius=%.0f"),static_cast<int32>(Hero->HeroClass),*SafeSpawn.ToCompactString(),Arena->GetSafeRadius());
 
     SpawnArenaMonsters();
     SpawnLegendaryChest();
@@ -515,6 +539,7 @@ void AShadowGameMode::TryStartNetworkMatch()
         const FRotator Facing(0,(ActiveArena->GetActorLocation()-ValidSpawns[I]).Rotation().Yaw,0);
         Hero->SetActorLocationAndRotation(ValidSpawns[I],Facing,false,nullptr,ETeleportType::TeleportPhysics);
         if (AController* PC=Hero->GetController()) PC->SetControlRotation(Facing);
+        Hero->ResetGameplayCamera();
         Competitors.Add(Hero);
         Hero->ForceNetUpdate();
     }
