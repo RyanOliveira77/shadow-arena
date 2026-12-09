@@ -5,6 +5,7 @@
 #include "ShadowGameMode.h"
 #include "ShadowGameState.h"
 #include "ShadowPlayerState.h"
+#include "ShadowPlayerController.h"
 #include "Engine/World.h"
 #include "ShadowArena.h"
 #include "ShadowTrainingTarget.h"
@@ -206,14 +207,35 @@ void AShadowHUD::DrawHUD()
         }
         else if (Screen==EShadowMenuScreen::Online)
         {
-            DrawText(TEXT("SALA PRIVADA LAN - EXPERIMENTAL"),Gold,Left,H*.25f);
-            DrawText(TEXT("[ENTER] Hospedar sala por IP"),FLinearColor::White,Left,H*.36f);
-            DrawText(TEXT("Para entrar: console (~) -> ShadowJoin IP:7777"),FLinearColor::White,Left,H*.45f);
-            DrawText(TEXT("2 a 8 humanos; ate 40 competidores com bots."),Muted,Left,H*.54f);
-            DrawText(TEXT("Console: ShadowHostProtected CODIGO"),Muted,Left,H*.62f);
-            DrawText(TEXT("ShadowJoinProtected IP:7777 CODIGO"),Muted,Left,H*.69f);
-            DrawText(TEXT("Codigo LAN simples; nao use senha pessoal."),Muted,Left,H*.76f);
-            DrawText(TEXT("[ESC] Voltar"),Gold,Left,H*.87f);
+            const AShadowPlayerController* PC=Cast<AShadowPlayerController>(PlayerOwner);
+            DrawText(TEXT("SALAS LAN"),Gold,Left,H*.19f,nullptr,1.3f);
+            DrawText(TEXT("[H] Criar sala aberta   [P] Criar sala com codigo   [R] Atualizar"),FLinearColor::White,Left,H*.27f);
+            if (PC)
+            {
+                DrawText(PC->GetRoomBrowserStatus(),Muted,Left,H*.33f);
+                const auto& Rooms=PC->GetDiscoveredRooms();
+                const int32 Selected=PC->GetSelectedRoomIndex();
+                const int32 First=FMath::Max(0,Selected-5);
+                for (int32 I=First;I<Rooms.Num() && I<First+6;++I)
+                {
+                    const auto& Room=Rooms[I];
+                    const float Y=H*(.40f+(I-First)*.055f);
+                    if (I==Selected) DrawRect(FLinearColor(.24f,.18f,.08f,.9f),Left-8,Y-4,Canvas->SizeX*.82f,H*.05f);
+                    const FString Fill=Room.FillTarget==0?TEXT("Somente humanos"):FString::Printf(TEXT("Meta %d"),Room.FillTarget);
+                    DrawText(FString::Printf(TEXT("%s %s | %d/8 humanos | %s | %s"),I==Selected?TEXT(">"):TEXT(" "),
+                        *Room.Address,Room.Humans,*Fill,Room.bProtected?TEXT("CODIGO"):TEXT("ABERTA")),I==Selected?Gold:FLinearColor::White,Left,Y);
+                }
+                if (PC->GetCodeEntry()!=EShadowCodeEntry::None)
+                {
+                    DrawRect(FLinearColor(.025f,.025f,.045f,.98f),Left,H*.39f,Canvas->SizeX*.82f,H*.36f);
+                    DrawText(PC->GetCodeEntry()==EShadowCodeEntry::Host?TEXT("CRIAR CODIGO DE ACESSO"):TEXT("DIGITE O CODIGO DA SALA"),Gold,Left+18,H*.43f);
+                    DrawText(FString::ChrN(PC->GetCodeLength(),TEXT('*')),FLinearColor::White,Left+18,H*.50f,nullptr,1.25f);
+                    DrawText(TEXT("6-32 caracteres | Shift para maiusculas | Backspace apaga"),Muted,Left+18,H*.59f);
+                    DrawText(TEXT("[ENTER] Confirmar   [ESC] Cancelar"),Gold,Left+18,H*.66f);
+                }
+            }
+            DrawText(TEXT("Setas cima/baixo: selecionar | ENTER: entrar | ESC: voltar"),Gold,Left,H*.80f);
+            DrawText(TEXT("Busca local experimental; conexao direta por IP continua disponivel."),Muted,Left,H*.87f);
         }
         else if (Screen==EShadowMenuScreen::Controls)
         {
