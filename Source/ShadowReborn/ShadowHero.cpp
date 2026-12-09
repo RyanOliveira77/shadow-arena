@@ -151,6 +151,12 @@ void AShadowHero::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction(TEXT("UpgradeE"), IE_Pressed, this, &AShadowHero::UpgradeE);
     Input->BindAction(TEXT("UpgradeF"), IE_Pressed, this, &AShadowHero::UpgradeF);
     Input->BindAction(TEXT("UpgradeR"), IE_Pressed, this, &AShadowHero::UpgradeR);
+    Input->BindAction(TEXT("MenuConfirm"), IE_Pressed, this, &AShadowHero::MenuConfirm).bExecuteWhenPaused=true;
+    Input->BindAction(TEXT("MenuBack"), IE_Pressed, this, &AShadowHero::MenuBack).bExecuteWhenPaused=true;
+    Input->BindAction(TEXT("MenuOnline"), IE_Pressed, this, &AShadowHero::MenuOnline);
+    Input->BindAction(TEXT("MenuControls"), IE_Pressed, this, &AShadowHero::MenuControls);
+    Input->BindAction(TEXT("MenuLessBots"), IE_Pressed, this, &AShadowHero::MenuLessBots);
+    Input->BindAction(TEXT("MenuMoreBots"), IE_Pressed, this, &AShadowHero::MenuMoreBots);
 }
 
 void AShadowHero::MoveForward(float Value)
@@ -174,7 +180,7 @@ void AShadowHero::MoveRight(float Value)
 bool AShadowHero::CanMove() const
 {
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
-    return (!Mode || !Mode->IsMatchFinished()) && bClassSelected && Health > 0.f && !IsStunned() && !bAttacking && GetWorld()->GetTimeSeconds() >= DodgeEnds;
+    return (!Mode || Mode->IsMatchInputAllowed()) && bClassSelected && Health > 0.f && !IsStunned() && !bAttacking && GetWorld()->GetTimeSeconds() >= DodgeEnds;
 }
 
 bool AShadowHero::CanAct() const
@@ -435,11 +441,10 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
 
 void AShadowHero::ResetTraining()
 {
-    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
     if (Mode && Mode->IsBattleRoyale())
     {
-        if (!bIsBot && Mode->IsMatchFinished())
-            UGameplayStatics::OpenLevel(this,FName(*UGameplayStatics::GetCurrentLevelName(this,true)));
+        if (!bIsBot && Mode->IsMatchFinished()) Mode->ReturnToLobby();
         return;
     }
     if (!bClassSelected || Health > 0.f) return;
@@ -614,11 +619,47 @@ void AShadowHero::DrinkPotion()
     NextPotionAt=GetWorld()->GetTimeSeconds()+8.f;
 }
 
-void AShadowHero::ChooseKnight(){ SelectClass(EShadowHeroClass::Knight); }
-void AShadowHero::ChooseFighter(){ SelectClass(EShadowHeroClass::Fighter); }
-void AShadowHero::ChooseAssassin(){ SelectClass(EShadowHeroClass::Assassin); }
-void AShadowHero::ChooseMage(){ SelectClass(EShadowHeroClass::Mage); }
-void AShadowHero::ChooseArcher(){ SelectClass(EShadowHeroClass::Archer); }
+void AShadowHero::ChooseKnight(){ RequestLobbyClass(0); }
+void AShadowHero::ChooseFighter(){ RequestLobbyClass(1); }
+void AShadowHero::ChooseAssassin(){ RequestLobbyClass(2); }
+void AShadowHero::ChooseMage(){ RequestLobbyClass(3); }
+void AShadowHero::ChooseArcher(){ RequestLobbyClass(4); }
+
+void AShadowHero::StartLocalClass(EShadowHeroClass NewClass)
+{
+    if (bIsBot) return;
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    if (Mode && Mode->GetMenuScreen()==EShadowMenuScreen::Lobby) SelectClass(NewClass);
+}
+
+void AShadowHero::RequestLobbyClass(int32 Index)
+{
+    if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->MenuChooseClass(Index);
+}
+void AShadowHero::MenuConfirm()
+{
+    if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->MenuConfirm();
+}
+void AShadowHero::MenuBack()
+{
+    if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->MenuBack();
+}
+void AShadowHero::MenuOnline()
+{
+    if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->MenuOnline();
+}
+void AShadowHero::MenuControls()
+{
+    if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->MenuControls();
+}
+void AShadowHero::MenuLessBots()
+{
+    if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->MenuChangeBots(-1);
+}
+void AShadowHero::MenuMoreBots()
+{
+    if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->MenuChangeBots(1);
+}
 
 void AShadowHero::SelectClass(EShadowHeroClass NewClass)
 {
