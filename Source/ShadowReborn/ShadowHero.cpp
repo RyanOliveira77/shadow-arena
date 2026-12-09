@@ -1,6 +1,8 @@
 #include "ShadowHero.h"
 #include "ShadowProgression.h"
 #include "ShadowGameMode.h"
+#include "ShadowPlayerController.h"
+#include "ShadowPlayerState.h"
 #include "ShadowArena.h"
 #include "ShadowLoot.h"
 #include "ShadowTrainingTarget.h"
@@ -24,6 +26,9 @@
 AShadowHero::AShadowHero()
 {
     PrimaryActorTick.bCanEverTick = true;
+    bReplicates=true;
+    SetReplicateMovement(true);
+    SpawnCollisionHandlingMethod=ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
     GetCapsuleComponent()->InitCapsuleSize(42.f, 96.f);
     bUseControllerRotationPitch = false;
     bUseControllerRotationYaw = false;
@@ -161,7 +166,7 @@ void AShadowHero::SetupPlayerInputComponent(UInputComponent* Input)
 
 void AShadowHero::MoveForward(float Value)
 {
-    if (CanMove() && Controller && !FMath::IsNearlyZero(Value))
+    if ((CanMove() || (GetNetMode()!=NM_Standalone && !bClassSelected)) && Controller && !FMath::IsNearlyZero(Value))
     {
         const FRotator Yaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
         AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), Value);
@@ -170,7 +175,7 @@ void AShadowHero::MoveForward(float Value)
 
 void AShadowHero::MoveRight(float Value)
 {
-    if (CanMove() && Controller && !FMath::IsNearlyZero(Value))
+    if ((CanMove() || (GetNetMode()!=NM_Standalone && !bClassSelected)) && Controller && !FMath::IsNearlyZero(Value))
     {
         const FRotator Yaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
         AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), Value);
@@ -362,6 +367,21 @@ void AShadowHero::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     const float Now = GetWorld()->GetTimeSeconds();
+    if (GetNetMode()!=NM_Standalone)
+    {
+        // Network rooms are a movement/selection sandbox only, never run combat locally.
+        if (const AShadowPlayerState* State=GetPlayerState<AShadowPlayerState>())
+        {
+            const int32 Index=static_cast<int32>(State->GetSelectedClass());
+            if (Index!=LastLobbyAppearance)
+            {
+                ApplyClassAppearance(State->GetSelectedClass());
+                LastLobbyAppearance=Index;
+            }
+        }
+        UpdatePrototypePose(DeltaSeconds,Now);
+        return;
+    }
     if (!bClassSelected) return;
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
     if (Mode && Mode->IsMatchFinished()) { UpdatePrototypePose(DeltaSeconds,Now); return; }
@@ -630,14 +650,29 @@ void AShadowHero::StartLocalClass(EShadowHeroClass NewClass)
 
 void AShadowHero::RequestLobbyClass(int32 Index)
 {
+    if (GetNetMode()!=NM_Standalone)
+    {
+        if (AShadowPlayerController* PC=Cast<AShadowPlayerController>(GetController())) PC->ServerSelectLobbyClass(Index);
+        return;
+    }
     if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->MenuChooseClass(Index);
 }
 void AShadowHero::MenuConfirm()
 {
+    if (GetNetMode()!=NM_Standalone)
+    {
+        if (AShadowPlayerController* PC=Cast<AShadowPlayerController>(GetController())) PC->ServerToggleLobbyReady();
+        return;
+    }
     if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->MenuConfirm();
 }
 void AShadowHero::MenuBack()
 {
+    if (GetNetMode()!=NM_Standalone)
+    {
+        if (AShadowPlayerController* PC=Cast<AShadowPlayerController>(GetController())) PC->LeaveNetworkLobby();
+        return;
+    }
     if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->MenuBack();
 }
 void AShadowHero::MenuOnline()
@@ -667,11 +702,7 @@ void AShadowHero::SelectClass(EShadowHeroClass NewClass)
     WalkSpeed=Data.Walk;
     SprintSpeed=Data.Sprint;
     bClassSelected=true;
-    Shield->SetVisibility(HeroClass==EShadowHeroClass::Knight);
-    Sword->SetVisibility(HeroClass!=EShadowHeroClass::Fighter);
-    if (HeroClass==EShadowHeroClass::Assassin) Sword->SetRelativeScale3D(FVector(.50,.08,.06));
-    if (HeroClass==EShadowHeroClass::Mage) Sword->SetRelativeScale3D(FVector(1.5,.10,.10));
-    if (HeroClass==EShadowHeroClass::Archer) Sword->SetRelativeScale3D(FVector(.1,.12,1.25));
+    ApplyClassAppearance(HeroClass);
     RefreshSpeed();
     if (!bIsBot)
         if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->BeginSelectedMatch();
@@ -792,4 +823,15 @@ AShadowLegendaryChest* AShadowHero::FindNearbyChest() const
         if (D<=BestDistance) { BestDistance=D; Best=*It; }
     }
     return Best;
+}
+
+void AShadowHero::ApplyClassAppearance(EShadowHeroClass Appearance)
+{
+    Shield->SetVisibility(Appearance==EShadowHeroClass::Knight);
+    Sword->SetVisibility(Appearance!=EShadowHeroClass::Fighter);
+    FVector WeaponScale(.95,.10,.08);
+    if (Appearance==EShadowHeroClass::Assassin) WeaponScale=FVector(.50,.08,.06);
+    if (Appearance==EShadowHeroClass::Mage) WeaponScale=FVector(1.5,.10,.10);
+    if (Appearance==EShadowHeroClass::Archer) WeaponScale=FVector(.1,.12,1.25);
+    Sword->SetRelativeScale3D(WeaponScale);
 }
