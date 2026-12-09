@@ -3,6 +3,13 @@
 #include "ShadowGameMode.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+#include "Engine/NetDriver.h"
+#include "GameFramework/PlayerInput.h"
+#include "Common/UdpSocketBuilder.h"
+#include "Interfaces/IPv4/IPv4Endpoint.h"
+#include "Sockets.h"
+#include "SocketSubsystem.h"
+#include "HAL/PlatformTime.h"
 
 bool AShadowPlayerController::CanChangeNetworkLobby()
 {
@@ -82,4 +89,272 @@ void AShadowPlayerController::LeaveNetworkLobby()
 {
     if (!IsLocalController() || GetNetMode()==NM_Standalone) return;
     UGameplayStatics::OpenLevel(this,FName(*UGameplayStatics::GetCurrentLevelName(this,true)),true);
+}
+
+
+namespace
+{
+    constexpr int32 DiscoveryPort=7778;
+    constexpr int32 MaxRooms=32;
+    constexpr int32 MaxDatagram=256;
+
+    bool SendDiscovery(FSocket* Socket,const FString& Message,const FInternetAddr& Destination)
+    {
+        if (!Socket) return false;
+        FTCHARToUTF8 Bytes(*Message);
+        int32 Sent=0;
+        return Socket->SendTo(reinterpret_cast<const uint8*>(Bytes.Get()),Bytes.Length(),Sent,Destination)
+            && Sent==Bytes.Length();
+    }
+
+    bool IsDigits(const FString& S)
+    {
+        if (S.IsEmpty() || S.Len()>5) return false;
+        for (TCHAR C : S) if (C<'0' || C>'9') return false;
+        return true;
+    }
+
+    bool IsNonce(const FString& S)
+    {
+        if (S.Len()!=32) return false;
+        for (TCHAR C : S)
+            if (!((C>='0' && C<='9') || (C>='a' && C<='f') || (C>='A' && C<='F'))) return false;
+        return true;
+    }
+}
+
+bool AShadowPlayerController::IsRoomBrowserOpen() const
+{
+    if (!IsLocalController() || GetNetMode()!=NM_Standalone || !GetWorld()) return false;
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    return Mode && Mode->GetMenuScreen()==EShadowMenuScreen::Online && !Mode->HasMatchStarted();
+}
+
+void AShadowPlayerController::CloseDiscoverySocket()
+{
+    if (DiscoverySocket)
+    {
+        DiscoverySocket->Close();
+        if (ISocketSubsystem* Subsystem=ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM))
+            Subsystem->DestroySocket(DiscoverySocket);
+        DiscoverySocket=nullptr;
+    }
+}
+
+void AShadowPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    CloseDiscoverySocket();
+    TypedCode.Reset();
+    Super::EndPlay(EndPlayReason);
+}
+
+void AShadowPlayerController::StopRoomSearch()
+{
+    CloseDiscoverySocket();
+    SearchEnds=0.0;
+    SearchNonce.Reset();
+    CodeEntry=EShadowCodeEntry::None;
+    TypedCode.Reset();
+    PendingJoinAddress.Reset();
+}
+
+void AShadowPlayerController::StartRoomSearch()
+{
+    if (!IsRoomBrowserOpen()) return;
+    StopRoomSearch();
+    Rooms.Reset();
+    SelectedRoom=0;
+    DiscoverySocket=FUdpSocketBuilder(TEXT("ShadowLanSearch")).AsNonBlocking().WithBroadcast()
+        .BoundToAddress(FIPv4Address::Any);
+    if (!DiscoverySocket)
+    {
+        BrowserStatus=TEXT("Falha ao abrir busca LAN. Verifique firewall.");
+        return;
+    }
+    SearchNonce=FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    SearchEnds=FPlatformTime::Seconds()+2.5;
+    NextProbeAt=0.0;
+    BrowserStatus=TEXT("Buscando salas na rede local...");
+}
+
+void AShadowPlayerController::SendRoomProbe()
+{
+    ISocketSubsystem* Subsystem=ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
+    if (!Subsystem || !DiscoverySocket) return;
+    auto Address=Subsystem->CreateInternetAddr();
+    Address->SetBroadcastAddress();
+    Address->SetPort(DiscoveryPort);
+    const FString Message=TEXT("SR19Q|")+SearchNonce;
+    SendDiscovery(DiscoverySocket,Message,*Address);
+    bool bValid=false;
+    Address->SetIp(TEXT("127.0.0.1"),bValid);
+    if (bValid) SendDiscovery(DiscoverySocket,Message,*Address);
+}
+
+void AShadowPlayerController::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    if (!IsLocalController()) return;
+    const bool bOpen=IsRoomBrowserOpen();
+    if (bOpen && !bBrowserWasOpen) StartRoomSearch();
+    if (!bOpen && bBrowserWasOpen && GetNetMode()==NM_Standalone) StopRoomSearch();
+    bBrowserWasOpen=bOpen;
+    TickLanDiscovery();
+}
+
+void AShadowPlayerController::TickLanDiscovery()
+{
+    const bool bHost=GetNetMode()==NM_ListenServer && HasAuthority();
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    if (bHost && !bAdvertiseAttempted)
+    {
+        bAdvertiseAttempted=true;
+        DiscoverySocket=FUdpSocketBuilder(TEXT("ShadowLanHost")).AsNonBlocking()
+            .BoundToAddress(FIPv4Address::Any).BoundToPort(DiscoveryPort);
+        if (!DiscoverySocket) UE_LOG(LogTemp,Warning,TEXT("LAN discovery port 7778 unavailable; direct IP remains available."));
+    }
+    if (!DiscoverySocket) return;
+    const double Now=FPlatformTime::Seconds();
+    if (!bHost)
+    {
+        if (!IsRoomBrowserOpen()) { StopRoomSearch(); return; }
+        if (Now>=SearchEnds)
+        {
+            CloseDiscoverySocket();
+            SearchNonce.Reset();
+            BrowserStatus=Rooms.IsEmpty()?TEXT("Nenhuma sala encontrada. R para buscar novamente."):
+                FString::Printf(TEXT("%d sala(s) encontrada(s)."),Rooms.Num());
+            return;
+        }
+        if (Now>=NextProbeAt) { SendRoomProbe(); NextProbeAt=Now+.65; }
+    }
+    ISocketSubsystem* Subsystem=ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
+    if (!Subsystem) return;
+    auto Sender=Subsystem->CreateInternetAddr();
+    for (int32 I=0;I<32;++I)
+    {
+        uint32 Pending=0;
+        if (!DiscoverySocket->HasPendingData(Pending)) break;
+        uint8 Buffer[MaxDatagram+1]={};
+        int32 Read=0;
+        if (!DiscoverySocket->RecvFrom(Buffer,MaxDatagram,Read,*Sender)) break;
+        if (Read<=0 || Read>=MaxDatagram) continue;
+        bool bAscii=true;
+        for (int32 J=0;J<Read;++J) if (Buffer[J]<32 || Buffer[J]>126) { bAscii=false; break; }
+        if (!bAscii) continue;
+        Buffer[Read]=0;
+        const FString Message(UTF8_TO_TCHAR(reinterpret_cast<const char*>(Buffer)));
+        TArray<FString> Parts;
+        Message.ParseIntoArray(Parts,TEXT("|"),false);
+        if (bHost)
+        {
+            if (!Mode || Mode->HasMatchStarted() || Mode->GetNumPlayers()>=AShadowGameMode::NetworkLobbyCapacity ||
+                Parts.Num()!=2 || Parts[0]!=TEXT("SR19Q") || !IsNonce(Parts[1])) continue;
+            UNetDriver* Driver=GetWorld()->GetNetDriver();
+            if (!Driver) continue;
+            FString HostPart,PortPart;
+            if (!Driver->LowLevelGetNetworkNumber().Split(TEXT(":"),&HostPart,&PortPart,ESearchCase::CaseSensitive,ESearchDir::FromEnd)) continue;
+            if (!IsDigits(PortPart)) continue;
+            const int32 Port=FCString::Atoi(*PortPart);
+            if (Port<1 || Port>65535) continue;
+            const FString Reply=FString::Printf(TEXT("SR19R|%s|%d|%d|%d|%d"),*Parts[1],Port,
+                Mode->GetNumPlayers(),Mode->IsRoomProtected()?1:0,Mode->GetNetworkFillTarget());
+            SendDiscovery(DiscoverySocket,Reply,*Sender);
+            continue;
+        }
+        if (Parts.Num()!=6 || Parts[0]!=TEXT("SR19R") || Parts[1]!=SearchNonce) continue;
+        if (!IsDigits(Parts[2]) || !IsDigits(Parts[3]) || !IsDigits(Parts[4]) || !IsDigits(Parts[5])) continue;
+        const int32 Port=FCString::Atoi(*Parts[2]),Humans=FCString::Atoi(*Parts[3]);
+        const int32 Protected=FCString::Atoi(*Parts[4]),Fill=FCString::Atoi(*Parts[5]);
+        if (Port<1 || Port>65535 || Humans<1 || Humans>=8 || Protected>1 ||
+            !(Fill==0 || Fill==10 || Fill==20 || Fill==30 || Fill==40)) continue;
+        const FString Address=FString::Printf(TEXT("%s:%d"),*Sender->ToString(false),Port);
+        FShadowLanRoom* Room=Rooms.FindByPredicate([&Address](const FShadowLanRoom& R){return R.Address==Address;});
+        if (!Room)
+        {
+            if (Rooms.Num()>=MaxRooms) continue;
+            Room=&Rooms.AddDefaulted_GetRef();
+        }
+        Room->Address=Address;
+        Room->Humans=Humans;
+        Room->FillTarget=Fill;
+        Room->bProtected=Protected!=0;
+    }
+}
+
+void AShadowPlayerController::JoinSelectedRoom()
+{
+    if (!Rooms.IsValidIndex(SelectedRoom)) { BrowserStatus=TEXT("Selecione uma sala ou pressione R."); return; }
+    const FShadowLanRoom Room=Rooms[SelectedRoom];
+    if (Room.bProtected)
+    {
+        CodeEntry=EShadowCodeEntry::Join;
+        PendingJoinAddress=Room.Address;
+        TypedCode.Reset();
+        BrowserStatus=TEXT("Digite o codigo e confirme.");
+    }
+    else
+    {
+        BrowserStatus=TEXT("Conectando...");
+        StopRoomSearch();
+        JoinWithCode(Room.Address,FString());
+    }
+}
+
+bool AShadowPlayerController::InputKey(const FInputKeyParams& Params)
+{
+    if (!IsRoomBrowserOpen()) return Super::InputKey(Params);
+    const FKey Key=Params.Key;
+    if (Key==EKeys::LeftShift || Key==EKeys::RightShift) return Super::InputKey(Params);
+    if (Params.Event!=IE_Pressed) return Super::InputKey(Params);
+    if (CodeEntry!=EShadowCodeEntry::None)
+    {
+        if (Key==EKeys::Escape)
+        {
+            CodeEntry=EShadowCodeEntry::None; TypedCode.Reset(); PendingJoinAddress.Reset();
+            BrowserStatus=TEXT("Entrada de codigo cancelada.");
+            return true;
+        }
+        if (Key==EKeys::BackSpace)
+        {
+            if (!TypedCode.IsEmpty()) TypedCode.LeftChopInline(1);
+            return true;
+        }
+        if (Key==EKeys::Enter)
+        {
+            if (!IsValidRoomCode(TypedCode)) { BrowserStatus=TEXT("Use 6 a 32 caracteres."); return true; }
+            const FString Code=TypedCode, Address=PendingJoinAddress;
+            const EShadowCodeEntry Entry=CodeEntry;
+            StopRoomSearch();
+            BrowserStatus=TEXT("Conectando...");
+            if (Entry==EShadowCodeEntry::Host) HostWithCode(Code); else JoinWithCode(Address,Code);
+            return true;
+        }
+        const FKey Digits[]={EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine};
+        if (TypedCode.Len()<32)
+        {
+            for (int32 I=0;I<10;++I) if (Key==Digits[I]) { TypedCode.AppendChar(static_cast<TCHAR>('0'+I)); return true; }
+            const FString Name=Key.GetFName().ToString();
+            const bool bShift=IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
+            if (Name.Len()==1 && Name[0]>='A' && Name[0]<='Z') TypedCode.AppendChar(bShift?Name[0]:static_cast<TCHAR>(Name[0]-'A'+'a'));
+            else if (Name==TEXT("Hyphen") || Name==TEXT("Minus")) TypedCode.AppendChar(bShift?'_':'-');
+        }
+        return true;
+    }
+    if (Key==EKeys::R) { StartRoomSearch(); return true; }
+    if (Key==EKeys::H) { StopRoomSearch(); ShadowHost(); return true; }
+    if (Key==EKeys::P) { CodeEntry=EShadowCodeEntry::Host; TypedCode.Reset(); BrowserStatus=TEXT("Escolha um codigo de acesso."); return true; }
+    if (Key==EKeys::Up || Key==EKeys::Down)
+    {
+        if (!Rooms.IsEmpty()) SelectedRoom=FMath::Clamp(SelectedRoom+(Key==EKeys::Down?1:-1),0,Rooms.Num()-1);
+        return true;
+    }
+    if (Key==EKeys::Enter) { JoinSelectedRoom(); return true; }
+    if (Key==EKeys::Escape)
+    {
+        StopRoomSearch();
+        if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->MenuBack();
+        return true;
+    }
+    return Super::InputKey(Params);
 }
