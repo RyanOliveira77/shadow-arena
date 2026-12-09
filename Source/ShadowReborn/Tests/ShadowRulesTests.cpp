@@ -26,30 +26,34 @@ bool FShadowZoneRulesTest::RunTest(const FString& Parameters)
         TestTrue(FString::Printf(TEXT("%s: expected %.9f actual %.9f"),Label,Expected,Actual),
             FMath::IsNearlyEqual(Actual,Expected,DamageTolerance));
     };
-    CheckRadius(TEXT("Initial radius"),0.f,34000.f);
-    CheckRadius(TEXT("Halfway radius"),300.f,17250.f);
-    CheckRadius(TEXT("Final radius"),600.f,500.f);
-    CheckRadius(TEXT("Radius before start"),-10.f,34000.f);
-    CheckRadius(TEXT("Radius after ten minutes"),900.f,500.f);
+    CheckRadius(TEXT("Initial radius"),0.f,200000.f);
+    CheckRadius(TEXT("No shrink before five minutes"),299.f,200000.f);
+    CheckRadius(TEXT("First stage"),300.f,130000.f);
+    CheckRadius(TEXT("Second stage"),600.f,75000.f);
+    CheckRadius(TEXT("Third stage"),900.f,30000.f);
+    CheckRadius(TEXT("Fourth stage"),1200.f,8000.f);
+    CheckRadius(TEXT("Final radius"),1500.f,500.f);
+    CheckRadius(TEXT("Radius before start"),-10.f,200000.f);
+    CheckRadius(TEXT("Radius after final stage"),1800.f,500.f);
     CheckDamage(TEXT("Initial damage"),0.f,1.f);
-    CheckDamage(TEXT("One minute damage"),60.f,.92f);
-    CheckDamage(TEXT("Halfway damage"),300.f,.6f);
-    CheckDamage(TEXT("Final damage"),600.f,.2f);
-    CheckDamage(TEXT("Damage clamps before start"),-10.f,1.f);
-    CheckDamage(TEXT("Damage clamps after ten minutes"),900.f,.2f);
-    TestEqual(TEXT("Exact final damage"),AShadowArena::OutsideDamageAtTime(600.f),.2f);
-    TestEqual(TEXT("Exact final radius"),AShadowArena::RadiusAtTime(600.f),500.f);
+    CheckDamage(TEXT("No change before stage"),299.f,1.f);
+    CheckDamage(TEXT("First stage damage"),300.f,.84f);
+    CheckDamage(TEXT("Final damage"),1500.f,.2f);
+    CheckDamage(TEXT("Damage clamps after final stage"),1800.f,.2f);
+    TestEqual(TEXT("Countdown resets"),AShadowArena::SecondsToNextStage(300.f),300.f);
+    TestEqual(TEXT("Countdown ends"),AShadowArena::SecondsToNextStage(1500.f),0.f);
     const float R=AShadowArena::RadiusAtTime(300.f);
     TestFalse(TEXT("Center is safe"),AShadowArena::IsOutsideRadius(FVector::ZeroVector,R));
     TestFalse(TEXT("Boundary is safe"),AShadowArena::IsOutsideRadius(FVector(R,0,2000),R));
     TestTrue(TEXT("Outside positive X"),AShadowArena::IsOutsideRadius(FVector(R+1,0,0),R));
     TestTrue(TEXT("Outside negative Y"),AShadowArena::IsOutsideRadius(FVector(0,-R-1,0),R));
     TestFalse(TEXT("Height does not affect zone"),AShadowArena::IsOutsideRadius(FVector(0,0,100000),R));
-    TestEqual(TEXT("Safe zone full attack even after closure"),AShadowArena::DamageMultiplierAtPosition(FVector::ZeroVector,600.f),1.f);
-    TestEqual(TEXT("Outside final attack multiplier"),AShadowArena::DamageMultiplierAtPosition(FVector(501,0,0),600.f),.2f);
-    TestEqual(TEXT("Reentering restores full attack immediately"),AShadowArena::DamageMultiplierAtPosition(FVector(499,0,0),600.f),1.f);
+    TestFalse(TEXT("Initial map corner is safe"),AShadowArena::IsOutsideRadius(FVector(AShadowArena::HalfMapSize,AShadowArena::HalfMapSize,0),AShadowArena::StartRadius));
+    TestEqual(TEXT("Safe zone full attack even after closure"),AShadowArena::DamageMultiplierAtPosition(FVector::ZeroVector,1500.f),1.f);
+    TestEqual(TEXT("Outside final attack multiplier"),AShadowArena::DamageMultiplierAtPosition(FVector(501,0,0),1500.f),.2f);
+    TestEqual(TEXT("Reentering restores full attack immediately"),AShadowArena::DamageMultiplierAtPosition(FVector(499,0,0),1500.f),1.f);
     float Previous=1.f;
-    for (int32 Second=1;Second<=600;++Second)
+    for (int32 Second=1;Second<=1500;++Second)
     {
         const float Current=AShadowArena::OutsideDamageAtTime(static_cast<float>(Second));
         if (Current>Previous || Current<.2f || Current>1.f)

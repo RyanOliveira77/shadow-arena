@@ -45,8 +45,8 @@ void AShadowHUD::DrawHUD()
         }
         DrawText(FString::Printf(TEXT("LAN PvPvE | Vivos: %d/%d | Eliminacoes: %d"),MatchData->AliveCompetitors,MatchData->StartingCompetitors,Hero->Eliminations),
             Gold,24,24);
-        const int32 Seconds=FMath::CeilToInt(FMath::Max(0.f,AShadowArena::ClosingSeconds-MatchData->MatchSeconds));
-        DrawText(FString::Printf(TEXT("Zona: %02d:%02d | Raio: %.0f m"),Seconds/60,Seconds%60,MatchData->SafeRadius/100.f),FLinearColor::White,24,48);
+        const int32 Seconds=FMath::CeilToInt(FMath::Max(0.f,AShadowArena::SecondsToNextStage(MatchData->MatchSeconds)));
+        DrawText(FString::Printf(TEXT("Proximo fechamento: %02d:%02d | Raio: %.0f m"),Seconds/60,Seconds%60,MatchData->SafeRadius/100.f),FLinearColor::White,24,48);
         DrawText(FString::Printf(TEXT("%s | Nivel %d | XP %d | Pontos %d"),Hero->ClassData().Name,Hero->HeroLevel,Hero->Experience,Hero->SkillPoints),
             FLinearColor::White,24,72);
         const float BarWidth=FMath::Min(300.f,W*.40f),Y=H-138.f;
@@ -177,7 +177,13 @@ void AShadowHUD::DrawHUD()
         const float Top=Canvas->SizeY*.09f;
         const float H=Canvas->SizeY;
         const FLinearColor Gold(1.f,.8f,.35f), Muted(.70f,.72f,.78f);
-        DrawRect(FLinearColor(.025f,.025f,.04f,.97f),0,0,Canvas->SizeX,H);
+        if (Screen==EShadowMenuScreen::Lobby)
+        {
+            DrawRect(FLinearColor(.025f,.025f,.04f,.95f),0,0,Canvas->SizeX*.32f,H);
+            DrawRect(FLinearColor(.025f,.025f,.04f,.95f),Canvas->SizeX*.69f,0,Canvas->SizeX*.31f,H);
+            DrawRect(FLinearColor(.025f,.025f,.04f,.90f),0,H*.79f,Canvas->SizeX,H*.21f);
+        }
+        else DrawRect(FLinearColor(.025f,.025f,.04f,.97f),0,0,Canvas->SizeX,H);
         DrawText(TEXT("SHADOW REBORN"),Gold,Left,Top,nullptr,1.75f);
         if (Screen==EShadowMenuScreen::Main)
         {
@@ -234,17 +240,18 @@ void AShadowHUD::DrawHUD()
         }
         else if (Screen==EShadowMenuScreen::Lobby)
         {
-            DrawText(TEXT("LOBBY OFFLINE - escolha sua classe"),Gold,Left,H*.20f);
+            DrawText(TEXT("ESCOLHA SUA CLASSE"),Gold,Left,H*.20f);
+            DrawText(TEXT("PREVIA 3D"),Gold,Canvas->SizeX*.43f,H*.08f);
             const int32 Selected=MatchMode->GetLobbyClass();
             const auto& Data=GetShadowClassData(static_cast<EShadowHeroClass>(Selected));
             for (int32 I=0;I<5;++I)
             {
                 const auto& D=GetShadowClassData(static_cast<EShadowHeroClass>(I));
                 const float Row=H*(.29f+I*.065f);
-                if (Selected==I) DrawRect(FLinearColor(.24f,.18f,.08f,.85f),Left-8.f,Row-3.f,Canvas->SizeX*.34f,H*.058f);
+                if (Selected==I) DrawRect(FLinearColor(.24f,.18f,.08f,.85f),Left-8.f,Row-3.f,Canvas->SizeX*.23f,H*.058f);
                 DrawText(FString::Printf(TEXT("[F%d] %s | %.0f HP"),I+1,D.Name,D.Health),Selected==I?Gold:FLinearColor::White,Left,Row);
             }
-            const float Detail=Canvas->SizeX*.48f;
+            const float Detail=Canvas->SizeX*.70f;
             DrawText(Data.Name,Gold,Detail,H*.29f,nullptr,1.2f);
             DrawText(Data.Passive,Muted,Detail,H*.36f,nullptr,.8f);
             for (int32 I=0;I<4;++I)
@@ -253,9 +260,9 @@ void AShadowHUD::DrawHUD()
                 DrawText(FString::Printf(TEXT("%s - %s"),Keys[I],Data.Skills[I].Name),FLinearColor::White,Detail,H*(.43f+I*.055f),nullptr,.9f);
             }
             const int32 Bots=MatchMode->GetLobbyBots();
-            DrawText(Bots==0?TEXT("Modo treino solo"):TEXT("Modo Battle Royale"),Gold,Left,H*.67f);
-            DrawText(FString::Printf(TEXT("Setas esquerda/direita: %d bots | %d competidores previstos"),Bots,Bots+1),FLinearColor::White,Left,H*.73f);
-            DrawText(TEXT("[ENTER] Iniciar partida     [ESC] Voltar"),Gold,Left,H*.85f);
+            DrawText(Bots==0?TEXT("Modo treino solo"):TEXT("Modo Battle Royale"),Gold,Left,H*.81f);
+            DrawText(FString::Printf(TEXT("Setas esquerda/direita: %d bots | %d competidores previstos"),Bots,Bots+1),FLinearColor::White,Left,H*.87f);
+            DrawText(TEXT("[ENTER] Iniciar partida     [ESC] Voltar"),Gold,Left,H*.93f);
         }
         else if (Screen==EShadowMenuScreen::Online)
         {
@@ -425,8 +432,8 @@ void AShadowHUD::DrawHUD()
         }
         const bool bOutside=Arena->IsOutsideSafeZone(Hero->GetActorLocation());
         const float DamagePercent=Hero->GetFogDamageMultiplier()*100.f;
-        const int32 Seconds=FMath::CeilToInt(FMath::Max(0.f,AShadowArena::ClosingSeconds-Arena->GetMatchSeconds()));
-        DrawText(FString::Printf(TEXT("Zona: %02d:%02d"),Seconds/60,Seconds%60),FLinearColor::White,MX,MY+Side+6.f);
+        const int32 Seconds=FMath::CeilToInt(FMath::Max(0.f,AShadowArena::SecondsToNextStage(Arena->GetMatchSeconds())));
+        DrawText(FString::Printf(TEXT("Fecha: %02d:%02d"),Seconds/60,Seconds%60),FLinearColor::White,MX,MY+Side+6.f);
         DrawText(FString::Printf(TEXT("Dano causado: %.0f%%"),DamagePercent),bOutside?FLinearColor(1.f,.65f,.25f):FLinearColor::White,MX,MY+Side+25.f);
         if (bOutside)
             DrawText(TEXT("FORA DA ZONA - APENAS ATAQUE REDUZIDO"),FLinearColor(1.f,.65f,.25f),24.f,102.f);

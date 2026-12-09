@@ -15,10 +15,13 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     // Match clock (not time spent outside). Distances in Unreal centimeters.
-    static constexpr float ClosingSeconds = 600.f;
-    static constexpr float MapSize = 48000.f;
+    static constexpr float StageSeconds = 300.f;
+    static constexpr int32 ClosingStages=5;
+    static constexpr float ClosingSeconds=StageSeconds*ClosingStages;
+    static float SecondsToNextStage(float Seconds);
+    static constexpr float MapSize = 282800.f;
     static constexpr float HalfMapSize = MapSize*.5f;
-    static constexpr float StartRadius = 34000.f;
+    static constexpr float StartRadius = 200000.f;
     static constexpr float EndRadius = 500.f;
     static constexpr float MinOutsideDamage = .20f;
     static float RadiusAtTime(float Seconds);
@@ -68,6 +71,8 @@ private:
     FVector LayoutOffset = FVector::ZeroVector;
     bool bBuilt = false;
     float MatchStartTime = 0.f;
+    float LastRingRadius=-1.f;
+    void BuildExpandedDistricts();
     void UpdateZoneRing();
     void AddBlock(UInstancedStaticMeshComponent* Mesh, FVector Position, FVector Size, FRotator Rotation = FRotator::ZeroRotator);
     void BuildRuins();

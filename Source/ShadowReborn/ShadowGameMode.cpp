@@ -202,11 +202,16 @@ void AShadowGameMode::SpawnOrdinaryChests()
         Sites.Add(FVector(D,12400,0)); Sites.Add(FVector(D,-12400,0));
         Sites.Add(FVector(12400,D,0)); Sites.Add(FVector(-12400,D,0));
     }
+    for (int32 X=-2;X<=2;++X)
+        for (int32 Y=-2;Y<=2;++Y)
+            if (X!=0 || Y!=0)
+                for (const FVector& Offset : {FVector(600,1200,0),FVector(-1800,-600,0),FVector(2400,-600,0),FVector(-800,2800,0)})
+                    Sites.Add(FVector(X*52000.f,Y*52000.f,0)+Offset);
     for (int32 I=Sites.Num()-1;I>0;--I) Sites.Swap(I,FMath::RandRange(0,I));
     for (const FVector& Site : Sites)
     {
-        const int32 Tier=GetChestCount(3,false)<8?3:1;
-        if (Tier==1 && GetChestCount(1,false)>=24) break;
+        const int32 Tier=GetChestCount(3,false)<24?3:1;
+        if (Tier==1 && GetChestCount(1,false)>=80) break;
         TrySpawnChest(Site,Tier);
     }
     UE_LOG(LogTemp,Log,TEXT("Chests spawned: common=%d rare=%d legendary=%d"),GetChestCount(1,false),GetChestCount(3,false),GetChestCount(5,false));
@@ -254,6 +259,10 @@ void AShadowGameMode::FillWithBots(int32 TargetTotal)
     for (float X : {-20000.f,-15000.f,-10000.f,-5000.f,5000.f,10000.f,15000.f,20000.f})
         for (float Y : {-20000.f,-15000.f,-10000.f,-5000.f,5000.f,10000.f,15000.f,20000.f})
             Sites.Add(FVector(X,Y,0));
+    for (int32 X=-2;X<=2;++X)
+        for (int32 Y=-2;Y<=2;++Y)
+            if (X!=0 || Y!=0)
+                Sites.Add(FVector(X*52000.f+500.f,Y*52000.f+500.f,0));
     for (int32 I=Sites.Num()-1;I>0;--I) Sites.Swap(I,FMath::RandRange(0,I));
     for (const FVector& Site : Sites)
     {
@@ -553,8 +562,8 @@ void AShadowGameMode::SpawnArenaMonsters()
             if (FVector::DistSquared(It->GetActorLocation(),Position)<FMath::Square(240.f)) { bOccupied=true; break; }
         if (bOccupied) continue;
         // Bosses in the fortress and exile fields; elites at six other sites.
-        const EShadowMonsterRank Rank=(Index==3 || Index==7)?EShadowMonsterRank::Boss:
-            (Index==4 || Index==8 || Index==11 || Index==15 || Index==21 || Index==22)?EShadowMonsterRank::Elite:EShadowMonsterRank::Common;
+        const EShadowMonsterRank Rank=(Index==3 || Index==7 || (Index>=25 && Index%19==0))?EShadowMonsterRank::Boss:
+            (Index==4 || Index==8 || Index==11 || Index==15 || Index==21 || Index==22 || (Index>=25 && Index%4==0))?EShadowMonsterRank::Elite:EShadowMonsterRank::Common;
         const float Radius=Rank==EShadowMonsterRank::Boss?70.f:38.f;
         if (GetWorld()->OverlapBlockingTestByProfile(Position,FQuat::Identity,TEXT("Pawn"),
             FCollisionShape::MakeCapsule(Radius,96.f),Query)) continue;

@@ -150,7 +150,7 @@ void AShadowHero::TickBot(float DeltaSeconds,float Now)
         }
     }
 
-    if (!Target && Arena->GetMatchSeconds()<480.f)
+    if (!Target && Arena->GetMatchSeconds()<AShadowArena::ClosingSeconds-AShadowArena::StageSeconds)
     {
         Best=FMath::Square(2400.f);
         for (TActorIterator<AShadowTrainingTarget> It(GetWorld());It;++It)
@@ -194,7 +194,7 @@ void AShadowHero::TickBot(float DeltaSeconds,float Now)
     if (Now>=BotWanderUntil || Arena->IsOutsideSafeZone(BotWander) ||
         FVector::DistSquared2D(Here,BotWander)<FMath::Square(160.f))
     {
-        const float Radius=FMath::Min(21000.f,Arena->GetSafeRadius()*.80f);
+        const float Radius=FMath::Min(AShadowArena::HalfMapSize*.88f,Arena->GetSafeRadius()*.80f);
         const float Angle=FMath::FRandRange(0.f,2.f*PI);
         BotWander=Center+FVector(FMath::Cos(Angle),FMath::Sin(Angle),0)*Radius*FMath::Sqrt(FMath::FRand());
         BotWanderUntil=Now+FMath::FRandRange(8.f,15.f);

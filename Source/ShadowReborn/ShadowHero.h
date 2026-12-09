@@ -164,6 +164,8 @@ private:
     void SelectClass(EShadowHeroClass NewClass);
     void ApplyClassAppearance(EShadowHeroClass Appearance);
     int32 LastLobbyAppearance=INDEX_NONE;
+    bool bClassPreview=false;
+    void UpdateClassPreview();
     void RequestLobbyClass(int32 Index);
     void MenuConfirm();
     void MenuBack();

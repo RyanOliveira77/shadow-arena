@@ -106,8 +106,8 @@ void AShadowArena::BuildArena()
         AddBlock(TerrainDetail,FVector(X,Y,.2f+I*.001f),FVector(W,L,.2f),FRotator(0,TerrainRandom.FRandRange(0.f,180.f),0));
     }
     // Estradas ligam os quatro distritos; decoracao sem alterar o piso de combate.
-    AddBlock(Path,FVector(0,0,1),FVector(47000,650,2));
-    AddBlock(Path,FVector(0,0,2),FVector(650,47000,2));
+    AddBlock(Path,FVector(0,0,1),FVector(MapSize-1000.f,650,2));
+    AddBlock(Path,FVector(0,0,2),FVector(650,MapSize-1000.f,2));
     BuildBoundary();
     BuildCourtyard();
     LayoutOffset=FVector(13500,0,0);
@@ -116,6 +116,7 @@ void AShadowArena::BuildArena()
     BuildVillage();
     LayoutOffset=FVector::ZeroVector;
     BuildOuterDistricts();
+    BuildExpandedDistricts();
     BuildLighting();
     ColorMesh(ZoneRing,FLinearColor(.85f,.52f,.15f));
     UpdateZoneRing();
@@ -125,13 +126,15 @@ void AShadowArena::BuildBoundary()
 {
     // 48 continuous segments per side, no gaps at the corners.
     constexpr float Edge=HalfMapSize-100.f;
-    for (int32 I=0;I<48;++I)
+    constexpr int32 Count=283;
+    constexpr float Segment=MapSize/Count;
+    for (int32 I=0;I<Count;++I)
     {
-        const float P=-HalfMapSize+500.f+I*1000.f;
-        AddBlock(Stone,FVector(P,-Edge,180),FVector(1000,180,360));
-        AddBlock(Stone,FVector(P,Edge,180),FVector(1000,180,360));
-        AddBlock(Stone,FVector(-Edge,P,180),FVector(180,1000,360));
-        AddBlock(Stone,FVector(Edge,P,180),FVector(180,1000,360));
+        const float P=-HalfMapSize+Segment*(I+.5f);
+        AddBlock(Stone,FVector(P,-Edge,180),FVector(Segment+2.f,180,360));
+        AddBlock(Stone,FVector(P,Edge,180),FVector(Segment+2.f,180,360));
+        AddBlock(Stone,FVector(-Edge,P,180),FVector(180,Segment+2.f,360));
+        AddBlock(Stone,FVector(Edge,P,180),FVector(180,Segment+2.f,360));
     }
     for (float X : {-Edge,Edge})
         for (float Y : {-Edge,Edge})
@@ -264,6 +267,44 @@ void AShadowArena::BuildOuterDistricts()
     }
 }
 
+void AShadowArena::BuildExpandedDistricts()
+{
+    // Sparse settlements at real character scale, not enlarged primitive buildings.
+    FRandomStream R(WorldSeed+90);
+    for (int32 X=-2;X<=2;++X)
+        for (int32 Y=-2;Y<=2;++Y)
+        {
+            if (X==0 && Y==0) continue;
+            const FVector C(X*52000.f,Y*52000.f,0);
+            LayoutOffset=C+FVector(1800,2200,0);
+            if ((X+Y)%3==0) BuildRuins();
+            else if ((X-Y)%3==0) BuildVillage();
+            else BuildForest();
+            LayoutOffset=FVector::ZeroVector;
+            AddBlock(Path,C+FVector(0,0,2),FVector(16000,650,2));
+            AddBlock(Path,C+FVector(0,0,3),FVector(650,16000,2));
+            for (int32 I=0;I<14;++I)
+            {
+                const float PX=R.FRandRange(-18000.f,18000.f),PY=R.FRandRange(-18000.f,18000.f);
+                if (FMath::Abs(PX)<1200.f || FMath::Abs(PY)<1200.f) continue;
+                const float Size=R.FRandRange(150.f,380.f);
+                AddBlock(Rock,C+FVector(PX,PY,Size*.4f),FVector(Size*1.4f,Size,Size));
+            }
+            for (int32 I=0;I<20;++I)
+            {
+                const float PX=R.FRandRange(-22000.f,22000.f),PY=R.FRandRange(-22000.f,22000.f);
+                if (FMath::Abs(PX)<1000.f || FMath::Abs(PY)<1000.f) continue;
+                AddBlock(TerrainDetail,C+FVector(PX,PY,.5f+I*.002f),FVector(R.FRandRange(1200.f,4200.f),R.FRandRange(1200.f,4200.f),.3f),FRotator(0,R.FRandRange(0.f,180.f),0));
+            }
+        }
+    for (float Offset : {-104000.f,-52000.f,52000.f,104000.f})
+    {
+        AddBlock(Path,FVector(Offset,0,1),FVector(500,MapSize-1000.f,2));
+        AddBlock(Path,FVector(0,Offset,1),FVector(MapSize-1000.f,500,2));
+    }
+    LayoutOffset=FVector::ZeroVector;
+}
+
 void AShadowArena::BuildLighting()
 {
     UWorld* World=GetWorld();
@@ -317,6 +358,11 @@ TArray<FVector> AShadowArena::GetEnemySpawns() const
         FVector(6500,6500,98), FVector(6500,-6500,98), FVector(-6500,6500,98), FVector(-6500,-6500,98),
         FVector(19000,6500,98), FVector(-19000,6500,98), FVector(12000,-12000,98), FVector(-12000,-12000,98)})
         Result.Add(GetActorTransform().TransformPosition(Local));
+    for (int32 X=-2;X<=2;++X)
+        for (int32 Y=-2;Y<=2;++Y)
+            if (X!=0 || Y!=0)
+                for (const FVector& Offset : {FVector(1400,0,98),FVector(-1400,0,98),FVector(0,2200,98)})
+                    Result.Add(GetActorTransform().TransformPosition(FVector(X*52000.f,Y*52000.f,0)+Offset));
     return Result;
 }
 
@@ -332,21 +378,27 @@ FString AShadowArena::GetDistrict(const FVector& WorldPosition) const
 
 float AShadowArena::RadiusAtTime(float Seconds)
 {
-    if (Seconds<=0.f) return StartRadius;
-    if (Seconds>=ClosingSeconds) return EndRadius;
-    return FMath::Lerp(StartRadius,EndRadius,Seconds/ClosingSeconds);
+    const float Radii[]={StartRadius,130000.f,75000.f,30000.f,8000.f,EndRadius};
+    const int32 Stage=FMath::Clamp(FMath::FloorToInt(FMath::Clamp(Seconds,0.f,ClosingSeconds)/StageSeconds),0,ClosingStages);
+    return Radii[Stage];
 }
 
 float AShadowArena::OutsideDamageAtTime(float Seconds)
 {
-    if (Seconds<=0.f) return 1.f;
-    if (Seconds>=ClosingSeconds) return MinOutsideDamage;
-    return FMath::Clamp(FMath::Lerp(1.f,MinOutsideDamage,Seconds/ClosingSeconds),MinOutsideDamage,1.f);
+    const int32 Stage=FMath::Clamp(FMath::FloorToInt(FMath::Clamp(Seconds,0.f,ClosingSeconds)/StageSeconds),0,ClosingStages);
+    if (Stage==ClosingStages) return MinOutsideDamage;
+    return FMath::Lerp(1.f,MinOutsideDamage,static_cast<float>(Stage)/ClosingStages);
+}
+
+float AShadowArena::SecondsToNextStage(float Seconds)
+{
+    if (Seconds>=ClosingSeconds) return 0.f;
+    return StageSeconds-FMath::Fmod(FMath::Max(0.f,Seconds),StageSeconds);
 }
 
 bool AShadowArena::IsOutsideRadius(const FVector& Offset,float Radius)
 {
-    return Offset.SizeSquared2D()>FMath::Square(Radius);
+    return Offset.SizeSquared2D()>FMath::Square(static_cast<double>(Radius));
 }
 
 float AShadowArena::DamageMultiplierAtPosition(const FVector& Offset,float Seconds)
@@ -386,8 +438,10 @@ void AShadowArena::Tick(float DeltaSeconds)
 void AShadowArena::UpdateZoneRing()
 {
     if (!ZoneRing || !ZoneRing->GetStaticMesh()) return;
-    constexpr int32 Segments=192;
+    constexpr int32 Segments=512;
     const float R=GetSafeRadius();
+    if (R==LastRingRadius) return;
+    LastRingRadius=R;
     for (int32 I=0;I<Segments;++I)
     {
         const float A=2.f*PI*I/Segments, B=2.f*PI*(I+1)/Segments;

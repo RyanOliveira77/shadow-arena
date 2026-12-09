@@ -15,6 +15,7 @@
 #include "Components/InputComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -74,7 +75,7 @@ AShadowHero::AShadowHero()
     Head->SetRelativeScale3D(FVector(0.35f));
     Head->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-    if (Sphere.Succeeded()) Head->SetStaticMesh(Sphere.Object);
+    if (Sphere.Succeeded()) { Head->SetStaticMesh(Sphere.Object); Body->SetStaticMesh(Sphere.Object); }
 
     auto MakePivot = [this](FName Name, FVector Location)
     {
@@ -95,20 +96,34 @@ AShadowHero::AShadowHero()
     };
     UStaticMesh* CubeMesh = nullptr;
     if (Cube.Succeeded()) CubeMesh = Cube.Object;
+    UStaticMesh* RoundMesh=Sphere.Succeeded()?Sphere.Object:CubeMesh;
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    UStaticMesh* LimbMesh=Cylinder.Succeeded()?Cylinder.Object:RoundMesh;
     RightArm = MakePivot(TEXT("RightArm"), FVector(0,36,40));
     LeftArm = MakePivot(TEXT("LeftArm"), FVector(0,-36,40));
     RightLeg = MakePivot(TEXT("RightLeg"), FVector(0,15,-18));
     LeftLeg = MakePivot(TEXT("LeftLeg"), FVector(0,-15,-18));
-    MakePart(TEXT("RightGauntlet"),RightArm,FVector(0,0,-27),FVector(.18,.18,.54),CubeMesh);
-    MakePart(TEXT("LeftGauntlet"),LeftArm,FVector(0,0,-27),FVector(.18,.18,.54),CubeMesh);
-    MakePart(TEXT("RightPauldron"),RightArm,FVector(0,0,-5),FVector(.27,.27,.20),CubeMesh);
-    MakePart(TEXT("LeftPauldron"),LeftArm,FVector(0,0,-5),FVector(.27,.27,.20),CubeMesh);
-    MakePart(TEXT("RightGreave"),RightLeg,FVector(0,0,-32),FVector(.23,.23,.66),CubeMesh);
-    MakePart(TEXT("LeftGreave"),LeftLeg,FVector(0,0,-32),FVector(.23,.23,.66),CubeMesh);
+    MakePart(TEXT("RightGauntlet"),RightArm,FVector(0,0,-27),FVector(.18,.18,.54),LimbMesh);
+    MakePart(TEXT("LeftGauntlet"),LeftArm,FVector(0,0,-27),FVector(.18,.18,.54),LimbMesh);
+    MakePart(TEXT("RightPauldron"),RightArm,FVector(0,0,-5),FVector(.27,.27,.20),RoundMesh);
+    MakePart(TEXT("LeftPauldron"),LeftArm,FVector(0,0,-5),FVector(.27,.27,.20),RoundMesh);
+    MakePart(TEXT("RightGreave"),RightLeg,FVector(0,0,-32),FVector(.23,.23,.66),LimbMesh);
+    MakePart(TEXT("LeftGreave"),LeftLeg,FVector(0,0,-32),FVector(.23,.23,.66),LimbMesh);
     MakePart(TEXT("RightBoot"),RightLeg,FVector(8,0,-70),FVector(.36,.25,.16),CubeMesh);
     MakePart(TEXT("LeftBoot"),LeftLeg,FVector(8,0,-70),FVector(.36,.25,.16),CubeMesh);
     MakePart(TEXT("Belt"),VisualRoot,FVector(0,0,-14),FVector(.42,.59,.12),CubeMesh);
-    MakePart(TEXT("Visor"),Head,FVector(35,0,0),FVector(.25,.85,.20),CubeMesh);
+    MakePart(TEXT("ChestPlate"),VisualRoot,FVector(15,0,20),FVector(.22,.48,.50),RoundMesh);
+    MakePart(TEXT("RightGlove"),RightArm,FVector(0,0,-50),FVector(.23,.21,.23),RoundMesh);
+    MakePart(TEXT("LeftGlove"),LeftArm,FVector(0,0,-50),FVector(.23,.21,.23),RoundMesh);
+    MakePart(TEXT("RightKnee"),RightLeg,FVector(9,0,-32),FVector(.19,.26,.24),RoundMesh);
+    MakePart(TEXT("LeftKnee"),LeftLeg,FVector(9,0,-32),FVector(.19,.26,.24),RoundMesh);
+    MakePart(TEXT("Buckle"),VisualRoot,FVector(22,0,-14),FVector(.09,.17,.14),CubeMesh);
+    MakePart(TEXT("Cape"),VisualRoot,FVector(-24,0,4),FVector(.08,.48,.94),CubeMesh)->SetRelativeRotation(FRotator(-8,0,0));
+    MakePart(TEXT("Helmet"),VisualRoot,FVector(0,0,72),FVector(.39,.38,.35),RoundMesh);
+    MakePart(TEXT("Visor"),VisualRoot,FVector(17,0,69),FVector(.07,.30,.09),CubeMesh);
+    MakePart(TEXT("Hood"),VisualRoot,FVector(-3,0,75),FVector(.42,.41,.42),RoundMesh);
+    MakePart(TEXT("FaceInset"),VisualRoot,FVector(15,0,65),FVector(.12,.25,.22),RoundMesh);
+    MakePart(TEXT("EyeBand"),VisualRoot,FVector(21,0,69),FVector(.035,.23,.055),CubeMesh);
 
     WeaponPivot = CreateDefaultSubobject<USceneComponent>(TEXT("WeaponPivot"));
     WeaponPivot->SetupAttachment(RightArm);
@@ -125,7 +140,12 @@ AShadowHero::AShadowHero()
     Shield->SetRelativeLocation(FVector(13.f,-12.f,-35.f));
     Shield->SetRelativeScale3D(FVector(0.12f,0.58f,0.70f));
     Shield->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    if (Cube.Succeeded()) Shield->SetStaticMesh(Cube.Object);
+    if (Sphere.Succeeded()) Shield->SetStaticMesh(Sphere.Object);
+    else if (Cube.Succeeded()) Shield->SetStaticMesh(Cube.Object);
+    MakePart(TEXT("BowTop"),WeaponPivot,FVector(8,0,34),FVector(.065,.065,.65),LimbMesh)->SetRelativeRotation(FRotator(22,0,0));
+    MakePart(TEXT("BowBottom"),WeaponPivot,FVector(8,0,-34),FVector(.065,.065,.65),LimbMesh)->SetRelativeRotation(FRotator(-22,0,0));
+    MakePart(TEXT("BowString"),WeaponPivot,FVector(-4,0,0),FVector(.013,.013,1.12),CubeMesh);
+    MakePart(TEXT("StaffGem"),WeaponPivot,FVector(107,0,0),FVector(.22,.22,.22),RoundMesh);
 }
 
 void AShadowHero::SetupPlayerInputComponent(UInputComponent* Input)
@@ -399,6 +419,7 @@ void AShadowHero::ResolveHit()
 void AShadowHero::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    UpdateClassPreview();
     const float Now = GetWorld()->GetTimeSeconds();
     if (GetNetMode()!=NM_Standalone)
     {
@@ -981,13 +1002,70 @@ AShadowLegendaryChest* AShadowHero::FindNearbyChest() const
 
 void AShadowHero::ApplyClassAppearance(EShadowHeroClass Appearance)
 {
-    Shield->SetVisibility(Appearance==EShadowHeroClass::Knight);
-    Sword->SetVisibility(Appearance!=EShadowHeroClass::Fighter);
-    FVector WeaponScale(.95,.10,.08);
-    if (Appearance==EShadowHeroClass::Assassin) WeaponScale=FVector(.50,.08,.06);
-    if (Appearance==EShadowHeroClass::Mage) WeaponScale=FVector(1.5,.10,.10);
-    if (Appearance==EShadowHeroClass::Archer) WeaponScale=FVector(.1,.12,1.25);
-    Sword->SetRelativeScale3D(WeaponScale);
+    const bool Knight=Appearance==EShadowHeroClass::Knight, Fighter=Appearance==EShadowHeroClass::Fighter,
+        Assassin=Appearance==EShadowHeroClass::Assassin, Mage=Appearance==EShadowHeroClass::Mage, Archer=Appearance==EShadowHeroClass::Archer;
+    Shield->SetVisibility(Knight);
+    Sword->SetVisibility(!Fighter && !Archer);
+    Sword->SetRelativeScale3D(Mage?FVector(1.45,.06,.06):Assassin?FVector(.48,.09,.05):FVector(1.02,.12,.055));
+    Sword->SetRelativeLocation(FVector(Assassin?25.f:53.f,0,0));
+    VisualRoot->SetRelativeScale3D(FVector(Knight?1.06f:Fighter?1.08f:.94f,Knight?1.12f:Fighter?1.08f:.92f,1.f));
+    const FLinearColor Cloth=Knight?FLinearColor(.13f,.20f,.37f):Fighter?FLinearColor(.42f,.18f,.07f):
+        Assassin?FLinearColor(.085f,.085f,.12f):Mage?FLinearColor(.24f,.10f,.36f):FLinearColor(.18f,.29f,.12f);
+    const FLinearColor Metal=Knight?FLinearColor(.48f,.53f,.60f):FLinearColor(.24f,.21f,.19f);
+    const FLinearColor Trim=Knight?FLinearColor(.75f,.55f,.20f):FLinearColor(.48f,.32f,.17f);
+    TArray<UStaticMeshComponent*> Parts;
+    GetComponents<UStaticMeshComponent>(Parts);
+    for (UStaticMeshComponent* Part : Parts)
+    {
+        if (!Part) continue;
+        const FString N=Part->GetName();
+        if (N.StartsWith(TEXT("Bow"))) Part->SetVisibility(Archer);
+        if (N==TEXT("StaffGem")) Part->SetVisibility(Mage);
+        if (N==TEXT("Crossguard")) Part->SetVisibility(Knight || Assassin);
+        if (N==TEXT("Helmet") || N==TEXT("Visor")) Part->SetVisibility(Knight);
+        if (N==TEXT("Hood")) Part->SetVisibility(Assassin || Mage || Archer);
+        if (N==TEXT("FaceInset") || N==TEXT("EyeBand")) Part->SetVisibility(!Knight);
+        if (N==TEXT("Cape")) Part->SetVisibility(Knight || Mage || Archer);
+        FLinearColor Color=Cloth;
+        if (N.Contains(TEXT("Plate")) || N.Contains(TEXT("Pauldron")) || N.Contains(TEXT("Knee")) || N.Contains(TEXT("Greave")) || Part==Sword || Part==Shield || N==TEXT("Helmet")) Color=Metal;
+        if (N==TEXT("Buckle") || N==TEXT("Crossguard") || N.StartsWith(TEXT("Bow"))) Color=Trim;
+        if (N==TEXT("Visor") || N==TEXT("EyeBand")) Color=FLinearColor(.035f,.035f,.04f);
+        if (Part==Head || N==TEXT("FaceInset")) Color=FLinearColor(.55f,.35f,.24f);
+        if (N==TEXT("StaffGem")) Color=FLinearColor(.24f,.55f,.95f);
+        UMaterialInstanceDynamic* MID=Cast<UMaterialInstanceDynamic>(Part->GetMaterial(0));
+        if (!MID) MID=Part->CreateDynamicMaterialInstance(0);
+        if (MID) MID->SetVectorParameterValue(TEXT("Color"),Color);
+    }
+}
+
+void AShadowHero::UpdateClassPreview()
+{
+    if (!IsLocallyControlled() || GetNetMode()!=NM_Standalone) return;
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    const bool bPreview=Mode && Mode->GetMenuScreen()==EShadowMenuScreen::Lobby && !bClassSelected;
+    if (bPreview)
+    {
+        const int32 Index=Mode->GetLobbyClass();
+        if (LastLobbyAppearance!=Index) { ApplyClassAppearance(static_cast<EShadowHeroClass>(Index)); LastLobbyAppearance=Index; }
+        if (!bClassPreview)
+        {
+            CameraBoom->bUsePawnControlRotation=false;
+            CameraBoom->SetRelativeRotation(FRotator(-5,165,0));
+            CameraBoom->TargetArmLength=275.f;
+            CameraBoom->SocketOffset=FVector(0,0,0);
+            FollowCamera->FieldOfView=50.f;
+            bClassPreview=true;
+        }
+    }
+    else if (bClassPreview)
+    {
+        CameraBoom->SetRelativeRotation(FRotator::ZeroRotator);
+        CameraBoom->bUsePawnControlRotation=true;
+        CameraBoom->TargetArmLength=390.f;
+        CameraBoom->SocketOffset=FVector(0,50,75);
+        FollowCamera->FieldOfView=90.f;
+        bClassPreview=false;
+    }
 }
 
 void AShadowHero::StartNetworkClass(EShadowHeroClass NewClass)
