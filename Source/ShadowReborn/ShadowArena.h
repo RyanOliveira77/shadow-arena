@@ -16,7 +16,9 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     // Match clock (not time spent outside). Distances in Unreal centimeters.
     static constexpr float ClosingSeconds = 600.f;
-    static constexpr float StartRadius = 6800.f;
+    static constexpr float MapSize = 48000.f;
+    static constexpr float HalfMapSize = MapSize*.5f;
+    static constexpr float StartRadius = 34000.f;
     static constexpr float EndRadius = 500.f;
     static constexpr float MinOutsideDamage = .20f;
     static float RadiusAtTime(float Seconds);
@@ -55,6 +57,7 @@ protected:
 private:
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UInstancedStaticMeshComponent> ZoneRing;
+    FVector LayoutOffset = FVector::ZeroVector;
     bool bBuilt = false;
     float MatchStartTime = 0.f;
     void UpdateZoneRing();
@@ -64,6 +67,7 @@ private:
     void BuildForest();
     void BuildCourtyard();
     void BuildBoundary();
+    void BuildOuterDistricts();
     void ColorMesh(UInstancedStaticMeshComponent* Mesh, FLinearColor Color);
     void BuildLighting();
 };
