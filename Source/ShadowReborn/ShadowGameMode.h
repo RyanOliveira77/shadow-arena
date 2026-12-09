@@ -20,6 +20,9 @@ class SHADOWREBORN_API AShadowGameMode : public AGameModeBase
 public:
     AShadowGameMode();
     virtual void StartPlay() override;
+    virtual void PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,FString& ErrorMessage) override;
+    bool IsNetworkLobby() const;
+    static constexpr int32 NetworkLobbyCapacity=8;
     void BeginSelectedMatch();
     EShadowMenuScreen GetMenuScreen() const { return MenuScreen; }
     int32 GetLobbyClass() const { return LobbyClass; }
