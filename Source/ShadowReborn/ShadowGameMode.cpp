@@ -62,6 +62,7 @@ void AShadowGameMode::StartArena()
     }
     if (!Arena) { SpawnTrainingTarget(); return; }
     Arena->BuildArena();
+    ActiveArena=Arena;
     Hero->GetCharacterMovement()->StopMovementImmediately();
     Hero->SetActorLocation(Arena->GetPlayerSpawn(),false,nullptr,ETeleportType::TeleportPhysics);
     Hero->SetActorRotation(Arena->GetActorRotation());
@@ -79,4 +80,9 @@ void AShadowGameMode::StartArena()
         Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButDontSpawnIfColliding;
         GetWorld()->SpawnActor<AShadowTrainingTarget>(AShadowTrainingTarget::StaticClass(),Position,FRotator::ZeroRotator,Params);
     }
+}
+
+float AShadowGameMode::GetOutgoingDamageMultiplier(const FVector& Position) const
+{
+    return IsValid(ActiveArena) ? ActiveArena->GetOutgoingDamageMultiplier(Position) : 1.f;
 }
