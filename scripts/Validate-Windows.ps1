@@ -13,7 +13,7 @@ if (!(Test-Path $Project) -or !(Test-Path $Build)) {
 if (Get-Process UnrealEditor -ErrorAction SilentlyContinue) {
     throw "Feche UnrealEditor antes da compilacao."
 }
-$Logs = Join-Path $Root 'Saved\Validation'
+$Logs = Join-Path $Root ('Saved\Validation\' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 New-Item -ItemType Directory -Path $Logs -Force | Out-Null
 $BuildLog = Join-Path $Logs 'Build.log'
 Write-Host "Compilando $Project"
