@@ -185,7 +185,19 @@ void AShadowHUD::DrawHUD()
             DrawText(TEXT("[ENTER] Jogar offline"),Gold,Left,H*.34f,nullptr,1.25f);
             DrawText(TEXT("[O] Multiplayer online"),FLinearColor::White,Left,H*.45f);
             DrawText(TEXT("[H] Controles"),FLinearColor::White,Left,H*.56f);
-            DrawText(TEXT("LAN experimental - combate online em desenvolvimento"),Muted,Left,H*.86f);
+            if (const UShadowGameInstance* Instance=Cast<UShadowGameInstance>(GetWorld()->GetGameInstance()))
+            {
+                if (const UShadowLocalProfile* Profile=Instance->GetLocalProfile())
+                {
+                    DrawText(FString::Printf(TEXT("Perfil local: %s"),*Profile->DisplayName),Gold,Left,H*.65f);
+                    DrawText(FString::Printf(TEXT("Partidas: %d | Vitorias: %d | Eliminacoes: %d"),Profile->Matches,Profile->Wins,Profile->Eliminations),
+                        FLinearColor::White,Left,H*.71f,nullptr,.9f);
+                    DrawText(Profile->BestPlacement>0?FString::Printf(TEXT("Melhor colocacao: %d"),Profile->BestPlacement):TEXT("Melhor colocacao: --"),
+                        Muted,Left,H*.76f,nullptr,.9f);
+                    DrawText(TEXT("Console: ShadowProfileName APELIDO | Sem conta online"),Muted,Left,H*.82f,nullptr,.8f);
+                    if (!Instance->WasProfileSaved()) DrawText(TEXT("Perfil ainda nao salvo ou indisponivel para gravacao."),Muted,Left,H*.87f,nullptr,.8f);
+                }
+            }
         }
         else if (Screen==EShadowMenuScreen::Lobby)
         {
