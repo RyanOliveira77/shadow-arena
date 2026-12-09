@@ -199,6 +199,15 @@ void AShadowGameMode::SpawnCompetitors(AShadowHero* Player)
 {
     if (!HasAuthority() || !IsValid(ActiveArena) || !IsValid(Player) || Competitors.Num()>0) return;
     Competitors.Add(Player);
+    FillWithBots(1+FMath::Clamp(BotCount,0,39));
+    bBattleRoyaleActive=Competitors.Num()>1;
+}
+
+void AShadowGameMode::FillWithBots(int32 TargetTotal)
+{
+    if (!HasAuthority() || !IsValid(ActiveArena) || Competitors.IsEmpty()) return;
+    TargetTotal=FMath::Clamp(TargetTotal,Competitors.Num(),40);
+    const int32 HumanCount=Competitors.Num();
     // Open main and secondary roads; test the floor and capsule before every spawn.
     TArray<FVector> Sites;
     for (float D : {-21000.f,-17000.f,-13000.f,-9000.f,-5000.f,5000.f,9000.f,13000.f,17000.f,21000.f})
@@ -210,10 +219,14 @@ void AShadowGameMode::SpawnCompetitors(AShadowHero* Player)
         Sites.Add(FVector(12000,D,0));
         Sites.Add(FVector(-12000,D,0));
     }
+    // More open-ground alternatives; the collision and spacing tests remain mandatory.
+    for (float X : {-20000.f,-15000.f,-10000.f,-5000.f,5000.f,10000.f,15000.f,20000.f})
+        for (float Y : {-20000.f,-15000.f,-10000.f,-5000.f,5000.f,10000.f,15000.f,20000.f})
+            Sites.Add(FVector(X,Y,0));
     for (int32 I=Sites.Num()-1;I>0;--I) Sites.Swap(I,FMath::RandRange(0,I));
     for (const FVector& Site : Sites)
     {
-        if (Competitors.Num()-1>=FMath::Clamp(BotCount,0,39)) break;
+        if (Competitors.Num()>=TargetTotal) break;
         const FVector P=ActiveArena->GetActorTransform().TransformPosition(Site);
         FHitResult Floor;
         FCollisionQueryParams Query;
@@ -229,18 +242,19 @@ void AShadowGameMode::SpawnCompetitors(AShadowHero* Player)
         Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
         if (AShadowHero* Bot=GetWorld()->SpawnActor<AShadowHero>(AShadowHero::StaticClass(),Spawn,FRotator::ZeroRotator,Params))
         {
-            Bot->InitializeBot(static_cast<EShadowHeroClass>(FMath::RandRange(0,4)),Competitors.Num());
+            Bot->InitializeBot(static_cast<EShadowHeroClass>(FMath::RandRange(0,4)),Competitors.Num()-HumanCount+1);
             Competitors.Add(Bot);
+            Bot->ForceNetUpdate();
         }
     }
-    bBattleRoyaleActive=Competitors.Num()>1;
+    UE_LOG(LogTemp,Log,TEXT("Battle royale fill: humans=%d bots=%d total=%d target=%d"),HumanCount,Competitors.Num()-HumanCount,Competitors.Num(),TargetTotal);
 }
 
 int32 AShadowGameMode::GetAliveCount() const
 {
     int32 Count=0;
     for (const auto& Hero : Competitors)
-        if (IsValid(Hero.Get()) && Hero->Health>0.f && (!IsNetworkLobby() || Hero->GetController())) ++Count;
+        if (IsAliveCompetitor(Hero.Get())) ++Count;
     return Count;
 }
 
@@ -256,9 +270,9 @@ void AShadowGameMode::NotifyElimination()
             if (!PC) continue;
             const AShadowHero* Local=Cast<AShadowHero>(PC->GetPawn());
             const AShadowHero* Current=Cast<AShadowHero>(PC->GetViewTarget());
-            if (Local && Local->Health<=0.f && (!Current || Current->Health<=0.f || (IsNetworkLobby() && !Current->GetController())))
+            if (Local && Local->Health<=0.f && !IsAliveCompetitor(Current))
                 for (const auto& Other : Competitors)
-                    if (IsValid(Other.Get()) && Other->Health>0.f && (!IsNetworkLobby() || Other->GetController()))
+                    if (IsAliveCompetitor(Other.Get()))
                     {
                         PC->SetViewTargetWithBlend(Other.Get(),.35f);
                         break;
@@ -270,7 +284,7 @@ void AShadowGameMode::NotifyElimination()
     for (const auto& Hero : Competitors)
     {
         if (!IsValid(Hero.Get())) continue;
-        if (Hero->Health>0.f && (!IsNetworkLobby() || Hero->GetController())) Winner=Hero;
+        if (IsAliveCompetitor(Hero.Get())) Winner=Hero;
         Hero->StopForMatchEnd();
     }
     if (AShadowGameState* State=GetGameState<AShadowGameState>()) { State->RefreshFromAuthority(); State->ForceNetUpdate(); }
@@ -448,6 +462,7 @@ void AShadowGameMode::TryStartNetworkMatch()
     SpawnArenaMonsters();
     SpawnLegendaryChest();
     SpawnOrdinaryChests();
+    FillWithBots(NetworkFillTarget==0?Players.Num():FMath::Max(Players.Num(),NetworkFillTarget));
     if (AShadowGameState* State=GetGameState<AShadowGameState>())
     {
         State->RefreshFromAuthority();
@@ -500,5 +515,42 @@ void AShadowGameMode::SpawnArenaMonsters()
             Monster->bArenaMonster=true;
             UGameplayStatics::FinishSpawningActor(Monster,Transform);
         }
+    }
+}
+
+bool AShadowGameMode::IsAliveCompetitor(const AShadowHero* Hero) const
+{
+    return IsValid(Hero) && Hero->Health>0.f &&
+        (!IsNetworkLobby() || Hero->bIsBot || Hero->GetController()!=nullptr);
+}
+
+int32 AShadowGameMode::GetStartingBotCount() const
+{
+    int32 Count=0;
+    for (const auto& Hero : Competitors)
+        if (IsValid(Hero.Get()) && Hero->bIsBot) ++Count;
+    return Count;
+}
+
+int32 AShadowGameMode::GetAliveBotCount() const
+{
+    int32 Count=0;
+    for (const auto& Hero : Competitors)
+        if (IsAliveCompetitor(Hero.Get()) && Hero->bIsBot) ++Count;
+    return Count;
+}
+
+void AShadowGameMode::ChangeNetworkFill(int32 Direction)
+{
+    if (!HasAuthority() || !IsNetworkLobby() || bMatchStarted || Direction==0) return;
+    const int32 Presets[]={0,10,20,30,40};
+    int32 Index=0;
+    for (int32 I=0;I<5;++I)
+        if (Presets[I]==NetworkFillTarget) { Index=I; break; }
+    NetworkFillTarget=Presets[FMath::Clamp(Index+(Direction>0?1:-1),0,4)];
+    if (AShadowGameState* State=GetGameState<AShadowGameState>())
+    {
+        State->RefreshFromAuthority();
+        State->ForceNetUpdate();
     }
 }
