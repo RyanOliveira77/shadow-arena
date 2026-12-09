@@ -1,4 +1,4 @@
-# Playtest — 0.0.5.1
+# Playtest — 0.0.6
 
 ## Requisitos
 - Unreal Engine 5.8 (versao instalada pelo desenvolvedor).
@@ -79,3 +79,12 @@ Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguic
 - [ ] Conferir contador e dano efetivo no HUD; o valor de um ataque de 80 aos 600 s deve ser 16 durante o debuff e 80 apos expirar, antes da defesa.
 - [ ] Nao perder vida por causa da nevoa nem do debuff residual.
 - [ ] Verificar que alterar FogDebuffDuration para zero recupera imediatamente o dano normal ao retornar.
+
+## Testes de loot v0.0.6
+- [ ] Derrotar um monstro e confirmar um item no local da morte, com validade de 90 s.
+- [ ] Aproximar-se a menos de 250 cm e pressionar G. Equipamentos superiores substituem os anteriores; inferiores ficam no chao. Sem coleta atraves de parede.
+- [ ] Espada lendaria: golpe de 80 vira 140; fora da zona aos 10 min ou sob debuff equivalente, vira 28 antes da defesa.
+- [ ] Armadura lendaria: golpe recebido de 16 vira 11,2; guarda frontal reduz adicionalmente, quando aplicavel.
+- [ ] Coletar ate tres pocoes. Tecla 1 cura 35 HP, limitada a 100, com recarga de 8 s; nao consumir em vida cheia, morto ou em acao bloqueada.
+- [ ] Confirmar HUD, cor de raridade, recarga e aviso de coleta.
+- [ ] Reinicio de treino por T remove equipamentos e pocoes; nova partida comeca sem bonus.
