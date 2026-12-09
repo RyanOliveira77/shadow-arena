@@ -1,5 +1,5 @@
 # Shadow Reborn — continuidade
-Antes de alterar o jogo, leia docs/PROJECT_BIBLE.md, docs/PROJECT_STATUS.md e docs/CHANGELOG.md. Confira HEAD e código real. Documentos anteriores são históricos; não reintroduza decisões substituídas.
+Antes de alterar o jogo, leia os três documentos principais: docs/PROJECT_GUIDE.md, docs/PROJECT_STATUS.md e docs/BUGS_AND_SOLUTIONS.md. Consulte o PROJECT_BIBLE e CHANGELOG quando necessário. Confira HEAD e código real. Documentos anteriores são históricos; não reintroduza decisões substituídas.
 - PC Windows 64 bits, teclado e mouse, UE 5.8 C++, DX11 leve. Sem mobile/consoles.
 - Battle Royale medieval PvPvE original, inspirado em Shadow Arena, sem copiar recursos proprietários.
 - SEM vigor/stamina/mana como custo de ataque, guarda, corrida ou esquiva. Sem cooldown extra de esquiva: repetir após terminar o movimento. Q/E/F/R mantêm recargas.
@@ -11,3 +11,6 @@ A cada mudança: verificar código e dependências, preservar alterações locai
 
 ## Unreal MCP (somente Editor)
 Antes de usar MCP, ler docs/UNREAL_MCP_SETUP.md e docs/UE5_MCP_GUIDE.md. Guia genérico não sobrepõe design; exemplos de outro projeto são referência. Confirmar schemas reais, validar no editor, evitar operações destrutivas sem autorização. MCP local, fora do runtime.
+
+## Checkpoint obrigatório de cada sessão
+Antes de concluir a entrega, atualizar os três documentos conforme necessário: GUIDE só para regras duradouras/referências; STATUS com versão, commit, ponto de retomada, testes e próxima ação; BUGS com sintomas, causa/hipótese, solução, evidência e estado. Registrar detalhes em docs/sessions/AAAA-MM-DD-NN.md e casos longos em docs/bugs/. Referenciar no guia sem inflá-lo. Fazer checkpoint a cada etapa concluída, não depender de detectar fechamento do chat. Não afirmar validação sem evidência. Em nova conversa, ler primeiro os três arquivos e o último checkpoint indicado no STATUS, conferir HEAD, depois continuar.

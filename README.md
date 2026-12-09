@@ -1,6 +1,9 @@
 # Shadow Reborn
 
 ## Documentação vigente — comece aqui
+- [Guia geral (índice principal)](docs/PROJECT_GUIDE.md)
+- [Bugs, dificuldades e soluções](docs/BUGS_AND_SOLUTIONS.md)
+- [Registros de sessões](docs/sessions/)
 - [Configuração Unreal MCP (somente Editor)](docs/UNREAL_MCP_SETUP.md)
 - [Guia técnico UE 5.8 + MCP](docs/UE5_MCP_GUIDE.md)
 - [Documento mestre de design e arquitetura](docs/PROJECT_BIBLE.md)

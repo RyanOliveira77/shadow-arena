@@ -1,0 +1,44 @@
+# Shadow Reborn — bugs, dificuldades e soluções
+
+Status: confirmado resolvido = evidência de teste; mitigado/pendente = alteração de código sem confirmação; aberto = sem solução validada.
+
+| ID | Problema | Estado |
+|---|---|---|
+| SR-001 | Compilação UE 5.8 e assinaturas antigas | Resolvido no build v0.2.4 |
+| SR-002 | Rules.Zone falhava | Resolvido no build v0.2.4 |
+| SR-003 | Tela verde no arqueiro, visual estranho no lutador | Mitigado; pendente |
+| SR-004 | Zona aparentemente invertida e perda de HP relatada | Regra corrigida; pendente |
+| SR-005 | Vigor e limitação da esquiva | Removidos no código; pendente |
+| SR-006 | Esquiva deslizando, investida instantânea | Mitigado; pendente |
+| SR-007 | Habilidades de área com filtro frontal | Corrigido no código v0.3.4; pendente |
+| SR-008 | SDKs não-Windows inválidos e aviso de includes | Não bloquearam build Win64 confirmado |
+| SR-009 | MCP sem conexão verificada | Aberto |
+| SR-010 | Build/gameplay v0.3.x não confirmados | Aberto — prioridade |
+
+## Registro inicial — 09/12/2026
+### SR-001 — UE 5.8
+InputKey atualizado para FInputKeyEventArgs, correção de const no GameMode e setters de replicação em atores. Proprietário confirmou compilação Win64 v0.2.4. Não extrapolar para versões posteriores.
+
+### SR-002 — teste de zona
+Falha inicial sem comparação exata registrada. Valores exatos nos extremos, tolerâncias de float e mensagens detalhadas (62e0677d2432703f4afae6825f6a5fe7453be749, 270f0af17c74b72f50256a5a4a0332db83904785). Log posterior confirmou quatro testes aprovados. Zona mudou para etapas posteriormente; retestar.
+
+### SR-003/004 — visibilidade e zona
+Relato: tela verde e HUD fora da zona, inimigo próximo; arqueiro afetado, lutador visual estranho, mago normal e cavaleiro aparentemente normal. Causa visual e da perda de vida não confirmadas. Fog desligada, limite baixo, HUD discreto, distância horizontal, borda segura, restauração imediata de ataque ao retornar (c222cb6625f38c44a4e8fd60fc47d42097be6a1b). v0.3.1 (2a40f0f902e3fde30a748eeabb3b65997fd4294a): proteção de câmera, validação de spawn e 256 blocos de piso. Testar todas as classes; se persistir, registrar imagem, classe, modo, posição, tempo/raio, HUD e Saved/Logs. Testar sem inimigos para distinguir dano ambiental e de combate.
+
+### SR-005/006 — vigor e esquiva
+v0.3.1 substituiu impulso por deslocamento gradual com colisão; v0.3.2 (a64d6c58519c8bc2a8c3b66f11c89f7a1afb5444) remove custos legados, barra e intervalo adicional de 2s. Testar repetição sem energia, esquivas consecutivas, ataques, guarda, corrida, obstáculos e LAN.
+
+### SR-007 — áreas
+v0.3.4 (d73080a14027662d748f338390263825432b8001): acertos radiais de Baluarte, Chute Giratório e Terremoto; filtro vertical, linha de visão, candidatos únicos; fórmulas de dano/crítico/defesa e combo interrompido por atordoamento. Testar inimigos à frente/atrás, fora de alcance, atrás de parede e múltiplos alvos. HitResolution ainda não executado.
+
+### SR-008 — SDK
+Win64 VALID, build anterior Succeeded. SDKs Mac/iOS/Android/Linux etc. não necessários ao alvo Windows. Aviso de ordem de includes UE5.6 não bloqueou o build. Não modificar toolchain só para suprimir aviso.
+
+### SR-009 — MCP
+Configuração opcional editor-only e guia em 1db8503f639175395b64e3f20782cb0d36b09034. Confirmar plugins, endereço loopback e handshake, não apenas porta. Ver UNREAL_MCP_SETUP.md.
+
+### SR-010 — validação
+Último build explicitamente confirmado: v0.2.4 com quatro testes. v0.3.4 exige oito testes; arte, combate, inventário, rede e mapa ampliado não validados. Executar script e registrar versão, commit, resultado e log.
+
+## Modelo de novo registro
+ID, data/versão, sintomas, reprodução, causa confirmada ou hipótese, correção/commit, evidência de teste, estado, próxima ação. Mover casos longos para docs/bugs/ e referenciar. Não incluir segredos ou dados pessoais.

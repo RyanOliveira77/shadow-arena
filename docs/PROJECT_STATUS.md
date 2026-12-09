@@ -4,7 +4,7 @@
 |---|---|
 | Win64 UE 5.8 e quatro testes v0.2.4 | aprovados no PC do proprietário antes das alterações v0.3.x |
 | API local | mensagem de inicialização 127.0.0.1:8765 confirmada; login/testes Python não confirmados |
-| v0.3.0–0.3.2 | código no GitHub, compilação e gameplay pendentes |
+| v0.3.0–0.3.4 | código no GitHub, compilação e gameplay pendentes |
 | Tela verde | arqueiro relatado, lutador cenário estranho, mago normal, cavaleiro aparentemente normal; mitigação v0.3.1 sem confirmação |
 | Vigor | v0.3.2 remove custos legados e espera de 2s; confirmação local pendente |
 | Inventário mouse | código implementado; foco, cursor, cliques e resolução pendentes |
@@ -32,8 +32,8 @@ Abrir Invoke-Item .\ShadowReborn.uproject, salvar/configurar mapa Basic local co
 - [ ] LAN 2 instâncias, código/descoberta, loot, combate, desconexão, 3 rodadas; depois dedicado PIE e build Server.
 - [ ] Verificar pacote Windows (ainda não produzido).
 
-## Próxima etapa
-v0.3.3: feedback de dano/críticos e impactos leves implementado, sem alterar regras. Build e teste visual pendentes; testar dano real, crítico, recebido, ataques à distância e LAN. Próxima etapa proposta v0.3.4: estabilização e balanceamento com base no playtest, depois melhorias de habilidades, UI/arte; rede pública somente após segurança e testes. Atualizar este arquivo e CHANGELOG em cada mudança.
+## Próxima etapa — ponto de retomada
+v0.3.4 já publicada (d73080a14027662d748f338390263825432b8001). Próxima ação: validar compilação e oito testes no Windows, corrigir regressões e testar gameplay antes de mudar balanceamento. Depois melhorias individuais de habilidades, UI/arte; rede pública somente após segurança e testes. Último checkpoint: [sessão 2026-12-09-01](sessions/2026-12-09-01.md). Problemas em [BUGS_AND_SOLUTIONS.md](BUGS_AND_SOLUTIONS.md). Guia geral [PROJECT_GUIDE.md](PROJECT_GUIDE.md). A alteração de documentação não muda a versão do jogo.
 
 ## Integração Unreal MCP
 Guia original e setup local adicionados. ModelContextProtocol e AllToolsets opcionais, somente Editor. Conexão, disponibilidade dos plugins e testes visuais MCP pendentes no PC; nenhuma alteração de gameplay. Ver [setup](UNREAL_MCP_SETUP.md).

@@ -19,3 +19,5 @@ Versões descrevem entregas de código; testes só quando explicitamente confirm
 - Infraestrutura: guia genérico UE 5.8 + MCP integral, setup Shadow Reborn e plugins opcionais exclusivos do Editor. Handshake/PIE pendentes; sem mudança de versão de gameplay (v0.3.3).
 
 - v0.3.4: resolução de acertos radiais para Baluarte, Chute Giratório e Terremoto, seleção de alvos por distância, fórmulas testáveis de dano/crítico/defesa e combo interrompido por atordoamento. Oito testes obrigatórios; compilação e playtest pendentes.
+
+- Checkpoint de documentação: três arquivos principais (guia curto, estado atual, bugs/soluções), histórico de sessões e regra de encerramento em AGENTS.md. Sem mudança de gameplay (v0.3.4).
