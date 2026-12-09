@@ -322,12 +322,16 @@ FString AShadowArena::GetDistrict(const FVector& WorldPosition) const
 
 float AShadowArena::RadiusAtTime(float Seconds)
 {
-    return FMath::Lerp(StartRadius,EndRadius,FMath::Clamp(Seconds/ClosingSeconds,0.f,1.f));
+    if (Seconds<=0.f) return StartRadius;
+    if (Seconds>=ClosingSeconds) return EndRadius;
+    return FMath::Lerp(StartRadius,EndRadius,Seconds/ClosingSeconds);
 }
 
 float AShadowArena::OutsideDamageAtTime(float Seconds)
 {
-    return FMath::Lerp(1.f,MinOutsideDamage,FMath::Clamp(Seconds/ClosingSeconds,0.f,1.f));
+    if (Seconds<=0.f) return 1.f;
+    if (Seconds>=ClosingSeconds) return MinOutsideDamage;
+    return FMath::Clamp(FMath::Lerp(1.f,MinOutsideDamage,Seconds/ClosingSeconds),MinOutsideDamage,1.f);
 }
 
 float AShadowArena::GetMatchSeconds() const
