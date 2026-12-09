@@ -34,6 +34,7 @@ public:
     bool bArenaMonster=false;
     FString GetMonsterName() const;
     FLinearColor GetMonsterColor() const;
+    void ApplyControl(float Stun,float Slow);
     bool IsHeavyAttack() const { return bWindingUp && bHeavyAttack; }
 
     UFUNCTION(BlueprintPure, Category="Combat")
@@ -55,6 +56,8 @@ protected:
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UStaticMeshComponent> Head;
 private:
+    float SlowedUntil=0.f;
+    float NextControlAt=0.f;
     float BaseDamage=16.f;
     float AttackReach=175.f;
     float WindupDuration=.65f;
