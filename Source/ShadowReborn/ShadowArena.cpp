@@ -68,7 +68,7 @@ void AShadowArena::ColorMesh(UInstancedStaticMeshComponent* Mesh,FLinearColor Co
 void AShadowArena::AddBlock(UInstancedStaticMeshComponent* Mesh,FVector Position,FVector Size,FRotator Rotation)
 {
     if (Mesh && Mesh->GetStaticMesh())
-        Mesh->AddInstance(FTransform(Rotation,Position,Size/100.f));
+        Mesh->AddInstance(FTransform(Rotation,Position+LayoutOffset,Size/100.f));
 }
 
 void AShadowArena::BuildArena()
@@ -84,15 +84,18 @@ void AShadowArena::BuildArena()
     ColorMesh(Path,FLinearColor(.34f,.30f,.22f));
     ColorMesh(Rock,FLinearColor(.23f,.25f,.24f));
     ColorMesh(Ember,FLinearColor(1.f,.28f,.025f));
-    AddBlock(Ground,FVector(0,0,-80),FVector(9600,9600,160));
+    AddBlock(Ground,FVector(0,0,-80),FVector(MapSize,MapSize,160));
     // Estradas ligam os quatro distritos; decoracao sem alterar o piso de combate.
-    AddBlock(Path,FVector(0,0,1),FVector(8900,550,2));
-    AddBlock(Path,FVector(0,0,2),FVector(550,8900,2));
+    AddBlock(Path,FVector(0,0,1),FVector(47000,650,2));
+    AddBlock(Path,FVector(0,0,2),FVector(650,47000,2));
     BuildBoundary();
     BuildCourtyard();
+    LayoutOffset=FVector(13500,0,0);
     BuildRuins();
+    LayoutOffset=FVector(0,-13500,0);
     BuildVillage();
-    BuildForest();
+    LayoutOffset=FVector::ZeroVector;
+    BuildOuterDistricts();
     BuildLighting();
     ColorMesh(ZoneRing,FLinearColor(.08f,.12f,.20f));
     UpdateZoneRing();
@@ -100,16 +103,18 @@ void AShadowArena::BuildArena()
 
 void AShadowArena::BuildBoundary()
 {
-    for (int32 I=-4;I<=4;++I)
+    // 48 continuous segments per side, no gaps at the corners.
+    constexpr float Edge=HalfMapSize-100.f;
+    for (int32 I=0;I<48;++I)
     {
-        const float P=I*1000.f;
-        AddBlock(Stone,FVector(P,-4700,180),FVector(1000,180,360));
-        AddBlock(Stone,FVector(P,4700,180),FVector(1000,180,360));
-        AddBlock(Stone,FVector(-4700,P,180),FVector(180,1000,360));
-        AddBlock(Stone,FVector(4700,P,180),FVector(180,1000,360));
+        const float P=-HalfMapSize+500.f+I*1000.f;
+        AddBlock(Stone,FVector(P,-Edge,180),FVector(1000,180,360));
+        AddBlock(Stone,FVector(P,Edge,180),FVector(1000,180,360));
+        AddBlock(Stone,FVector(-Edge,P,180),FVector(180,1000,360));
+        AddBlock(Stone,FVector(Edge,P,180),FVector(180,1000,360));
     }
-    for (float X : {-4700.f,4700.f})
-        for (float Y : {-4700.f,4700.f})
+    for (float X : {-Edge,Edge})
+        for (float Y : {-Edge,Edge})
             AddBlock(Stone,FVector(X,Y,300),FVector(480,480,600));
 }
 
@@ -196,6 +201,49 @@ void AShadowArena::BuildForest()
     }
 }
 
+void AShadowArena::BuildOuterDistricts()
+{
+    // Forest groves and exile fields at human scale, not enlarged meshes.
+    for (const FVector& Offset : {FVector(-13000,7000,0),FVector(0,7000,0),FVector(13000,7000,0),
+        FVector(-13000,17500,0),FVector(0,17500,0),FVector(13000,17500,0)})
+    {
+        LayoutOffset=Offset;
+        BuildForest();
+    }
+    LayoutOffset=FVector::ZeroVector;
+    FRandomStream R(WorldSeed+29);
+    // Scattered cover. Reserve both main roads and spawn corridors.
+    for (int32 I=0;I<180;++I)
+    {
+        const float X=R.FRandRange(-22500,22500),Y=R.FRandRange(-22500,22500);
+        if (FMath::Abs(X)<1100 || FMath::Abs(Y)<1100) continue;
+        if (X>12500 && FMath::Abs(Y)<2600) continue;
+        if (Y<-14500 && FMath::Abs(X)<3200) continue;
+        if (Y>7500) continue;
+        const float H=R.FRandRange(70,210);
+        AddBlock(Rock,FVector(X,Y,H*.45f),FVector(H*1.5f,H,H),FRotator(0,R.FRandRange(0,360),0));
+    }
+    // Eight small outposts, with gaps for entry and combat.
+    for (const FVector& C : {FVector(6500,6500,0),FVector(6500,-6500,0),
+        FVector(-6500,6500,0),FVector(-6500,-6500,0),FVector(19000,6500,0),
+        FVector(-19000,6500,0),FVector(12000,-12000,0),FVector(-12000,-12000,0)})
+    {
+        AddBlock(Path,C+FVector(0,0,2),FVector(1500,1500,2));
+        for (float X : {-650.f,650.f})
+            for (float Y : {-650.f,650.f})
+                AddBlock(Stone,C+FVector(X,Y,200),FVector(140,140,400));
+        for (float Y : {-650.f,650.f})
+            for (float X : {-450.f,450.f})
+                AddBlock(Stone,C+FVector(X,Y,65),FVector(260,100,130));
+    }
+    // Secondary cross roads connect the outer sectors.
+    for (float Offset : {-12000.f,12000.f})
+    {
+        AddBlock(Path,FVector(Offset,0,1),FVector(400,45000,2));
+        AddBlock(Path,FVector(0,Offset,1),FVector(45000,400,2));
+    }
+}
+
 void AShadowArena::BuildLighting()
 {
     UWorld* World=GetWorld();
@@ -247,7 +295,13 @@ FVector AShadowArena::GetPlayerSpawn() const
 TArray<FVector> AShadowArena::GetEnemySpawns() const
 {
     TArray<FVector> Result;
-    for (const FVector& Local : {FVector(800,0,98),FVector(3450,0,98),FVector(0,-2050,98),FVector(-1750,3000,98),FVector(-3100,0,98)})
+    for (const FVector& Local : {
+        FVector(800,0,98), FVector(4500,0,98), FVector(9500,0,98), FVector(16950,0,98), FVector(21500,0,98),
+        FVector(-4500,0,98), FVector(-9500,0,98), FVector(-15000,0,98), FVector(-21500,0,98),
+        FVector(0,4500,98), FVector(0,9500,98), FVector(0,15500,98), FVector(0,21500,98),
+        FVector(0,-4500,98), FVector(0,-9500,98), FVector(0,-15550,98), FVector(0,-21500,98),
+        FVector(6500,6500,98), FVector(6500,-6500,98), FVector(-6500,6500,98), FVector(-6500,-6500,98),
+        FVector(19000,6500,98), FVector(-19000,6500,98), FVector(12000,-12000,98), FVector(-12000,-12000,98)})
         Result.Add(GetActorTransform().TransformPosition(Local));
     return Result;
 }
@@ -255,10 +309,10 @@ TArray<FVector> AShadowArena::GetEnemySpawns() const
 FString AShadowArena::GetDistrict(const FVector& WorldPosition) const
 {
     const FVector P=GetActorTransform().InverseTransformPosition(WorldPosition);
-    if (P.Y>1450) return TEXT("Bosque Sombrio");
-    if (P.Y<-1450) return TEXT("Vila Abandonada");
-    if (P.X>2000) return TEXT("Fortaleza em Ruinas");
-    if (P.X<-2000) return TEXT("Campos do Exilio");
+    if (P.Y>3500) return TEXT("Bosque Sombrio");
+    if (P.Y<-3500) return TEXT("Vila Abandonada");
+    if (P.X>3500) return TEXT("Fortaleza em Ruinas");
+    if (P.X<-3500) return TEXT("Campos do Exilio");
     return TEXT("Patio das Cinzas");
 }
 
@@ -300,7 +354,7 @@ void AShadowArena::Tick(float DeltaSeconds)
 void AShadowArena::UpdateZoneRing()
 {
     if (!ZoneRing || !ZoneRing->GetStaticMesh()) return;
-    constexpr int32 Segments=96;
+    constexpr int32 Segments=192;
     const float R=GetSafeRadius();
     for (int32 I=0;I<Segments;++I)
     {
