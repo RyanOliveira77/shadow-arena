@@ -220,7 +220,7 @@ float AShadowTrainingTarget::TakeDamage(float DamageAmount, FDamageEvent const& 
     AController* EventInstigator, AActor* DamageCauser)
 {
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
-    if (!HasAuthority() || (Mode && Mode->IsMatchFinished()) || Health <= 0.f || DamageAmount <= 0.f) return 0.f;
+    if (!HasAuthority() || (Mode && Mode->IsMatchFinished()) || Health <= 0.f || !FMath::IsFinite(DamageAmount) || DamageAmount <= 0.f) return 0.f;
     const float Actual = FMath::Min(Health, DamageAmount);
     Health -= Actual;
     // Boss and elite windups are resistant to weak hits.

@@ -143,3 +143,8 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [x] Feedback cosmético de dano efetivo, crítico, dano recebido e impacto.
 - [x] Sete testes de regras exigidos pelo script Win64.
 - [ ] Compilar, testar visual e LAN; estabilizar antes de balancear habilidades.
+
+## v0.3.4
+- [x] Acertos circulares e fórmulas centralizadas de dano.
+- [x] Teste HitResolution obrigatório.
+- [ ] Build e playtest Win64/LAN; balanceamento baseado em resultados.

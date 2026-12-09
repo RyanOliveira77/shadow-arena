@@ -7,6 +7,7 @@
 #include "../ShadowPlayerController.h"
 #include "../ShadowInventoryLayout.h"
 #include "../ShadowCombatFeedback.h"
+#include "../ShadowHitRules.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -164,6 +165,28 @@ bool FShadowFeedbackRulesTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Invalid class rejected"),ShadowFeedbackRules::IsValidEvent(10.f,FVector::ZeroVector,FVector::ZeroVector,0,5));
     TestTrue(TEXT("Bounded event buffer"),ShadowFeedbackRules::MaxEvents==32);
     TestTrue(TEXT("Effect expires before number"),ShadowFeedbackRules::EffectLifetime<ShadowFeedbackRules::Lifetime);
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowHitRulesTest,"ShadowReborn.Rules.HitResolution",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FShadowHitRulesTest::RunTest(const FString& Parameters)
+{
+    TestTrue(TEXT("Fighter whirlwind radial"),ShadowHitRules::IsRadial(EShadowHeroClass::Fighter,4));
+    TestTrue(TEXT("Fighter earthquake radial"),ShadowHitRules::IsRadial(EShadowHeroClass::Fighter,6));
+    TestTrue(TEXT("Knight ultimate radial"),ShadowHitRules::IsRadial(EShadowHeroClass::Knight,6));
+    TestFalse(TEXT("Basic directional"),ShadowHitRules::IsRadial(EShadowHeroClass::Fighter,0));
+    TestFalse(TEXT("Archer ultimate directional"),ShadowHitRules::IsRadial(EShadowHeroClass::Archer,6));
+    TestTrue(TEXT("Behind inside radius"),ShadowHitRules::InRadialRange(FVector(-150,0,0),200,150));
+    TestTrue(TEXT("Boundary included"),ShadowHitRules::InRadialRange(FVector(0,200,0),200,150));
+    TestFalse(TEXT("Beyond radius"),ShadowHitRules::InRadialRange(FVector(201,0,0),200,150));
+    TestFalse(TEXT("Different floor"),ShadowHitRules::InRadialRange(FVector(0,0,151),200,150));
+    TestTrue(TEXT("Base damage"),FMath::IsNearlyEqual(ShadowHitRules::Outgoing(100,1,0,1,1,false,0),100.f,.001f));
+    TestTrue(TEXT("Level 20 damage"),FMath::IsNearlyEqual(ShadowHitRules::Outgoing(100,20,0,1,1,false,0),157.f,.001f));
+    TestTrue(TEXT("Zone and critical"),FMath::IsNearlyEqual(ShadowHitRules::Outgoing(100,1,.2f,.2f,1,true,.5f),48.f,.001f));
+    TestTrue(TEXT("Critical cap"),FMath::IsNearlyEqual(ShadowHitRules::CriticalChance(1.f),.60f));
+    TestTrue(TEXT("Guard armor passive"),FMath::IsNearlyEqual(ShadowHitRules::Incoming(100,150,.2f,.6f,.85f),6.8f,.001f));
+    TestEqual(TEXT("Overkill limited to health"),ShadowHitRules::Incoming(100,10,1,0,1),10.f);
+    TestEqual(TEXT("Negative damage rejected"),ShadowHitRules::Incoming(-1,100,1,0,1),0.f);
     return true;
 }
 #endif

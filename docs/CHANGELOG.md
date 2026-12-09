@@ -17,3 +17,5 @@ Versões descrevem entregas de código; testes só quando explicitamente confirm
 - v0.3.3: dano real flutuante, crítico destacado, dano recebido, faíscas e traços de ataque à distância; feedback cosmético local via RPC do servidor; sete testes obrigatórios. Código sem validação local ainda. Sem mudança de regras de combate.
 
 - Infraestrutura: guia genérico UE 5.8 + MCP integral, setup Shadow Reborn e plugins opcionais exclusivos do Editor. Handshake/PIE pendentes; sem mudança de versão de gameplay (v0.3.3).
+
+- v0.3.4: resolução de acertos radiais para Baluarte, Chute Giratório e Terremoto, seleção de alvos por distância, fórmulas testáveis de dano/crítico/defesa e combo interrompido por atordoamento. Oito testes obrigatórios; compilação e playtest pendentes.

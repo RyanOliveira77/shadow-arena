@@ -1,4 +1,5 @@
 #include "ShadowHero.h"
+#include "ShadowHitRules.h"
 #include "ShadowArena.h"
 #include "ShadowGameMode.h"
 #include "ShadowLoot.h"
@@ -171,7 +172,8 @@ void AShadowHero::TickBot(float DeltaSeconds,float Now)
             for (int32 I : {3,2,1,0})
             {
                 const FShadowSkill& Skill=Data.Skills[I];
-                if (GetSkillRank(I)>0 && GetSkillCooldown(I)<=0.f && Distance<=Skill.Reach+30.f)
+                const float Reach=Skill.Reach+(ShadowHitRules::IsRadial(HeroClass,static_cast<uint8>(I+3))?0.f:30.f);
+                if (GetSkillRank(I)>0 && GetSkillCooldown(I)<=0.f && Distance<=Reach)
                 { UseSkill(I); return; }
             }
             if (Distance<=Data.BasicReach+30.f) { BasicAttack(); return; }

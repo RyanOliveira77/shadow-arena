@@ -1,5 +1,7 @@
 #include "ShadowHero.h"
 #include "ShadowProgression.h"
+#include "ShadowHitRules.h"
+#include "Engine/OverlapResult.h"
 #include "ShadowGameMode.h"
 #include "ShadowGameState.h"
 #include "Net/UnrealNetwork.h"
@@ -296,7 +298,7 @@ void AShadowHero::BasicAttack()
     const float Now = GetWorld()->GetTimeSeconds();
     if (bAttacking)
     {
-        if (Health > 0.f && ComboStep > 0 && ComboStep < 3 && Now >= AttackStart + (AttackEnds-AttackStart)*0.4f)
+        if (Health > 0.f && !IsStunned() && AttackStyle<3 && ComboStep > 0 && ComboStep < 3 && Now >= AttackStart + (AttackEnds-AttackStart)*0.4f)
             bComboQueued = true;
         return;
     }
@@ -375,49 +377,74 @@ void AShadowHero::ResolveHit()
     Objects.AddObjectTypesToQuery(ECC_Pawn);
     FCollisionQueryParams Params;
     Params.AddIgnoredActor(this);
-    TArray<FHitResult> Hits;
-    GetWorld()->SweepMultiByObjectType(Hits,Start,End,FQuat::Identity,Objects,
-        FCollisionShape::MakeSphere(PendingRadius),Params);
-    Hits.Sort([Start](const FHitResult& A,const FHitResult& B)
+    const bool bRadial=ShadowHitRules::IsRadial(HeroClass,static_cast<uint8>(AttackStyle));
+    TArray<AActor*> Candidates;
+    if (bRadial)
     {
-        return FVector::DistSquared(Start,A.ImpactPoint)<FVector::DistSquared(Start,B.ImpactPoint);
+        TArray<FOverlapResult> Overlaps;
+        GetWorld()->OverlapMultiByObjectType(Overlaps,Start,FQuat::Identity,Objects,
+            FCollisionShape::MakeSphere(FMath::Sqrt(FMath::Square(PendingReach)+FMath::Square(150.f))),Params);
+        for (const FOverlapResult& Overlap : Overlaps)
+            if (AActor* Candidate=Overlap.GetActor()) Candidates.AddUnique(Candidate);
+    }
+    else
+    {
+        TArray<FHitResult> Hits;
+        GetWorld()->SweepMultiByObjectType(Hits,Start,End,FQuat::Identity,Objects,
+            FCollisionShape::MakeSphere(PendingRadius),Params);
+        for (const FHitResult& Hit : Hits)
+            if (AActor* Candidate=Hit.GetActor()) Candidates.AddUnique(Candidate);
+    }
+    Candidates.RemoveAll([](AActor* Candidate){ return !IsValid(Candidate); });
+    Candidates.Sort([Start](const AActor& A,const AActor& B)
+    {
+        return FVector::DistSquared(Start,A.GetActorLocation())<FVector::DistSquared(Start,B.GetActorLocation());
     });
     UpdateFogDebuff();
     const float ZoneMultiplier=GetFogDamageMultiplier();
     const FShadowEquipment Stats=GetEquipmentStats();
-    const float EquippedDamage=PendingDamage*ShadowProgression::BasicMultiplier(HeroLevel)*(1.f+Stats.Attack)*
-        (HeroClass==EShadowHeroClass::Mage && AttackStyle>=3?1.15f:1.f)*
+    const int32 AttackLevel=HeroLevel;
+    const float ClassPassive=(HeroClass==EShadowHeroClass::Mage && AttackStyle>=3?1.15f:1.f)*
         (HeroClass==EShadowHeroClass::Fighter && AttackStyle<3?1.10f:1.f);
-    TSet<AActor*> Damaged;
     bool bAnyFeedback=false;
     AShadowPlayerController* AttackerPC=Cast<AShadowPlayerController>(GetController());
-    for (const FHitResult& Hit : Hits)
+    for (AActor* Target : Candidates)
     {
-        AActor* Target = Hit.GetActor();
-        if (!IsValid(Target) || Target == this || Damaged.Contains(Target)) continue;
+        if (!IsValid(Target) || Target==this) continue;
         if (const AShadowHero* Other=Cast<AShadowHero>(Target))
+        {
             if (!Other->bClassSelected || Other->Health<=0.f) continue;
-        const FVector Offset = (Target->GetActorLocation()-Start).GetSafeNormal2D();
-        if (FVector::DotProduct(GetActorForwardVector(),Offset) < 0.15f) continue;
+        }
+        else if (const AShadowTrainingTarget* Monster=Cast<AShadowTrainingTarget>(Target))
+        {
+            if (Monster->Health<=0.f) continue;
+        }
+        else continue;
+        const FVector Offset=Target->GetActorLocation()-Start;
+        if (bRadial)
+        {
+            if (!ShadowHitRules::InRadialRange(Offset,PendingReach,150.f)) continue;
+        }
+        else if (FVector::DotProduct(Aim.GetSafeNormal2D(),Offset.GetSafeNormal2D())<.15) continue;
         FHitResult Wall;
         FCollisionQueryParams Sight;
         Sight.AddIgnoredActor(this);
         Sight.AddIgnoredActor(Target);
         if (GetWorld()->LineTraceSingleByChannel(Wall,Start,Target->GetActorLocation(),ECC_Visibility,Sight)) continue;
-        Damaged.Add(Target);
         float Passive=1.f;
         if (HeroClass==EShadowHeroClass::Assassin && FVector::DotProduct(Target->GetActorForwardVector(),(Start-Target->GetActorLocation()).GetSafeNormal2D())<-.5f) Passive=1.3f;
         if (HeroClass==EShadowHeroClass::Archer && FVector::DistSquared2D(Start,Target->GetActorLocation())>=FMath::Square(800.f)) Passive=1.2f;
-        const bool bCritical=FMath::FRand()<FMath::Clamp(.05f+Stats.CriticalChance,0.f,.60f);
-        const float Critical=bCritical?1.5f+Stats.CriticalBonus:1.f;
+        const bool bCritical=FMath::FRand()<ShadowHitRules::CriticalChance(Stats.CriticalChance);
+        const float Damage=ShadowHitRules::Outgoing(PendingDamage,AttackLevel,Stats.Attack,ZoneMultiplier,
+            Passive*ClassPassive,bCritical,Stats.CriticalBonus);
         const FVector FeedbackPosition=Target->GetActorLocation()+FVector(0,0,40);
-        const float Dealt=UGameplayStatics::ApplyDamage(Target,EquippedDamage*ZoneMultiplier*Passive*Critical,GetController(),this,UDamageType::StaticClass());
+        const float Dealt=UGameplayStatics::ApplyDamage(Target,Damage,GetController(),this,UDamageType::StaticClass());
         if (Dealt>0.f && AttackerPC)
         {
             AttackerPC->ClientCombatFeedback(Dealt,FeedbackPosition,Start+FVector(0,0,35),static_cast<uint8>(AttackStyle),static_cast<uint8>(HeroClass),bCritical,false);
             bAnyFeedback=true;
         }
-        if (Dealt>0.f)
+        if (Dealt>0.f && IsValid(Target))
         {
             if (AShadowTrainingTarget* Monster=Cast<AShadowTrainingTarget>(Target)) Monster->ApplyControl(PendingStun,PendingSlow);
             else if (AShadowHero* Other=Cast<AShadowHero>(Target)) Other->ApplyControl(PendingStun,PendingSlow);
@@ -479,6 +506,7 @@ void AShadowHero::Tick(float DeltaSeconds)
     if (bAttacking)
     {
         if (bHitPending && Now >= HitAt) { bHitPending=false; ResolveHit(); }
+        if (Mode && Mode->IsMatchFinished()) { UpdatePrototypePose(DeltaSeconds,Now); return; }
         if (Now >= AttackEnds)
         {
             bAttacking=false;
@@ -495,18 +523,18 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
 {
     AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
     if (!HasAuthority() || (Mode && Mode->IsMatchFinished()) || !bClassSelected || Health <= 0.f || DamageAmount <= 0.f || ShadowCombatRules::IsDodgeProtected(GetWorld()->GetTimeSeconds(),DodgeEnds,DodgeDuration())) return 0.f;
-    float Actual = DamageAmount;
+    float Guard=1.f;
     if (bGuarding && IsValid(DamageCauser))
     {
         const FVector Direction=(DamageCauser->GetActorLocation()-GetActorLocation()).GetSafeNormal2D();
         if (FVector::DotProduct(GetActorForwardVector(),Direction) >= 0.35f)
         {
-            Actual *= ClassData().GuardMultiplier;
+            Guard=ClassData().GuardMultiplier;
         }
     }
     const FShadowEquipment Stats=GetEquipmentStats();
-    Actual *= (1.f-FShadowEquipment::Protection(Stats.Armor,Stats.Reduction))*ClassData().DamageTakenMultiplier;
-    Actual = FMath::Min(Health,Actual);
+    const float Actual=ShadowHitRules::Incoming(DamageAmount,Health,Guard,FShadowEquipment::Protection(Stats.Armor,Stats.Reduction),ClassData().DamageTakenMultiplier);
+    if (Actual<=0.f) return 0.f;
     Health -= Actual;
     if (AShadowPlayerController* VictimPC=Cast<AShadowPlayerController>(GetController()))
         VictimPC->ClientCombatFeedback(Actual,GetActorLocation()+FVector(0,0,70),IsValid(DamageCauser)?DamageCauser->GetActorLocation():GetActorLocation(),0,static_cast<uint8>(HeroClass),false,true);
@@ -890,6 +918,9 @@ void AShadowHero::ApplyControl(float Stun,float Slow)
     StunnedUntil=Now+FMath::Min(1.5f,Stun);
     NextControlAt=StunnedUntil+1.5f;
     bAttacking=bHitPending=bComboQueued=bSprinting=false;
+    ComboStep=0;
+    ComboExpires=0.f;
+    DodgeDirection=FVector::ZeroVector;
     StopGuard();
     GetCharacterMovement()->StopMovementImmediately();
 }

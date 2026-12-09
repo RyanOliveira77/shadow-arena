@@ -75,3 +75,6 @@ v0.3.3 feedback de impactos, dano e crítico; depois balanceamento/habilidades, 
 
 ## Atualização v0.3.3 — feedback visual
 Números flutuantes de dano efetivamente aplicado após mitigação, branco para ataque, dourado CRIT para crítico e vermelho para dano recebido; faíscas de impacto e traços de ataque à distância em cores por classe, desenhados no Canvas. Feedback cosmético do servidor ao cliente dono via RPC não confiável (perda não altera dano). Até 32 eventos, 0,9 s por número, efeito 0,18 s; não cobre a tela nem usa Niagara. Sem alterar dano, custos, zona, níveis ou recargas. Não são projéteis físicos, partículas 3D ou arte final, não há efeitos para espectadores/bots sem controlador local. Validação pendente. Sete testes obrigatórios.
+
+## v0.3.4 — resolução de acertos
+Baluarte, Chute Giratório e Terremoto passam a acertar em círculo ao redor do atacante (alcance existente e tolerância vertical de 150 cm), inclusive atrás, com verificação de linha de visão. Outros ataques mantêm direção. Alvos únicos ordenados por distância real; bots respeitam alcance radial. Fórmulas de dano/crítico/defesa centralizadas, valores existentes preservados. Combo cancelado ao atordoar. Oito testes obrigatórios. Build e gameplay pendentes.
