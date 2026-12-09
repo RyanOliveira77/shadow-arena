@@ -1,4 +1,5 @@
 #include "ShadowHero.h"
+#include "ShadowProgression.h"
 #include "ShadowGameMode.h"
 #include "ShadowArena.h"
 #include "ShadowLoot.h"
@@ -146,6 +147,10 @@ void AShadowHero::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction(TEXT("ChooseAssassin"), IE_Pressed, this, &AShadowHero::ChooseAssassin);
     Input->BindAction(TEXT("ChooseMage"), IE_Pressed, this, &AShadowHero::ChooseMage);
     Input->BindAction(TEXT("ChooseArcher"), IE_Pressed, this, &AShadowHero::ChooseArcher);
+    Input->BindAction(TEXT("UpgradeQ"), IE_Pressed, this, &AShadowHero::UpgradeQ);
+    Input->BindAction(TEXT("UpgradeE"), IE_Pressed, this, &AShadowHero::UpgradeE);
+    Input->BindAction(TEXT("UpgradeF"), IE_Pressed, this, &AShadowHero::UpgradeF);
+    Input->BindAction(TEXT("UpgradeR"), IE_Pressed, this, &AShadowHero::UpgradeR);
 }
 
 void AShadowHero::MoveForward(float Value)
@@ -237,7 +242,7 @@ void AShadowHero::BasicAttack()
     AttackStyle = ComboStep-1;
     PendingStun=PendingSlow=0.f;
     bSingleTarget=Data.bRanged;
-    BeginAttack(Data.BasicDamage[ComboStep-1],Data.BasicReach,Data.BasicRadius,Data.BasicWindup,Data.BasicDuration+(ComboStep==3?.13f:0.f));
+    BeginAttack(Data.BasicDamage[ComboStep-1]*ShadowProgression::BasicMultiplier(HeroLevel),Data.BasicReach,Data.BasicRadius,Data.BasicWindup,Data.BasicDuration+(ComboStep==3?.13f:0.f));
     ComboExpires = AttackEnds + 0.50f;
 }
 
@@ -254,10 +259,10 @@ float AShadowHero::GetSkillCooldown(int32 Index) const
 
 void AShadowHero::UseSkill(int32 Index)
 {
-    if (Index<0 || Index>=4 || !CanAct() || GetSkillCooldown(Index)>0.f) return;
+    if (Index<0 || Index>=4 || SkillRanks[Index]<=0 || !CanAct() || GetSkillCooldown(Index)>0.f) return;
     const FShadowSkill& Skill=ClassData().Skills[Index];
     if (!SpendStamina(Skill.Cost)) return;
-    NextSkill[Index]=GetWorld()->GetTimeSeconds()+Skill.Cooldown;
+    NextSkill[Index]=GetWorld()->GetTimeSeconds()+Skill.Cooldown*ShadowProgression::SkillCooldownMultiplier(SkillRanks[Index]);
     ComboStep=0;
     bComboQueued=false;
     AttackStyle=Index+3;
@@ -270,7 +275,7 @@ void AShadowHero::UseSkill(int32 Index)
         FHitResult Block;
         AddActorWorldOffset(GetActorForwardVector()*90.f,true,&Block);
     }
-    BeginAttack(Skill.Damage,Skill.Reach,Skill.Radius,Skill.Windup,Skill.Duration);
+    BeginAttack(Skill.Damage*ShadowProgression::SkillDamageMultiplier(SkillRanks[Index]),Skill.Reach,Skill.Radius,Skill.Windup,Skill.Duration);
 }
 
 void AShadowHero::BeginAttack(float Damage,float Reach,float Radius,float Windup,float Duration)
@@ -410,6 +415,7 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
 void AShadowHero::ResetTraining()
 {
     if (!bClassSelected || Health > 0.f) return;
+    ResetProgression();
     Health=MaxHealth;
     Stamina=100.f;
     StunnedUntil=SlowedUntil=NextControlAt=0.f;
@@ -591,7 +597,8 @@ void AShadowHero::SelectClass(EShadowHeroClass NewClass)
     if (!HasAuthority() || bClassSelected) return;
     HeroClass=NewClass;
     const auto& Data=ClassData();
-    MaxHealth=Health=Data.Health;
+    ResetProgression();
+    Health=MaxHealth;
     WalkSpeed=Data.Walk;
     SprintSpeed=Data.Sprint;
     bClassSelected=true;
@@ -621,3 +628,57 @@ void AShadowHero::ApplyControl(float Stun,float Slow)
     StopGuard();
     GetCharacterMovement()->StopMovementImmediately();
 }
+
+void AShadowHero::ResetProgression()
+{
+    HeroLevel=1;
+    Experience=SkillPoints=0;
+    SkillRanks[0]=SkillRanks[1]=SkillRanks[2]=1;
+    SkillRanks[3]=0;
+    MaxHealth=ClassData().Health;
+}
+
+int32 AShadowHero::GetXPToNextLevel() const
+{
+    return ShadowProgression::XPToNext(HeroLevel);
+}
+
+int32 AShadowHero::GetSkillRank(int32 Index) const
+{
+    return Index>=0 && Index<4 ? SkillRanks[Index] : 0;
+}
+
+void AShadowHero::AwardExperience(int32 Amount)
+{
+    if (!HasAuthority() || !bClassSelected || Health<=0.f || Amount<=0 || HeroLevel>=ShadowProgression::MaxLevel) return;
+    Experience+=FMath::Min(Amount,10000);
+    while (HeroLevel<ShadowProgression::MaxLevel && Experience>=GetXPToNextLevel())
+    {
+        Experience-=GetXPToNextLevel();
+        ++HeroLevel;
+        ++SkillPoints;
+        const float OldMax=MaxHealth;
+        MaxHealth=ClassData().Health*ShadowProgression::HealthMultiplier(HeroLevel);
+        Health=FMath::Min(MaxHealth,Health+MaxHealth-OldMax);
+    }
+    if (HeroLevel>=ShadowProgression::MaxLevel) Experience=0;
+}
+
+bool AShadowHero::CanUpgradeSkill(int32 Index) const
+{
+    if (!bClassSelected || Health<=0.f || SkillPoints<=0 || Index<0 || Index>=4) return false;
+    const int32 Rank=SkillRanks[Index];
+    return Rank<ShadowProgression::MaxSkillRank && HeroLevel>=ShadowProgression::RequiredLevel(Index,Rank+1);
+}
+
+void AShadowHero::UpgradeSkill(int32 Index)
+{
+    if (!HasAuthority() || !CanUpgradeSkill(Index)) return;
+    --SkillPoints;
+    ++SkillRanks[Index];
+    // Existing cooldown is unchanged; the new rank affects future casts.
+}
+void AShadowHero::UpgradeQ(){ UpgradeSkill(0); }
+void AShadowHero::UpgradeE(){ UpgradeSkill(1); }
+void AShadowHero::UpgradeF(){ UpgradeSkill(2); }
+void AShadowHero::UpgradeR(){ UpgradeSkill(3); }
