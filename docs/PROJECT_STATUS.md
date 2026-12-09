@@ -33,10 +33,13 @@ Abrir Invoke-Item .\ShadowReborn.uproject, salvar/configurar mapa Basic local co
 - [ ] Verificar pacote Windows (ainda não produzido).
 
 ## Próxima etapa — ponto de retomada
-v0.3.4 já publicada (d73080a14027662d748f338390263825432b8001). Próxima ação: validar compilação e oito testes no Windows, corrigir regressões e testar gameplay antes de mudar balanceamento. Depois melhorias individuais de habilidades, UI/arte; rede pública somente após segurança e testes. Último checkpoint: [sessão 2026-12-09-01](sessions/2026-12-09-01.md). Problemas em [BUGS_AND_SOLUTIONS.md](BUGS_AND_SOLUTIONS.md). Guia geral [PROJECT_GUIDE.md](PROJECT_GUIDE.md). A alteração de documentação não muda a versão do jogo.
+v0.3.4 já publicada (d73080a14027662d748f338390263825432b8001). Próxima ação: validar compilação e oito testes no Windows, corrigir regressões e testar gameplay antes de mudar balanceamento. Depois melhorias individuais de habilidades, UI/arte; rede pública somente após segurança e testes. Último checkpoint: [sessão 2026-12-09-02](sessions/2026-12-09-02.md). Problemas em [BUGS_AND_SOLUTIONS.md](BUGS_AND_SOLUTIONS.md). Guia geral [PROJECT_GUIDE.md](PROJECT_GUIDE.md). A alteração de documentação não muda a versão do jogo.
 
 ## Integração Unreal MCP
 Guia original e setup local adicionados. ModelContextProtocol e AllToolsets opcionais, somente Editor. Conexão, disponibilidade dos plugins e testes visuais MCP pendentes no PC; nenhuma alteração de gameplay. Ver [setup](UNREAL_MCP_SETUP.md).
 
 ## v0.3.4
 Resolução radial para três habilidades, filtro de alvos, centralização de dano/crítico/defesa, cancelamento de combo e proteção contra dano inválido. Sem alteração de valores de balanceamento ou vigor. Testar combate em torno do personagem, paredes, distância, múltiplos alvos e LAN. Nenhuma execução Unreal nesta etapa; próxima prioridade é validar build e gameplay antes de novos ajustes numéricos.
+
+## Pipeline de conteúdo
+ZIPs analisados; ferramenta própria de preparação de catálogo e importação interativa criada. Sem recursos finais ou código dos extratores incorporados. Testes Python e Editor pendentes. HEAD antes desta etapa era 8dc85f58833e2080af521373000adbe896e21b54 (v0.3.4); a expansão de classes/itens v0.3.5 anunciada anteriormente não estava publicada. Retomar após validação do build, testar pipeline com assets autorizados e integrar modelos/animações em C++/Blueprints.

@@ -1,0 +1,55 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from content_pipeline import read_manifest, prepare
+
+
+class ContentPipelineTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.inbox = self.root / "inbox"
+        self.inbox.mkdir()
+        (self.inbox / "hero.fbx").write_bytes(b"synthetic placeholder; never import")
+        self.data = {"schema": 1, "assets": [], "items": [], "characters": []}
+        self.path = self.root / "manifest.json"
+        self.rights = dict(creator="Test", license="Test fixture", source="Generated",
+                           approved_for_project=True)
+
+    def manifest(self):
+        self.path.write_text(json.dumps(self.data), encoding="utf-8")
+        return self.path
+
+    def test_valid_plan(self):
+        self.data["assets"].append(dict(self.rights, id="hero_mesh", kind="skeletal_mesh", file="hero.fbx"))
+        result = prepare(self.manifest(), self.inbox, self.root / "out")
+        self.assertEqual(result["assets"][0]["destination"], "/Game/ShadowReborn/Imported/hero_mesh")
+        self.assertTrue((self.root / "out" / "item_catalog.csv").is_file())
+
+    def test_reject_missing_approval(self):
+        self.data["assets"].append(dict(self.rights, id="hero_mesh", kind="skeletal_mesh", file="hero.fbx",
+                                        approved_for_project=False))
+        with self.assertRaises(ValueError):
+            read_manifest(self.manifest(), self.inbox)
+
+    def test_reject_escape(self):
+        self.data["assets"].append(dict(self.rights, id="hero_mesh", kind="skeletal_mesh", file="../hero.fbx"))
+        with self.assertRaises(ValueError):
+            read_manifest(self.manifest(), self.inbox)
+
+    def test_reject_invalid_stats(self):
+        self.data["items"].append(dict(self.rights, id="bad_item", kind="weapon", tier=5, name="Test",
+                                       stats={"critical_percent": 120}))
+        with self.assertRaises(ValueError):
+            read_manifest(self.manifest(), self.inbox)
+
+    def test_reject_missing_mesh(self):
+        self.data["characters"].append(dict(self.rights, id="hero", name="Test", mesh="absent", animations={}))
+        with self.assertRaises(ValueError):
+            read_manifest(self.manifest(), self.inbox)
+
+
+if __name__ == "__main__":
+    unittest.main()

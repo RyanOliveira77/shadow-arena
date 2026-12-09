@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "assets": [],
+  "items": [
+    {
+      "id": "training_blade",
+      "name": "Lamina de teste",
+      "kind": "weapon",
+      "tier": 1,
+      "stats": {
+        "attack_percent": 10,
+        "critical_percent": 3
+      },
+      "creator": "Shadow Reborn",
+      "license": "Original example",
+      "source": "Project-authored test values",
+      "approved_for_project": true
+    },
+    {
+      "id": "training_mail",
+      "name": "Armadura de teste",
+      "kind": "armor",
+      "tier": 1,
+      "stats": {
+        "armor": 8,
+        "bonus_hp": 10
+      },
+      "creator": "Shadow Reborn",
+      "license": "Original example",
+      "source": "Project-authored test values",
+      "approved_for_project": true
+    }
+  ],
+  "characters": []
+}

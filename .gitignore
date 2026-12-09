@@ -22,3 +22,7 @@ Thumbs.db
 .env.*
 !.env.example
 # Manter Config, Content, Source, Plugins e .uproject versionados.
+
+# Staging local de recursos; revisar licencas antes de versionar Content.
+/ContentInbox/
+__pycache__/

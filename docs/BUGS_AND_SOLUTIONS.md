@@ -42,3 +42,6 @@ Configuração opcional editor-only e guia em 1db8503f639175395b64e3f20782cb0d36
 
 ## Modelo de novo registro
 ID, data/versão, sintomas, reprodução, causa confirmada ou hipótese, correção/commit, evidência de teste, estado, próxima ação. Mover casos longos para docs/bugs/ e referenciar. Não incluir segredos ou dados pessoais.
+
+### SR-011 — Conteúdo externo e licenças
+ZIPs não contêm modelos/animações do jogo. Licença não comercial do extractor, MIT limitada ao fork do unpacker, sem licença de assets BDO. Solução: pipeline independente e staging local, apenas recursos autorizados; validação Editor pendente. HEAD verificado ainda v0.3.4; expansão v0.3.5 não publicada.

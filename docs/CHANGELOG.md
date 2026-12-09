@@ -21,3 +21,5 @@ Versões descrevem entregas de código; testes só quando explicitamente confirm
 - v0.3.4: resolução de acertos radiais para Baluarte, Chute Giratório e Terremoto, seleção de alvos por distância, fórmulas testáveis de dano/crítico/defesa e combo interrompido por atordoamento. Oito testes obrigatórios; compilação e playtest pendentes.
 
 - Checkpoint de documentação: três arquivos principais (guia curto, estado atual, bugs/soluções), histórico de sessões e regra de encerramento em AGENTS.md. Sem mudança de gameplay (v0.3.4).
+
+- Infraestrutura de conteúdo: análise dos dois ZIPs e criação do pipeline independente para catálogos e importação interativa de recursos autorizados; sem mudança de gameplay. Testes pendentes.
