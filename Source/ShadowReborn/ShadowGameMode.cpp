@@ -6,6 +6,7 @@
 #include "ShadowHUD.h"
 #include "ShadowArena.h"
 #include "ShadowLegendaryChest.h"
+#include "ShadowLoot.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerController.h"
@@ -23,6 +24,22 @@ AShadowGameMode::AShadowGameMode()
     GameStateClass = AShadowGameState::StaticClass();
     PlayerStateClass = AShadowPlayerState::StaticClass();
     PlayerControllerClass = AShadowPlayerController::StaticClass();
+}
+
+void AShadowGameMode::InitGame(const FString& MapName,const FString& Options,FString& ErrorMessage)
+{
+    Super::InitGame(MapName,Options,ErrorMessage);
+    if (!ErrorMessage.IsEmpty()) return;
+    if (UGameplayStatics::HasOption(Options,TEXT("ShadowCode")))
+    {
+        const FString Code=UGameplayStatics::ParseOption(Options,TEXT("ShadowCode"));
+        if (!AShadowPlayerController::IsValidRoomCode(Code))
+        {
+            ErrorMessage=TEXT("Codigo de sala invalido.");
+            return;
+        }
+        RoomCode=Code;
+    }
 }
 
 void AShadowGameMode::StartPlay()
@@ -391,13 +408,15 @@ void AShadowGameMode::PreLogin(const FString& Options,const FString& Address,con
 {
     Super::PreLogin(Options,Address,UniqueId,ErrorMessage);
     if (!ErrorMessage.IsEmpty()) return;
-    if (bMatchStarted) ErrorMessage=TEXT("Partida ja iniciada.");
+    if (bResettingNetworkRound || bMatchStarted) ErrorMessage=TEXT("Partida ja iniciada ou retornando ao lobby.");
+    else if (IsRoomProtected() && !RoomCode.Equals(UGameplayStatics::ParseOption(Options,TEXT("ShadowCode")),ESearchCase::CaseSensitive))
+        ErrorMessage=TEXT("Codigo de sala incorreto.");
     else if (GetNumPlayers()>=NetworkLobbyCapacity) ErrorMessage=TEXT("Sala cheia.");
 }
 
 void AShadowGameMode::TryStartNetworkMatch()
 {
-    if (!HasAuthority() || !IsNetworkLobby() || bMatchStarted || !GetWorld()) return;
+    if (!HasAuthority() || !IsNetworkLobby() || bMatchStarted || bResettingNetworkRound || !GetWorld()) return;
     TArray<AShadowHero*> Players;
     for (FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)
     {
@@ -447,9 +466,12 @@ void AShadowGameMode::TryStartNetworkMatch()
     bBattleRoyaleActive=true;
     MenuScreen=EShadowMenuScreen::Match;
     ActiveArena->ResetMatchClock();
+    LobbyTransforms.Reset();
     for (int32 I=0;I<Players.Num();++I)
     {
         AShadowHero* Hero=Players[I];
+        if (AController* C=Hero->GetController())
+            LobbyTransforms.Add(TWeakObjectPtr<AController>(C),Hero->GetActorTransform());
         const AShadowPlayerState* PS=Hero->GetPlayerState<AShadowPlayerState>();
         Hero->StartNetworkClass(PS->GetSelectedClass());
         Hero->GetCharacterMovement()->StopMovementImmediately();
@@ -479,6 +501,7 @@ void AShadowGameMode::Logout(AController* Exiting)
         Hero->Health=0.f;
         Hero->StopForMatchEnd();
     }
+    LobbyTransforms.Remove(TWeakObjectPtr<AController>(Exiting));
     Super::Logout(Exiting);
     if (IsNetworkLobby() && bMatchStarted)
         GetWorld()->GetTimerManager().SetTimerForNextTick(this,&AShadowGameMode::NotifyElimination);
@@ -548,6 +571,88 @@ void AShadowGameMode::ChangeNetworkFill(int32 Direction)
     for (int32 I=0;I<5;++I)
         if (Presets[I]==NetworkFillTarget) { Index=I; break; }
     NetworkFillTarget=Presets[FMath::Clamp(Index+(Direction>0?1:-1),0,4)];
+    if (AShadowGameState* State=GetGameState<AShadowGameState>())
+    {
+        State->RefreshFromAuthority();
+        State->ForceNetUpdate();
+    }
+}
+
+void AShadowGameMode::ReturnNetworkPlayersToLobby()
+{
+    if (!HasAuthority() || !IsNetworkLobby() || !bMatchFinished || bResettingNetworkRound || !GetWorld()) return;
+    TGuardValue<bool> ResetGuard(bResettingNetworkRound,true);
+    TArray<APlayerController*> Controllers;
+    TArray<AShadowHero*> ReplacementPawns;
+    for (FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)
+    {
+        APlayerController* PC=(*It).Get();
+        if (!IsValid(PC) || !PC->GetPlayerState<AShadowPlayerState>()) continue;
+        const FTransform* Saved=LobbyTransforms.Find(TWeakObjectPtr<AController>(PC));
+        if (!Saved)
+        {
+            for (AShadowHero* Replacement : ReplacementPawns) if (IsValid(Replacement)) Replacement->Destroy();
+            UE_LOG(LogTemp,Warning,TEXT("Rematch: missing lobby transform."));
+            return;
+        }
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+        AShadowHero* NewHero=GetWorld()->SpawnActor<AShadowHero>(AShadowHero::StaticClass(),Saved->GetLocation(),Saved->Rotator(),Params);
+        if (!IsValid(NewHero))
+        {
+            for (AShadowHero* Replacement : ReplacementPawns) if (IsValid(Replacement)) Replacement->Destroy();
+            UE_LOG(LogTemp,Warning,TEXT("Rematch: replacement spawn failed."));
+            return;
+        }
+        Controllers.Add(PC);
+        ReplacementPawns.Add(NewHero);
+    }
+    if (Controllers.IsEmpty()) return;
+
+    // Retain the arena geometry and connection. Remove only the previous round actors.
+    for (int32 I=0;I<Controllers.Num();++I)
+    {
+        APlayerController* PC=Controllers[I];
+        APawn* OldPawn=PC->GetPawn();
+        PC->UnPossess();
+        PC->Possess(ReplacementPawns[I]);
+        PC->SetControlRotation(ReplacementPawns[I]->GetActorRotation());
+        PC->SetViewTarget(ReplacementPawns[I]);
+        PC->ClientSetViewTarget(ReplacementPawns[I]);
+        PC->GetPlayerState<AShadowPlayerState>()->ResetLobbyReady();
+        if (IsValid(OldPawn)) OldPawn->Destroy();
+    }
+    for (const auto& Hero : Competitors)
+        if (IsValid(Hero.Get()) && Hero->bIsBot) Hero->Destroy();
+    for (const auto& Chest : MatchChests)
+        if (IsValid(Chest.Get())) Chest->Destroy();
+    TArray<AActor*> Cleanup;
+    if (IsValid(ActiveArena))
+    {
+        const FVector Origin=ActiveArena->GetActorLocation();
+        auto InArena=[Origin](const FVector& Location)
+        {
+            const FVector Delta=Location-Origin;
+            return FMath::Abs(Delta.X)<=AShadowArena::HalfMapSize+1000.f &&
+                FMath::Abs(Delta.Y)<=AShadowArena::HalfMapSize+1000.f;
+        };
+        for (TActorIterator<AShadowTrainingTarget> It(GetWorld());It;++It)
+            if (It->bArenaMonster && InArena(It->GetActorLocation())) Cleanup.Add(*It);
+        for (TActorIterator<AShadowLoot> It(GetWorld());It;++It)
+            if (InArena(It->GetActorLocation())) Cleanup.Add(*It);
+    }
+    for (AActor* Actor : Cleanup) if (IsValid(Actor)) Actor->Destroy();
+
+    Competitors.Reset();
+    MatchChests.Reset();
+    LobbyTransforms.Reset();
+    LegendaryChest=nullptr;
+    Winner=nullptr;
+    bLegendaryChestSpawned=false;
+    bBattleRoyaleActive=false;
+    bMatchStarted=false;
+    bMatchFinished=false;
+    MenuScreen=EShadowMenuScreen::Main;
     if (AShadowGameState* State=GetGameState<AShadowGameState>())
     {
         State->RefreshFromAuthority();
