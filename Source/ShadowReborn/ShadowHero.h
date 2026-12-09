@@ -68,7 +68,7 @@ public:
     FShadowEquipment GetEquipmentStats() const;
     bool CanManageInventory() const;
     void RequestInventoryAction(int32 Index,bool bDrop);
-    float GetDodgeCooldown() const;
+    void ReleaseHeldInputs();
     float DodgeDuration() const;
     float GetPotionCooldown() const;
     bool CanReceiveLoot(const AShadowLoot* Item) const;
@@ -233,8 +233,6 @@ private:
     float AttackEnds = 0.f;
     UPROPERTY(Replicated)
     float DodgeEnds = 0.f;
-    UPROPERTY(Replicated)
-    float NextDodgeAt=0.f;
     UPROPERTY(Replicated)
     float NextSkill[4] = {0.f,0.f,0.f,0.f};
     float PendingDamage = 0.f;

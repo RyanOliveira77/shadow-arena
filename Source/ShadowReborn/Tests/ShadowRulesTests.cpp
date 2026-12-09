@@ -5,6 +5,7 @@
 #include "../ShadowProgression.h"
 #include "../ShadowClassData.h"
 #include "../ShadowPlayerController.h"
+#include "../ShadowInventoryLayout.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -121,6 +122,34 @@ bool FShadowRoomCodeRulesTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Travel option injection rejected"),AShadowPlayerController::IsValidRoomCode(TEXT("Arena42?listen")));
     TestFalse(TEXT("Spaces rejected"),AShadowPlayerController::IsValidRoomCode(TEXT("Arena 42")));
     TestFalse(TEXT("Long code"),AShadowPlayerController::IsValidRoomCode(FString::ChrN(33,TEXT('a'))));
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowCombatFreedomTest,"ShadowReborn.Rules.CombatFreedom",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FShadowCombatFreedomTest::RunTest(const FString& Parameters)
+{
+    TestFalse(TEXT("No protection when not dodging"),ShadowCombatRules::IsDodgeProtected(10.f,0.f,.4f));
+    TestFalse(TEXT("Windup vulnerable"),ShadowCombatRules::IsDodgeProtected(1.02f,1.4f,.4f));
+    TestTrue(TEXT("Middle of dodge protected"),ShadowCombatRules::IsDodgeProtected(1.20f,1.4f,.4f));
+    TestFalse(TEXT("Recovery vulnerable"),ShadowCombatRules::IsDodgeProtected(1.36f,1.4f,.4f));
+    TestFalse(TEXT("Finished dodge vulnerable"),ShadowCombatRules::IsDodgeProtected(1.4f,1.4f,.4f));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowInventoryLayoutTest,"ShadowReborn.Rules.InventoryLayout",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FShadowInventoryLayoutTest::RunTest(const FString& Parameters)
+{
+    for (const FVector2D Size : {FVector2D(1280,720),FVector2D(1920,1080)})
+    {
+        const FShadowInventoryLayout L(static_cast<float>(Size.X),static_cast<float>(Size.Y));
+        TestEqual(TEXT("First row"),L.HitRow(L.X+20,L.RowY(0)+5,8),0);
+        TestEqual(TEXT("Last row"),L.HitRow(L.X+20,L.RowY(7)+5,8),7);
+        TestEqual(TEXT("Empty row"),L.HitRow(L.X+20,L.RowY(7)+5,2),INDEX_NONE);
+        for (int32 I=0;I<3;++I)
+            TestEqual(TEXT("Button"),L.HitButton(L.ButtonX(I)+2,L.ButtonY()+2),I);
+        TestEqual(TEXT("Outside panel"),L.HitRow(0,0,8),INDEX_NONE);
+    }
     return true;
 }
 #endif

@@ -1,5 +1,6 @@
 #include "ShadowHUD.h"
 #include "ShadowHero.h"
+#include "ShadowInventoryLayout.h"
 #include "ShadowLoot.h"
 #include "ShadowLegendaryChest.h"
 #include "ShadowGameMode.h"
@@ -53,7 +54,7 @@ void AShadowHUD::DrawHUD()
         DrawRect(FLinearColor(.12f,.12f,.12f),24,Y,BarWidth,20);
         DrawRect(FLinearColor(.75f,.12f,.15f),24,Y,BarWidth*FMath::Clamp(Hero->Health/FMath::Max(1.f,Hero->MaxHealth),0.f,1.f),20);
         DrawText(FString::Printf(TEXT("Vida %.0f / %.0f"),Hero->Health,Hero->MaxHealth),FLinearColor::White,30,Y);
-        DrawText(FString::Printf(TEXT("Esquiva %.1fs | [I] Inventario"),Hero->GetDodgeCooldown()),FLinearColor::White,24,Y+25);
+        DrawText(TEXT("[ALT] Esquiva | [I] Inventario"),FLinearColor::White,24,Y+25);
         static const TCHAR* Keys[]={TEXT("Q"),TEXT("E"),TEXT("F"),TEXT("R")};
         for (int32 I=0;I<4;++I)
         {
@@ -343,7 +344,7 @@ void AShadowHUD::DrawHUD()
     DrawRect(FLinearColor(0.03f,0.03f,0.03f,0.85f), X,Y,W,20.f);
     DrawRect(FLinearColor(0.65f,0.08f,0.08f), X,Y,W*FMath::Clamp(Hero->Health/FMath::Max(1.f,Hero->MaxHealth),0.f,1.f),20.f);
     DrawText(FString::Printf(TEXT("HP %.0f / %.0f"), Hero->Health,Hero->MaxHealth),FLinearColor::White,X+6.f,Y);
-    DrawText(FString::Printf(TEXT("Esquiva %.1fs | [I] Inventario"),Hero->GetDodgeCooldown()),FLinearColor::White,X,Y+27.f);
+    DrawText(TEXT("[ALT] Esquiva | [I] Inventario"),FLinearColor::White,X,Y+27.f);
     DrawText(TEXT("LMB combo | RMB guarda | Space salto | Alt esquiva | Shift corrida"),FLinearColor::White,X,Y+54.f);
     for (int32 Index=0;Index<4;++Index)
     {
@@ -463,7 +464,8 @@ void AShadowHUD::DrawInventory(const AShadowHero* Hero)
     const AShadowPlayerController* PC=Cast<AShadowPlayerController>(PlayerOwner);
     if (!PC || !PC->IsInventoryOpen() || !Hero->CanManageInventory()) return;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
-    const float X=W*.24f,Y=H*.10f,Width=W*.74f,Height=H*.80f;
+    const FShadowInventoryLayout Layout(W,H);
+    const float X=Layout.X,Y=Layout.Y,Width=Layout.Width,Height=Layout.Height;
     const float Scale=FMath::Clamp(W/1280.f,.55f,1.f);
     const FLinearColor Gold(1.f,.80f,.40f),White=FLinearColor::White;
     DrawRect(FLinearColor(.018f,.020f,.030f,.96f),X,Y,Width,Height);
@@ -473,11 +475,15 @@ void AShadowHUD::DrawInventory(const AShadowHero* Hero)
         Hero->Health,Hero->MaxHealth,Total.Attack*100.f,FMath::Min(60.f,5.f+Total.CriticalChance*100.f),
         FShadowEquipment::Protection(Total.Armor,Total.Reduction)*100.f),White,X+12,Y+Height*.09f,nullptr,Scale);
     const int32 Selected=FMath::Clamp(PC->GetInventorySelection(),0,FMath::Max(0,Hero->Inventory.Num()-1));
-    const float RowHeight=Height*.085f;
+    const float RowHeight=Layout.RowHeight;
+    float MouseX=0.f,MouseY=0.f;
+    const bool bMouse=PC->GetMousePosition(MouseX,MouseY);
+    const int32 HoverRow=bMouse?Layout.HitRow(MouseX,MouseY,Hero->Inventory.Num()):INDEX_NONE;
     for (int32 I=0;I<Hero->Inventory.Num();++I)
     {
         const FShadowEquipment& Item=Hero->Inventory[I];
-        const float RowY=Y+Height*.16f+I*RowHeight;
+        const float RowY=Layout.RowY(I);
+        if (I==HoverRow && I!=Selected) DrawRect(FLinearColor(.13f,.14f,.17f,.9f),X+6,RowY,Width-12,RowHeight-2);
         if (I==Selected) DrawRect(FLinearColor(.22f,.16f,.07f,.9f),X+6,RowY,Width-12,RowHeight-2);
         const bool bEquipped=I==Hero->EquippedWeapon || I==Hero->EquippedArmor;
         DrawText(FString::Printf(TEXT("%s%s%s"),I==Selected?TEXT("> "):TEXT(""),*Item.Label(),bEquipped?TEXT(" [EQUIPADO]"):TEXT("")),
@@ -485,6 +491,14 @@ void AShadowHUD::DrawInventory(const AShadowHero* Hero)
         DrawText(Item.Attributes(),White,X+20,RowY+RowHeight*.46f,nullptr,Scale*.82f);
     }
     if (Hero->Inventory.IsEmpty()) DrawText(TEXT("Mochila vazia. G coleta itens e abre baus."),White,X+12,Y+Height*.24f,nullptr,Scale);
-    DrawText(TEXT("Setas: selecionar | ENTER: equipar | X: soltar | I/ESC: fechar"),Gold,X+12,Y+Height*.90f,nullptr,Scale);
-    DrawText(TEXT("A partida continua. Troque equipamentos fora de ataques e esquivas."),White,X+12,Y+Height*.95f,nullptr,Scale*.85f);
+    const TCHAR* Labels[]={TEXT("EQUIPAR [ENTER]"),TEXT("SOLTAR [X]"),TEXT("FECHAR [ESC]")};
+    const int32 HoverButton=bMouse?Layout.HitButton(MouseX,MouseY):INDEX_NONE;
+    for (int32 I=0;I<3;++I)
+    {
+        const float BX=Layout.ButtonX(I),BY=Layout.ButtonY();
+        const bool bEnabled=I==2 || Hero->Inventory.IsValidIndex(Selected);
+        DrawRect(!bEnabled?FLinearColor(.08f,.08f,.09f):I==HoverButton?FLinearColor(.34f,.24f,.10f):FLinearColor(.17f,.15f,.11f),BX,BY,Layout.ButtonWidth(),Layout.ButtonHeight());
+        DrawText(Labels[I],bEnabled?Gold:FLinearColor(.5f,.5f,.5f),BX+8,BY+5,nullptr,Scale);
+    }
+    DrawText(TEXT("Clique: selecionar | Botao direito: equipar | Partida continua"),White,X+12,Y+Height*.95f,nullptr,Scale*.85f);
 }

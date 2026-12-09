@@ -132,3 +132,9 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [ ] Compilar e testar integracao Unreal/API, regressao offline/LAN.
 - [ ] Autorizacao de entrada e resultados de partidas pelo servidor, com identidades verificadas.
 - [ ] HTTPS e infraestrutura de producao antes de matchmaking publico.
+
+## v0.3.2
+- [x] Remover custos legados e recarga extra de esquiva.
+- [x] Inventario com mouse e teclado.
+- [ ] Validar seis testes e gameplay Windows.
+- [ ] Proxima etapa: feedback de dano, critico e habilidades, depois balanceamento.

@@ -106,7 +106,7 @@ void AShadowHero::TickBot(float DeltaSeconds,float Now)
     if (Target && Best<FMath::Square(450.f))
     {
         const AShadowHero* Other=Cast<AShadowHero>(Target);
-        if (Other && Other->bAttacking && Other->bHitPending && GetDodgeCooldown()<=0.f && FMath::FRand()<.20f && CanAct())
+        if (Other && Other->bAttacking && Other->bHitPending && FMath::FRand()<.20f && CanAct())
         {
             Dodge();
             return;

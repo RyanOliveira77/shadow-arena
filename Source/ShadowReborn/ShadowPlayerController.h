@@ -60,6 +60,7 @@ public:
     void LeaveNetworkLobby();
 private:
     bool bInventoryOpen=false;
+    void SetInventoryOpen(bool bOpen);
     int32 InventorySelection=0;
     bool bAccountMenuOpen=false;
     bool bRegisterMode=false;

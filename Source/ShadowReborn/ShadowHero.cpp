@@ -241,6 +241,12 @@ void AShadowHero::FaceCamera()
     if (Controller) SetActorRotation(FRotator(0.f,Controller->GetControlRotation().Yaw,0.f));
 }
 
+void AShadowHero::ReleaseHeldInputs()
+{
+    StopGuard();
+    StopSprint();
+}
+
 void AShadowHero::StartGuard()
 {
     if (ForwardCombatAction(5)) return;
@@ -257,15 +263,11 @@ float AShadowHero::DodgeDuration() const
     return HeroClass==EShadowHeroClass::Knight?.48f:HeroClass==EShadowHeroClass::Fighter?.38f:.30f;
 }
 
-float AShadowHero::GetDodgeCooldown() const
-{
-    return FMath::Max(0.f,NextDodgeAt-CombatClock());
-}
-
 void AShadowHero::Dodge()
 {
     if (ForwardCombatAction(10)) return;
-    if (!CanAct() || GetDodgeCooldown()>0.f) return;
+    if (!CanMove() || !GetCharacterMovement()->IsMovingOnGround()) return;
+    if (bGuarding) StopGuard();
     const FVector Forward=Controller?FRotator(0,Controller->GetControlRotation().Yaw,0).Vector():GetActorForwardVector();
     FVector Direction=GetLastMovementInputVector().GetSafeNormal2D();
     if (HeroClass==EShadowHeroClass::Archer || HeroClass==EShadowHeroClass::Mage)
@@ -282,7 +284,6 @@ void AShadowHero::Dodge()
     }
     const float Now=GetWorld()->GetTimeSeconds();
     DodgeEnds=Now+DodgeDuration();
-    NextDodgeAt=Now+2.f;
     GetCharacterMovement()->StopMovementImmediately();
     DodgeDirection=Direction.GetSafeNormal2D();
     DodgeTravel=0.f;
@@ -478,7 +479,7 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
     AController* EventInstigator,AActor* DamageCauser)
 {
     AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
-    if (!HasAuthority() || (Mode && Mode->IsMatchFinished()) || !bClassSelected || Health <= 0.f || DamageAmount <= 0.f || GetWorld()->GetTimeSeconds() < DodgeEnds) return 0.f;
+    if (!HasAuthority() || (Mode && Mode->IsMatchFinished()) || !bClassSelected || Health <= 0.f || DamageAmount <= 0.f || ShadowCombatRules::IsDodgeProtected(GetWorld()->GetTimeSeconds(),DodgeEnds,DodgeDuration())) return 0.f;
     float Actual = DamageAmount;
     if (bGuarding && IsValid(DamageCauser))
     {
@@ -537,7 +538,7 @@ void AShadowHero::ResetTraining()
     UpdateFogDebuff();
     HurtUntil=0.f;
     ComboStep=0;
-    ComboExpires=AttackStart=HitAt=AttackEnds=DodgeEnds=NextDodgeAt=0.f;
+    ComboExpires=AttackStart=HitAt=AttackEnds=DodgeEnds=0.f;
     DodgeDirection=FVector::ZeroVector;
     DodgeTravel=AttackTravel=0.f;
     for (float& Time : NextSkill) Time=0.f;
@@ -678,7 +679,7 @@ void AShadowHero::UpdateFogDebuff()
     const AShadowArena* Arena=Mode ? Mode->GetActiveArena() : nullptr;
     if (!IsValid(Arena)) { ClearFogDebuff(); return; }
 
-    // Only the attacker's current position matters. No health or stamina loss.
+    // Only the attacker's current position matters. No health loss.
     const FVector Position=GetActorLocation();
     if (!Arena->IsOutsideSafeZone(Position)) { ClearFogDebuff(); return; }
     bInFog=true;
@@ -1255,7 +1256,6 @@ void AShadowHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
     DOREPLIFETIME_CONDITION(AShadowHero,Inventory,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AShadowHero,EquippedWeapon,COND_OwnerOnly);
     DOREPLIFETIME_CONDITION(AShadowHero,EquippedArmor,COND_OwnerOnly);
-    DOREPLIFETIME(AShadowHero,NextDodgeAt);
     DOREPLIFETIME(AShadowHero,WeaponTier);
     DOREPLIFETIME(AShadowHero,ArmorTier);
     DOREPLIFETIME(AShadowHero,PotionCount);

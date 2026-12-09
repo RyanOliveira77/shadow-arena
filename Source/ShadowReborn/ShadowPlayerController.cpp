@@ -1,6 +1,7 @@
 #include "ShadowPlayerController.h"
 #include "ShadowPlayerState.h"
 #include "ShadowHero.h"
+#include "ShadowInventoryLayout.h"
 #include "ShadowGameMode.h"
 #include "ShadowGameInstance.h"
 #include "Engine/World.h"
@@ -201,6 +202,11 @@ void AShadowPlayerController::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if (!IsLocalController()) return;
+    if (bInventoryOpen)
+    {
+        const AShadowHero* Hero=Cast<AShadowHero>(GetPawn());
+        if (!Hero || !Hero->CanManageInventory()) SetInventoryOpen(false);
+    }
     if (bAccountMenuOpen && !IsMainMenuOpen()) CloseAccountMenu();
     const bool bOpen=IsRoomBrowserOpen();
     if (bOpen && !bBrowserWasOpen) StartRoomSearch();
@@ -309,32 +315,83 @@ void AShadowPlayerController::JoinSelectedRoom()
     }
 }
 
+void AShadowPlayerController::SetInventoryOpen(bool bOpen)
+{
+    if (!IsLocalController() || bInventoryOpen==bOpen) return;
+    bInventoryOpen=bOpen;
+    if (bOpen)
+    {
+        InventorySelection=0;
+        if (AShadowHero* Hero=Cast<AShadowHero>(GetPawn())) Hero->ReleaseHeldInputs();
+        SetIgnoreLookInput(true);
+        FInputModeGameAndUI Mode;
+        Mode.SetHideCursorDuringCapture(false);
+        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        SetInputMode(Mode);
+        bShowMouseCursor=true;
+    }
+    else
+    {
+        bShowMouseCursor=false;
+        SetIgnoreLookInput(false);
+        FInputModeGameOnly Mode;
+        SetInputMode(Mode);
+    }
+}
+
 bool AShadowPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
     AShadowHero* Hero=Cast<AShadowHero>(GetPawn());
-    if (!Hero || !Hero->CanManageInventory()) bInventoryOpen=false;
-    else if (Params.Event==IE_Pressed)
+    if (!Hero || !Hero->CanManageInventory()) SetInventoryOpen(false);
+    else
     {
-        if (Params.Key==EKeys::I)
+        if (Params.Event==IE_Pressed && Params.Key==EKeys::I)
         {
-            bInventoryOpen=!bInventoryOpen;
-            InventorySelection=0;
+            SetInventoryOpen(!bInventoryOpen);
             return true;
         }
         if (bInventoryOpen)
         {
-            InventorySelection=FMath::Clamp(InventorySelection,0,FMath::Max(0,Hero->Inventory.Num()-1));
-            if (Params.Key==EKeys::Escape) { bInventoryOpen=false; return true; }
-            if (Params.Key==EKeys::Up || Params.Key==EKeys::Down)
+            const bool bMouse=Params.Key==EKeys::LeftMouseButton || Params.Key==EKeys::RightMouseButton;
+            if (Params.Event==IE_Pressed)
             {
-                InventorySelection=FMath::Clamp(InventorySelection+(Params.Key==EKeys::Down?1:-1),0,FMath::Max(0,Hero->Inventory.Num()-1));
-                return true;
+                InventorySelection=FMath::Clamp(InventorySelection,0,FMath::Max(0,Hero->Inventory.Num()-1));
+                if (Params.Key==EKeys::Escape) { SetInventoryOpen(false); return true; }
+                if (Params.Key==EKeys::Up || Params.Key==EKeys::Down)
+                {
+                    InventorySelection=FMath::Clamp(InventorySelection+(Params.Key==EKeys::Down?1:-1),0,FMath::Max(0,Hero->Inventory.Num()-1));
+                    return true;
+                }
+                if (Params.Key==EKeys::Enter || Params.Key==EKeys::X)
+                {
+                    Hero->RequestInventoryAction(InventorySelection,Params.Key==EKeys::X);
+                    return true;
+                }
+                if (bMouse)
+                {
+                    float MX=0.f,MY=0.f;
+                    int32 W=0,H=0;
+                    GetViewportSize(W,H);
+                    if (W>0 && H>0 && GetMousePosition(MX,MY))
+                    {
+                        const FShadowInventoryLayout L(static_cast<float>(W),static_cast<float>(H));
+                        const int32 Row=L.HitRow(MX,MY,Hero->Inventory.Num());
+                        if (Row!=INDEX_NONE)
+                        {
+                            InventorySelection=Row;
+                            if (Params.Key==EKeys::RightMouseButton) Hero->RequestInventoryAction(Row,false);
+                        }
+                        else if (Params.Key==EKeys::LeftMouseButton)
+                        {
+                            const int32 Button=L.HitButton(MX,MY);
+                            if (Button==2) SetInventoryOpen(false);
+                            else if (Button>=0 && Hero->Inventory.IsValidIndex(InventorySelection))
+                                Hero->RequestInventoryAction(InventorySelection,Button==1);
+                        }
+                    }
+                }
             }
-            if (Params.Key==EKeys::Enter || Params.Key==EKeys::X)
-            {
-                Hero->RequestInventoryAction(InventorySelection,Params.Key==EKeys::X);
-                return true;
-            }
+            if (bMouse) return true;
         }
     }
     if (bAccountMenuOpen && IsMainMenuOpen()) return HandleAccountKey(Params);
