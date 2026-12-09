@@ -1,6 +1,8 @@
 #include "ShadowTrainingTarget.h"
 #include "ShadowHero.h"
 #include "ShadowGameMode.h"
+#include "ShadowGameState.h"
+#include "Net/UnrealNetwork.h"
 #include "EngineUtils.h"
 #include "ShadowLoot.h"
 #include "ShadowProgression.h"
@@ -17,6 +19,10 @@
 AShadowTrainingTarget::AShadowTrainingTarget()
 {
     PrimaryActorTick.bCanEverTick = true;
+    bReplicates=true;
+    SetReplicateMovement(true);
+    NetUpdateFrequency=15.f;
+    NetCullDistanceSquared=FMath::Square(12000.f);
     Capsule = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule"));
     SetRootComponent(Capsule);
     Capsule->InitCapsuleSize(38.f, 96.f);
@@ -47,14 +53,15 @@ AShadowTrainingTarget::AShadowTrainingTarget()
 void AShadowTrainingTarget::BeginPlay()
 {
     Super::BeginPlay();
-    ConfigureRank();
+    if (HasAuthority()) ConfigureRank();
+    else OnRepMonsterState();
     HomeLocation = GetActorLocation();
     NextAttack = GetWorld()->GetTimeSeconds()+1.f;
 }
 
 bool AShadowTrainingTarget::IsStaggered() const
 {
-    return GetWorld() && GetWorld()->GetTimeSeconds()<StaggerUntil;
+    return GetWorld() && MonsterClock()<StaggerUntil;
 }
 
 bool AShadowTrainingTarget::HasSightTo(const AActor* Other) const
@@ -89,7 +96,7 @@ bool AShadowTrainingTarget::MoveOnFloor(FVector Direction, float DeltaSeconds)
 void AShadowTrainingTarget::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if (!HasAuthority()) return;
+    if (!HasAuthority()) { UpdateNetworkPose(); return; }
     const float Now=GetWorld()->GetTimeSeconds();
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
     if (Mode && Mode->IsMatchFinished()) return;
@@ -125,6 +132,7 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
             SetActorHiddenInGame(false);
             SetActorEnableCollision(true);
             NextAttack=Now+2.f;
+            ForceNetUpdate();
         }
         return;
     }
@@ -237,6 +245,7 @@ float AShadowTrainingTarget::TakeDamage(float DamageAmount, FDamageEvent const& 
         AShadowHero* Killer=Cast<AShadowHero>(DamageCauser);
         if (!Killer && EventInstigator) Killer=Cast<AShadowHero>(EventInstigator->GetPawn());
         if (IsValid(Killer)) Killer->AwardExperience(ShadowProgression::KillXP(static_cast<int32>(Rank)));
+        ForceNetUpdate();
         if (Rank!=EShadowMonsterRank::Common) SetActorTickEnabled(false);
     }
     Super::TakeDamage(Actual, DamageEvent, EventInstigator, DamageCauser);
@@ -304,4 +313,64 @@ void AShadowTrainingTarget::ApplyControl(float Stun,float Slow)
         bWindingUp=false;
         NextAttack=FMath::Max(NextAttack,End+.35f);
     }
+}
+
+float AShadowTrainingTarget::MonsterClock() const
+{
+    if (GetNetMode()==NM_Client)
+        if (const AShadowGameState* State=GetWorld()->GetGameState<AShadowGameState>())
+            return static_cast<float>(State->GetServerWorldTimeSeconds());
+    return GetWorld()->GetTimeSeconds();
+}
+
+void AShadowTrainingTarget::OnRepMonsterState()
+{
+    if (HasAuthority()) return;
+    // Apply rank geometry without overwriting replicated HP.
+    Body->SetRelativeScale3D(Rank==EShadowMonsterRank::Boss?FVector(1.35,1.45,1.6):
+        Rank==EShadowMonsterRank::Elite?FVector(.78,.83,1.4):FVector(.55,.62,1.25));
+    Head->SetRelativeScale3D(FVector(Rank==EShadowMonsterRank::Boss?.65:Rank==EShadowMonsterRank::Elite?.48:.40));
+    Weapon->SetRelativeScale3D(Rank==EShadowMonsterRank::Boss?FVector(1.9,.24,.19):
+        Rank==EShadowMonsterRank::Elite?FVector(1.35,.18,.15):FVector(.95,.14,.10));
+    Capsule->SetCapsuleRadius(Rank==EShadowMonsterRank::Boss?70.f:38.f);
+    SetActorHiddenInGame(Health<=0.f);
+    SetActorEnableCollision(Health>0.f);
+}
+
+void AShadowTrainingTarget::UpdateNetworkPose()
+{
+    if (Health<=0.f) return;
+    const float Now=MonsterClock();
+    if (bWindingUp)
+    {
+        const float Progress=1.f-FMath::Clamp((ImpactAt-Now)/FMath::Max(.01f,CurrentWindup),0.f,1.f);
+        Weapon->SetRelativeRotation(FRotator(0,FMath::Lerp(-100.f,45.f,Progress),0));
+        Body->SetRelativeRotation(FRotator(-8,0,0));
+        DrawDebugCircle(GetWorld(),GetActorLocation()-FVector(0,0,92),CurrentReach,48,bHeavyAttack?FColor::Red:FColor::Orange,
+            false,0.f,0,2.f,FVector::ForwardVector,FVector::RightVector,false);
+    }
+    else if (Now<StaggerUntil)
+    {
+        Body->SetRelativeRotation(FRotator(-12,0,0));
+        Weapon->SetRelativeRotation(FRotator(-25,0,0));
+    }
+    else
+    {
+        Body->SetRelativeRotation(FRotator::ZeroRotator);
+        Weapon->SetRelativeRotation(FRotator::ZeroRotator);
+    }
+}
+
+void AShadowTrainingTarget::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AShadowTrainingTarget,Health);
+    DOREPLIFETIME(AShadowTrainingTarget,MaxHealth);
+    DOREPLIFETIME(AShadowTrainingTarget,Rank);
+    DOREPLIFETIME(AShadowTrainingTarget,bWindingUp);
+    DOREPLIFETIME(AShadowTrainingTarget,bHeavyAttack);
+    DOREPLIFETIME(AShadowTrainingTarget,ImpactAt);
+    DOREPLIFETIME(AShadowTrainingTarget,StaggerUntil);
+    DOREPLIFETIME(AShadowTrainingTarget,CurrentWindup);
+    DOREPLIFETIME(AShadowTrainingTarget,CurrentReach);
 }
