@@ -33,3 +33,5 @@ Versões descrevem entregas de código; testes só quando explicitamente confirm
 - v0.3.8: percepção de monstros escalonada, respawn com busca apenas quando devido, redução de elementos cosméticos no dedicado. Build e benchmark pendentes.
 
 - v0.3.9: robustez de manifestos, tratamento de desconexão HTTP, testes adicionais e opção -IncludePython na validação Windows. Sem mudança de balanceamento. Testes ainda não executados.
+
+- CI: workflow Python quality checks adicionado; nenhuma execução confirmada. Checkpoint final da auditoria parcial.

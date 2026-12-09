@@ -168,3 +168,6 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [x] Percepção PvE escalonada e redução de decoração dedicada.
 - [x] Robustez de manifestos, testes Python adicionais e validação integrada.
 - [ ] Executar gates de [RELEASE_GATES.md](RELEASE_GATES.md); não considerar o jogo pronto antes dos resultados.
+
+- [x] Workflow CI Python versionado.
+- [ ] Confirmar execução CI, validar UE local e seguir gates restantes.

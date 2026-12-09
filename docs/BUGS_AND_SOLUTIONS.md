@@ -18,6 +18,9 @@ Status: confirmado resolvido = evidência de teste; mitigado/pendente = alteraç
 | SR-012 | Catálogo esquelético depende de recursos e teste Editor | Aberto |
 | SR-013 | Encaixes e blend dependem de configuração de assets/AnimBP | Aberto |
 | SR-014 | Geração Blender e importação FBX do primeiro herói não executadas | Aberto |
+| SR-015 | Busca de heróis por monstro a cada frame | Mitigado; benchmark pendente |
+| SR-016 | Entradas inválidas no manifesto e CSV | Corrigido no código; testes pendentes |
+| SR-017 | CI sem execução confirmada | Aberto |
 
 ## Registro inicial — 09/12/2026
 ### SR-001 — UE 5.8
@@ -64,3 +67,6 @@ Inspeção de código confirmou busca global de heróis em cada frame, inclusive
 
 ### SR-016 — manifesto e validação
 Inspeção encontrou referência não hashable capaz de lançar TypeError, schema booleano aceito, nome CSV com espaços antes de fórmula e clipes opcionais não aceitos. v0.3.9 valida tipos/IDs, nomes, schema e clipes, adiciona cinco testes Python. Backend trata desconexão durante escrita e testa Host errado/registro de campos extras. Testes pendentes. Não é auditoria de segurança de produção.
+
+### SR-017 — CI
+Workflow Python publicado em 219859c7f303b06acb86250bd70e5fc52561aadc. Consulta de runs retornou zero; consulta da coleção de workflows não autorizada pela integração. Não inferir aprovação. Executar manualmente no GitHub se necessário. Nenhum build Unreal confirmado.

@@ -24,3 +24,6 @@ Capturar stat unit, stat gpu, stat fps, memória e Unreal Insights em cenário i
 
 ## Bloqueios
 Sem acesso ao Windows/Unreal em execução e sem os FBX esqueléticos autorizados. PNG é referência, não malha. Gerador Blender já existe, mas ainda não foi executado. Não ampliar escopo indefinidamente com código não compilado. Corrigir erros reais e avançar gates na ordem, sem desativar testes ou alterar regras de gameplay para mascarar falhas.
+
+## CI disponível
+[GitHub Actions](https://github.com/RyanOliveira77/shadow-arena/actions): Python quality checks. Workflow definido em .github/workflows/python-quality.yml. Executa syntax compileall, unittest backend e pipeline, manifesto de exemplo. Não houve execução confirmada nesta sessão. A aprovação ainda exige logs reais de Python e UE.

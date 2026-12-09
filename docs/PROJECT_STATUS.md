@@ -33,7 +33,7 @@ Abrir Invoke-Item .\ShadowReborn.uproject, salvar/configurar mapa Basic local co
 - [ ] Verificar pacote Windows (ainda não produzido).
 
 ## Próxima etapa — ponto de retomada
-v0.3.9, após otimização PvE/dedicado em f3738f65c7c5ee9522a3ef291e10d81cae3142c9. Validar com scripts/Validate-Windows.ps1 -IncludePython (dez testes UE, cinco backend e onze de conteúdo). Sem Unreal/Blender executados nesta sessão. O usuário solicitou etapas sequenciais; não adicionar novas dependências ou mecânicas antes dos gates de validação. Primeiro build e regressão, depois arte original/licenciada e importação, UI/VFX/áudio, rede e segurança, benchmark e pacote Windows. Não expor backend. Último checkpoint [sessão 2026-12-09-07](sessions/2026-12-09-07.md). Plano [RELEASE_GATES.md](RELEASE_GATES.md). Guia [PROJECT_GUIDE.md](PROJECT_GUIDE.md), bugs [BUGS_AND_SOLUTIONS.md](BUGS_AND_SOLUTIONS.md).
+v0.3.9 (CI em 219859c7f303b06acb86250bd70e5fc52561aadc), após otimização PvE/dedicado em f3738f65c7c5ee9522a3ef291e10d81cae3142c9. Validar com scripts/Validate-Windows.ps1 -IncludePython (dez testes UE, cinco backend e onze de conteúdo). Sem Unreal/Blender executados nesta sessão. O usuário solicitou etapas sequenciais; não adicionar novas dependências ou mecânicas antes dos gates de validação. Primeiro build e regressão, depois arte original/licenciada e importação, UI/VFX/áudio, rede e segurança, benchmark e pacote Windows. Não expor backend. Último checkpoint [sessão 2026-12-09-07](sessions/2026-12-09-07.md). Plano [RELEASE_GATES.md](RELEASE_GATES.md). Guia [PROJECT_GUIDE.md](PROJECT_GUIDE.md), bugs [BUGS_AND_SOLUTIONS.md](BUGS_AND_SOLUTIONS.md).
 
 ## Integração Unreal MCP
 Guia original e setup local adicionados. ModelContextProtocol e AllToolsets opcionais, somente Editor. Conexão, disponibilidade dos plugins e testes visuais MCP pendentes no PC; nenhuma alteração de gameplay. Ver [setup](UNREAL_MCP_SETUP.md).
@@ -58,3 +58,6 @@ Busca de alvos PvE com intervalo aleatório 0,20–0,30s, referência fraca, che
 
 ## v0.3.9
 Validação de manifestos mais robusta, campos opcionais de animação, proteção de CSV, testes de entradas inválidas e HTTP Host, tratamento de desconexão durante escrita HTTP. Script Windows pode executar Python antes do build. Nenhum teste local executado nesta sessão.
+
+## CI Python
+Workflow .github/workflows/python-quality.yml publicado: sintaxe, backend, conteúdo e manifesto de exemplo. Consulta de runs retornou zero; nenhuma execução aprovada até este checkpoint. Se não iniciar automaticamente, abrir Actions > Python quality checks > Run workflow no GitHub. Não cobre UE, Blender ou FPS.
