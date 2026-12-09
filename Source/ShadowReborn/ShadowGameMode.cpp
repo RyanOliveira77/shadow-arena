@@ -21,7 +21,7 @@ AShadowGameMode::AShadowGameMode()
 void AShadowGameMode::StartPlay()
 {
     Super::StartPlay();
-    GetWorld()->GetTimerManager().SetTimerForNextTick(this,&AShadowGameMode::StartArena);
+    // The local player selects a class before starting the match.
 }
 
 void AShadowGameMode::SpawnTrainingTarget()
@@ -38,6 +38,15 @@ void AShadowGameMode::SpawnTrainingTarget()
     FActorSpawnParameters SpawnParams;
     SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButDontSpawnIfColliding;
     GetWorld()->SpawnActor<AShadowTrainingTarget>(AShadowTrainingTarget::StaticClass(),Spawn,FRotator::ZeroRotator,SpawnParams);
+}
+
+void AShadowGameMode::BeginSelectedMatch()
+{
+    if (!HasAuthority() || bMatchStarted) return;
+    AShadowHero* Hero=Cast<AShadowHero>(UGameplayStatics::GetPlayerPawn(this,0));
+    if (!IsValid(Hero) || !Hero->bClassSelected) return;
+    bMatchStarted=true;
+    StartArena();
 }
 
 void AShadowGameMode::StartArena()
