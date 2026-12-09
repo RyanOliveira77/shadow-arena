@@ -120,6 +120,7 @@ void AShadowGameMode::StartArena()
         }
     }
     SpawnLegendaryChest();
+    SpawnOrdinaryChests();
     SpawnCompetitors(Hero);
 }
 
