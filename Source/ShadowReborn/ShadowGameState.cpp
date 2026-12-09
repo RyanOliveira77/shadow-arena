@@ -37,6 +37,9 @@ void AShadowGameState::RefreshFromAuthority()
     Next.bBattleRoyale=Mode->IsBattleRoyale();
     Next.bNetworkLobby=Mode->IsNetworkLobby();
     Next.StartingCompetitors=Mode->GetStartingCount();
+    Next.NetworkFillTarget=Mode->GetNetworkFillTarget();
+    Next.StartingBots=Mode->GetStartingBotCount();
+    Next.AliveBots=Mode->GetAliveBotCount();
     Next.AliveCompetitors=Mode->GetAliveCount();
     Next.CommonChests=Mode->GetChestCount(1);
     Next.RareChests=Mode->GetChestCount(3);
