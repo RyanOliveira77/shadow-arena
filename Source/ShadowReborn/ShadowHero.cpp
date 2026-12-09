@@ -1,5 +1,6 @@
 #include "ShadowHero.h"
 #include "ShadowGameMode.h"
+#include "ShadowArena.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
@@ -280,8 +281,8 @@ void AShadowHero::ResolveHit()
     TArray<FHitResult> Hits;
     GetWorld()->SweepMultiByObjectType(Hits,Start,End,FQuat::Identity,Objects,
         FCollisionShape::MakeSphere(PendingRadius),Params);
-    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
-    const float ZoneMultiplier=Mode ? Mode->GetOutgoingDamageMultiplier(Start) : 1.f;
+    UpdateFogDebuff();
+    const float ZoneMultiplier=GetFogDamageMultiplier();
     TSet<AActor*> Damaged;
     for (const FHitResult& Hit : Hits)
     {
@@ -305,6 +306,7 @@ void AShadowHero::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     const float Now = GetWorld()->GetTimeSeconds();
     if (Health <= 0.f) { UpdatePrototypePose(DeltaSeconds,Now); return; }
+    UpdateFogDebuff();
     if (bGuarding)
     {
         FaceCamera();
@@ -364,6 +366,8 @@ void AShadowHero::ResetTraining()
 {
     if (Health > 0.f) return;
     Health=Stamina=100.f;
+    ClearFogDebuff();
+    UpdateFogDebuff();
     HurtUntil=0.f;
     ComboStep=0;
     ComboExpires=AttackStart=HitAt=AttackEnds=DodgeEnds=RegenAt=0.f;
@@ -413,4 +417,46 @@ void AShadowHero::UpdatePrototypePose(float DeltaSeconds, float Now)
     { Part->SetRelativeRotation(FMath::RInterpTo(Part->GetRelativeRotation(),Target,DeltaSeconds,Blend)); };
     Pose(VisualRoot,Torso); Pose(RightArm,ArmR); Pose(LeftArm,ArmL); Pose(RightLeg,LegR); Pose(LeftLeg,LegL); Pose(WeaponPivot,Weapon);
     VisualRoot->SetRelativeLocation(FMath::VInterpTo(VisualRoot->GetRelativeLocation(),RootOffset,DeltaSeconds,Blend));
+}
+
+void AShadowHero::ClearFogDebuff()
+{
+    bInFog=false;
+    FogDamageMultiplier=1.f;
+    FogDebuffExpires=0.f;
+}
+
+float AShadowHero::GetFogDebuffRemaining() const
+{
+    return !bInFog && GetWorld() ? FMath::Max(0.f,FogDebuffExpires-GetWorld()->GetTimeSeconds()) : 0.f;
+}
+
+void AShadowHero::UpdateFogDebuff()
+{
+    if (!GetWorld() || !HasAuthority()) return;
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    const AShadowArena* Arena=Mode ? Mode->GetActiveArena() : nullptr;
+    if (!IsValid(Arena)) { ClearFogDebuff(); return; }
+
+    const float Now=GetWorld()->GetTimeSeconds();
+    const bool bOutside=Arena->IsOutsideSafeZone(GetActorLocation());
+    if (bOutside)
+    {
+        bInFog=true;
+        FogDamageMultiplier=Arena->GetOutgoingDamageMultiplier(GetActorLocation());
+        FogDebuffExpires=0.f;
+        return;
+    }
+    if (bInFog)
+    {
+        bInFog=false;
+        // Preserve the penalty at exit, independently of the match clock.
+        FogDamageMultiplier=AShadowArena::OutsideDamageAtTime(Arena->GetMatchSeconds());
+        FogDebuffExpires=Now+FMath::Max(0.f,FogDebuffDuration);
+    }
+    if (Now>=FogDebuffExpires)
+    {
+        FogDamageMultiplier=1.f;
+        FogDebuffExpires=0.f;
+    }
 }
