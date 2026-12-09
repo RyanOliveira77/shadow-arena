@@ -118,3 +118,10 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [x] Esquema SQLite de desenvolvimento e inicializador.
 - [ ] Compilar e testar perfil; executar inicializador e testar constraints.
 - [ ] Autenticacao real e API autorizada de resultados; matchmaking apenas apos validacao.
+
+## v0.2.3
+- [x] Migracao SQLite v2 e API de autenticacao loopback (codigo).
+- [x] Testes automatizados do backend (nao executados).
+- [ ] Executar testes Python, compilacao UE e regressao multiplayer.
+- [ ] Integrar cliente HTTP, interface de cadastro/login e perfil autenticado na Unreal.
+- [ ] Autorizacao do servidor, identidade de producao e HTTPS antes de matchmaking publico.
