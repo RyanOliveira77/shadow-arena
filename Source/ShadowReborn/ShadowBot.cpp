@@ -113,10 +113,16 @@ void AShadowHero::TickBot(float DeltaSeconds,float Now)
     if (!Target || Best>FMath::Square(450.f))
     {
         if (FindNearbyLoot()) { CollectLoot(); return; }
-        AShadowLegendaryChest* Chest=Mode->GetLegendaryChest();
-        if (IsValid(Chest) && !Chest->IsOpened() && BotHasSight(Chest) &&
-            FVector::DistSquared2D(Here,Chest->GetActorLocation())<FMath::Square(1000.f) &&
-            !Arena->IsOutsideSafeZone(Chest->GetActorLocation()))
+        AShadowLegendaryChest* Chest=nullptr;
+        float ChestDistance=FMath::Square(1500.f);
+        for (TActorIterator<AShadowLegendaryChest> It(GetWorld());It;++It)
+        {
+            const float D=FVector::DistSquared2D(Here,It->GetActorLocation());
+            if (D<ChestDistance && Mode->IsRegisteredChest(*It) && !It->IsOpened() && BotHasSight(*It)
+                && !Arena->IsOutsideSafeZone(It->GetActorLocation()))
+            { Chest=*It; ChestDistance=D; }
+        }
+        if (IsValid(Chest))
         {
             if (Chest->CanInteract(this)) { CollectLoot(); return; }
             BotMoveGoal=Chest->GetActorLocation();
