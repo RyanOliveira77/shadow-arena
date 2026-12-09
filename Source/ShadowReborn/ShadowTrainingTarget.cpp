@@ -43,6 +43,7 @@ AShadowTrainingTarget::AShadowTrainingTarget()
 void AShadowTrainingTarget::BeginPlay()
 {
     Super::BeginPlay();
+    ConfigureRank();
     HomeLocation = GetActorLocation();
     NextAttack = GetWorld()->GetTimeSeconds()+1.f;
 }
@@ -83,10 +84,12 @@ bool AShadowTrainingTarget::MoveOnFloor(FVector Direction, float DeltaSeconds)
 void AShadowTrainingTarget::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (!HasAuthority()) return;
     const float Now=GetWorld()->GetTimeSeconds();
     AShadowHero* Hero=Cast<AShadowHero>(UGameplayStatics::GetPlayerPawn(this,0));
     if (Health<=0.f)
     {
+        if (Rank!=EShadowMonsterRank::Common) return;
         if (Now>=RespawnAt && (!Hero || FVector::DistSquared(Hero->GetActorLocation(),HomeLocation)>FMath::Square(120.f)))
         {
             FCollisionQueryParams RespawnParams;
@@ -95,7 +98,9 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
                 FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(),Capsule->GetScaledCapsuleHalfHeight()),
                 RespawnParams)) return;
             SetActorLocation(HomeLocation,false,nullptr,ETeleportType::TeleportPhysics);
-            Health=180.f;
+            Health=MaxHealth;
+            AttackCounter=0;
+            bHeavyAttack=false;
             bWindingUp=false;
             StaggerUntil=0.f;
             SetActorHiddenInGame(false);
@@ -115,20 +120,21 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
     Weapon->SetRelativeRotation(FRotator::ZeroRotator);
     const bool bHeroAlive=Hero && Hero->Health>0.f;
     const FVector Offset=bHeroAlive ? Hero->GetActorLocation()-GetActorLocation() : FVector::ZeroVector;
-    const bool bInRange=bHeroAlive && Offset.SizeSquared2D()<=FMath::Square(175.f) && FMath::Abs(Offset.Z)<95.f;
+    const bool bInRange=bHeroAlive && Offset.SizeSquared2D()<=FMath::Square(AttackReach) && FMath::Abs(Offset.Z)<160.f;
     if (bWindingUp)
     {
-        const float Progress=1.f-FMath::Clamp((ImpactAt-Now)/.65f,0.f,1.f);
+        const float Progress=1.f-FMath::Clamp((ImpactAt-Now)/CurrentWindup,0.f,1.f);
         Weapon->SetRelativeRotation(FRotator(0,FMath::Lerp(-100.f,45.f,Progress),0));
         Body->SetRelativeRotation(FRotator(-8.f,0,0));
-        DrawDebugCircle(GetWorld(),GetActorLocation()-FVector(0,0,92),175.f,32,FColor::Orange,false,0.f,0,2.f,FVector::ForwardVector,FVector::RightVector,false);
+        DrawDebugCircle(GetWorld(),GetActorLocation()-FVector(0,0,92),CurrentReach,48,bHeavyAttack?FColor::Red:FColor::Orange,false,0.f,0,2.f,FVector::ForwardVector,FVector::RightVector,false);
         if (Now>=ImpactAt)
         {
             bWindingUp=false;
-            NextAttack=Now+1.15f;
-            if (bInRange && HasSightTo(Hero) && FVector::DotProduct(GetActorForwardVector(),Offset.GetSafeNormal2D())>.25f)
+            NextAttack=Now+RecoveryDuration+(bHeavyAttack?.65f:0.f);
+            const bool bHitRange=bHeroAlive && Offset.SizeSquared2D()<=FMath::Square(CurrentReach) && FMath::Abs(Offset.Z)<160.f;
+            if (bHitRange && HasSightTo(Hero) && (bHeavyAttack || FVector::DotProduct(GetActorForwardVector(),Offset.GetSafeNormal2D())>.25f))
             {
-                UGameplayStatics::ApplyDamage(Hero,16.f,nullptr,this,UDamageType::StaticClass());
+                UGameplayStatics::ApplyDamage(Hero,BaseDamage*(bHeavyAttack?1.6f:1.f),nullptr,this,UDamageType::StaticClass());
                 DrawDebugLine(GetWorld(),GetActorLocation(),Hero->GetActorLocation(),FColor::Red,false,.2f,0,3.f);
             }
         }
@@ -144,7 +150,11 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
             if (Now>=NextAttack)
             {
                 bWindingUp=true;
-                ImpactAt=Now+.65f;
+                ++AttackCounter;
+                bHeavyAttack=Rank!=EShadowMonsterRank::Common && AttackCounter%3==0;
+                CurrentWindup=WindupDuration+(bHeavyAttack?.45f:0.f);
+                CurrentReach=AttackReach*(bHeavyAttack?1.55f:1.f);
+                ImpactAt=Now+CurrentWindup;
                 SetActorRotation(FRotator(0,Offset.Rotation().Yaw,0));
             }
             return;
@@ -167,20 +177,75 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
 float AShadowTrainingTarget::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
     AController* EventInstigator, AActor* DamageCauser)
 {
-    if (Health <= 0.f || DamageAmount <= 0.f) return 0.f;
+    if (!HasAuthority() || Health <= 0.f || DamageAmount <= 0.f) return 0.f;
     const float Actual = FMath::Min(Health, DamageAmount);
     Health -= Actual;
-    StaggerUntil=GetWorld()->GetTimeSeconds()+.16f;
-    if (bWindingUp && DamageAmount>=36.f) { bWindingUp=false; NextAttack=GetWorld()->GetTimeSeconds()+.9f; }
+    // Boss and elite windups are resistant to weak hits.
+    if (DamageAmount>=InterruptThreshold)
+    {
+        StaggerUntil=GetWorld()->GetTimeSeconds()+.16f;
+        if (bWindingUp && !(Rank==EShadowMonsterRank::Boss && bHeavyAttack))
+        {
+            bWindingUp=false;
+            NextAttack=GetWorld()->GetTimeSeconds()+.9f;
+        }
+    }
+    else if (Rank==EShadowMonsterRank::Common && !bWindingUp)
+        StaggerUntil=GetWorld()->GetTimeSeconds()+.16f;
     DrawDebugSphere(GetWorld(), GetActorLocation(), 60.f, 12, FColor::Orange, false, 0.2f);
     if (Health <= 0.f)
     {
         bWindingUp=false;
         SetActorHiddenInGame(true);
         SetActorEnableCollision(false);
-        RespawnAt = GetWorld()->GetTimeSeconds() + 3.f;
-        if (HasAuthority()) AShadowLoot::SpawnRandomDrop(GetWorld(),GetActorLocation()-FVector(0,0,55));
+        RespawnAt=GetWorld()->GetTimeSeconds()+(bArenaMonster?60.f:3.f);
+        AShadowLoot::SpawnMonsterDrop(GetWorld(),GetActorLocation()-FVector(0,0,55),static_cast<int32>(Rank));
+        if (Rank!=EShadowMonsterRank::Common) SetActorTickEnabled(false);
     }
     Super::TakeDamage(Actual, DamageEvent, EventInstigator, DamageCauser);
     return Actual;
+}
+
+void AShadowTrainingTarget::ConfigureRank()
+{
+    if (Rank==EShadowMonsterRank::Elite)
+    {
+        MaxHealth=360.f; BaseDamage=24.f; ChaseSpeed=300.f;
+        AggroRange=1800.f; AttackReach=205.f; WindupDuration=.8f;
+        RecoveryDuration=1.3f; InterruptThreshold=65.f;
+        Body->SetRelativeScale3D(FVector(.78,.83,1.4));
+        Head->SetRelativeScale3D(FVector(.48));
+        Weapon->SetRelativeScale3D(FVector(1.35,.18,.15));
+    }
+    else if (Rank==EShadowMonsterRank::Boss)
+    {
+        MaxHealth=900.f; BaseDamage=32.f; ChaseSpeed=215.f;
+        AggroRange=2400.f; AttackReach=270.f; WindupDuration=1.f;
+        RecoveryDuration=1.65f; InterruptThreshold=95.f;
+        Body->SetRelativeScale3D(FVector(1.35,1.45,1.6));
+        Head->SetRelativeScale3D(FVector(.65));
+        Weapon->SetRelativeScale3D(FVector(1.9,.24,.19));
+        Capsule->SetCapsuleRadius(70.f);
+    }
+    Health=MaxHealth;
+}
+
+FString AShadowTrainingTarget::GetMonsterName() const
+{
+    switch (Rank)
+    {
+        case EShadowMonsterRank::Boss: return TEXT("Guardiao das Cinzas");
+        case EShadowMonsterRank::Elite: return TEXT("Sentinela Corrompida");
+        default: return TEXT("Saqueador Sombrio");
+    }
+}
+
+FLinearColor AShadowTrainingTarget::GetMonsterColor() const
+{
+    switch (Rank)
+    {
+        case EShadowMonsterRank::Boss: return FLinearColor(1.f,.55f,.08f);
+        case EShadowMonsterRank::Elite: return FLinearColor(.65f,.2f,1.f);
+        default: return FLinearColor(.95f,.2f,.15f);
+    }
 }
