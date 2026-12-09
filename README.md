@@ -16,7 +16,7 @@ Construir um protótipo em Unreal Engine 5 com combate em tempo real, combos, ha
 
 ## Estado atual
 
-v0.0.4: arena medieval procedural de 96 x 96 metros, cinco distritos, fortaleza, vila, bosque, campos e pátio, iluminação básica, minimapa e cinco pontos de inimigos. Preserva o guerreiro articulado, combos, habilidades, guarda, esquiva, vida e vigor. A arena é gerada em tempo de execução; não é um mapa binário nem possui arte realista final. Código ainda não compilado/testado. Consulte [o roteiro](docs/ROADMAP.md) e [o design da arena](docs/ARENA.md).
+v0.0.5: zona battle royale com raio decrescente durante 600 segundos e redução linear apenas no dano causado por jogadores fora da zona, até 20% do dano normal; sem perda de vida pela zona. HUD e minimapa exibem o estado da zona. Arena anterior: arena medieval procedural de 96 x 96 metros, cinco distritos, fortaleza, vila, bosque, campos e pátio, iluminação básica, minimapa e cinco pontos de inimigos. Preserva o guerreiro articulado, combos, habilidades, guarda, esquiva, vida e vigor. A arena é gerada em tempo de execução; não é um mapa binário nem possui arte realista final. Código ainda não compilado/testado. Não há ainda partida completa de último sobrevivente nem multiplayer. Consulte [o roteiro](docs/ROADMAP.md) e [o design da arena](docs/ARENA.md).
 
 ## Primeiro teste local
 
