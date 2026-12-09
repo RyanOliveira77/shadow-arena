@@ -34,3 +34,6 @@ Abrir Invoke-Item .\ShadowReborn.uproject, salvar/configurar mapa Basic local co
 
 ## Próxima etapa
 v0.3.3: feedback de dano/críticos e impactos leves implementado, sem alterar regras. Build e teste visual pendentes; testar dano real, crítico, recebido, ataques à distância e LAN. Próxima etapa proposta v0.3.4: estabilização e balanceamento com base no playtest, depois melhorias de habilidades, UI/arte; rede pública somente após segurança e testes. Atualizar este arquivo e CHANGELOG em cada mudança.
+
+## Integração Unreal MCP
+Guia original e setup local adicionados. ModelContextProtocol e AllToolsets opcionais, somente Editor. Conexão, disponibilidade dos plugins e testes visuais MCP pendentes no PC; nenhuma alteração de gameplay. Ver [setup](UNREAL_MCP_SETUP.md).

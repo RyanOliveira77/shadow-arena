@@ -15,3 +15,5 @@ Versões descrevem entregas de código; testes só quando explicitamente confirm
 - Documentação consolidada: AGENTS.md, PROJECT_BIBLE, PROJECT_STATUS e este histórico; documentos antigos mantidos como referência histórica.
 
 - v0.3.3: dano real flutuante, crítico destacado, dano recebido, faíscas e traços de ataque à distância; feedback cosmético local via RPC do servidor; sete testes obrigatórios. Código sem validação local ainda. Sem mudança de regras de combate.
+
+- Infraestrutura: guia genérico UE 5.8 + MCP integral, setup Shadow Reborn e plugins opcionais exclusivos do Editor. Handshake/PIE pendentes; sem mudança de versão de gameplay (v0.3.3).

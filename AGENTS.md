@@ -8,3 +8,6 @@ Antes de alterar o jogo, leia docs/PROJECT_BIBLE.md, docs/PROJECT_STATUS.md e do
 - Esquivas diferentes por classe; animação e visual originais/licenciados, priorizar desempenho RX 550 4 GB.
 - Preservar autoridade do servidor; nunca expor backend local, senhas/tokens ou SQLite; ranking depende de identidade e resultado verificados.
 A cada mudança: verificar código e dependências, preservar alterações locais, atualizar documentação vigente e testes, criar commits claros sem force push. Distinguir implementado, compilado, testado. Não marcar como validado sem evidência. Priorizar regressões antes das etapas futuras. Não versionar Saved/Binaries/Intermediate, banco ou segredos. Esta referência versionada não garante que um agente futuro a leia automaticamente.
+
+## Unreal MCP (somente Editor)
+Antes de usar MCP, ler docs/UNREAL_MCP_SETUP.md e docs/UE5_MCP_GUIDE.md. Guia genérico não sobrepõe design; exemplos de outro projeto são referência. Confirmar schemas reais, validar no editor, evitar operações destrutivas sem autorização. MCP local, fora do runtime.
