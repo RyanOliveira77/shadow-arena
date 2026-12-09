@@ -16,7 +16,7 @@ Construir um protótipo em Unreal Engine 5 com combate em tempo real, combos, ha
 
 ## Estado atual
 
-v0.0.3: guerreiro provisório articulado com poses procedurais de movimento, guarda, ataques, esquiva, impacto e derrota; combate C++ com três golpes, quatro habilidades, HUD, vida e vigor. Inimigo de treino persegue em terreno aberto, anuncia golpes, reage a dano e retorna à origem. Código enviado, ainda não compilado/testado na Unreal 5.8; nenhum mapa binário, modelo realista ou executável foi gerado. Consulte [o roteiro](docs/ROADMAP.md).
+v0.0.4: arena medieval procedural de 96 x 96 metros, cinco distritos, fortaleza, vila, bosque, campos e pátio, iluminação básica, minimapa e cinco pontos de inimigos. Preserva o guerreiro articulado, combos, habilidades, guarda, esquiva, vida e vigor. A arena é gerada em tempo de execução; não é um mapa binário nem possui arte realista final. Código ainda não compilado/testado. Consulte [o roteiro](docs/ROADMAP.md) e [o design da arena](docs/ARENA.md).
 
 ## Primeiro teste local
 
