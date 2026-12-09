@@ -1,4 +1,5 @@
 #include "ShadowLegendaryChest.h"
+#include "Net/UnrealNetwork.h"
 #include "ShadowGameMode.h"
 #include "ShadowHero.h"
 #include "ShadowLoot.h"
@@ -13,6 +14,9 @@
 AShadowLegendaryChest::AShadowLegendaryChest()
 {
     PrimaryActorTick.bCanEverTick=false;
+    bReplicates=true;
+    SetReplicateMovement(true);
+    NetCullDistanceSquared=FMath::Square(10000.f);
     ChestRoot=CreateDefaultSubobject<USceneComponent>(TEXT("ChestRoot"));
     SetRootComponent(ChestRoot);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -77,22 +81,23 @@ bool AShadowLegendaryChest::TryOpen(AShadowHero* Hero)
     const EShadowLootKind Kind=(ChestTier==1 && FMath::FRand()<.25f)?EShadowLootKind::Potion:
         (FMath::RandBool()?EShadowLootKind::Weapon:EShadowLootKind::Armor);
     Reward->InitializeLoot(Kind,RewardTier);
-    LidPivot->SetRelativeRotation(FRotator(105.f,0,0));
-    Glow->SetVisibility(false);
+    OnRepChestState();
+    ForceNetUpdate();
     return true;
 }
 
 void AShadowLegendaryChest::BeginPlay()
 {
     Super::BeginPlay();
-    ApplyAppearance();
+    OnRepChestState();
 }
 
 void AShadowLegendaryChest::InitializeChest(int32 NewTier)
 {
     if (!HasAuthority() || bOpened) return;
     ChestTier=NewTier>=5?5:NewTier>=3?3:1;
-    ApplyAppearance();
+    OnRepChestState();
+    ForceNetUpdate();
 }
 
 FString AShadowLegendaryChest::GetChestName() const
@@ -117,4 +122,18 @@ void AShadowLegendaryChest::ApplyAppearance()
             if (UMaterialInstanceDynamic* MID=Part->CreateDynamicMaterialInstance(0))
                 MID->SetVectorParameterValue(TEXT("Color"),Part==Lock.Get()?Color:Color*.55f);
     }
+}
+
+void AShadowLegendaryChest::OnRepChestState()
+{
+    ApplyAppearance();
+    LidPivot->SetRelativeRotation(bOpened?FRotator(105.f,0,0):FRotator::ZeroRotator);
+    Glow->SetVisibility(!bOpened);
+}
+
+void AShadowLegendaryChest::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AShadowLegendaryChest,bOpened);
+    DOREPLIFETIME(AShadowLegendaryChest,ChestTier);
 }
