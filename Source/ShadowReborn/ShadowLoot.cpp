@@ -1,0 +1,86 @@
+#include "ShadowLoot.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "UObject/ConstructorHelpers.h"
+
+AShadowLoot::AShadowLoot()
+{
+    PrimaryActorTick.bCanEverTick=false;
+    Mesh=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LootMesh"));
+    SetRootComponent(Mesh);
+    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mesh->SetCastShadow(false);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+    if (Cube.Succeeded()) Mesh->SetStaticMesh(Cube.Object);
+    Glow=CreateDefaultSubobject<UPointLightComponent>(TEXT("RarityGlow"));
+    Glow->SetupAttachment(Mesh);
+    Glow->SetCastShadows(false);
+    Glow->SetAttenuationRadius(120.f);
+    Glow->SetIntensity(90.f);
+}
+
+void AShadowLoot::BeginPlay()
+{
+    Super::BeginPlay();
+    if (!bInitialized) InitializeLoot(Kind,Tier);
+    SetLifeSpan(90.f);
+}
+
+int32 AShadowLoot::RollTier(float Roll)
+{
+    return Roll<.45f ? 1 : Roll<.75f ? 2 : Roll<.90f ? 3 : Roll<.98f ? 4 : 5;
+}
+
+float AShadowLoot::WeaponBonus(int32 Value)
+{
+    static const float Bonus[]={0.f,.10f,.20f,.35f,.50f,.75f};
+    return Bonus[FMath::Clamp(Value,0,5)];
+}
+
+float AShadowLoot::ArmorReduction(int32 Value)
+{
+    static const float Reduction[]={0.f,.05f,.10f,.15f,.20f,.30f};
+    return Reduction[FMath::Clamp(Value,0,5)];
+}
+
+FString AShadowLoot::TierName(int32 Value)
+{
+    static const TCHAR* Names[]={TEXT("Inicial"),TEXT("Comum"),TEXT("Incomum"),TEXT("Raro"),TEXT("Epico"),TEXT("Lendario")};
+    return Names[FMath::Clamp(Value,0,5)];
+}
+
+FLinearColor AShadowLoot::TierColor(int32 Value)
+{
+    static const FLinearColor Colors[]={FLinearColor::Gray,FLinearColor::White,FLinearColor(.15f,1.f,.2f),FLinearColor(.15f,.45f,1.f),FLinearColor(.65f,.2f,1.f),FLinearColor(1.f,.55f,.08f)};
+    return Colors[FMath::Clamp(Value,0,5)];
+}
+
+void AShadowLoot::InitializeLoot(EShadowLootKind NewKind,int32 NewTier)
+{
+    Kind=NewKind;
+    Tier=Kind==EShadowLootKind::Potion ? 1 : FMath::Clamp(NewTier,1,5);
+    bInitialized=true;
+    const FVector Size=Kind==EShadowLootKind::Weapon ? FVector(.8,.08,.08) :
+        Kind==EShadowLootKind::Armor ? FVector(.32,.42,.12) : FVector(.16,.16,.32);
+    Mesh->SetRelativeScale3D(Size);
+    Glow->SetLightColor(TierColor(Tier));
+}
+
+FString AShadowLoot::GetLootName() const
+{
+    if (Kind==EShadowLootKind::Potion) return TEXT("Pocao de cura");
+    return FString::Printf(TEXT("%s - %s"),Kind==EShadowLootKind::Weapon?TEXT("Espada"):TEXT("Armadura"),*TierName(Tier));
+}
+
+void AShadowLoot::SpawnRandomDrop(UWorld* World,const FVector& Position)
+{
+    if (!World || World->GetNetMode()==NM_Client) return;
+    const float Roll=FMath::FRand();
+    const EShadowLootKind Type=Roll<.40f ? EShadowLootKind::Weapon : Roll<.75f ? EShadowLootKind::Armor : EShadowLootKind::Potion;
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    if (AShadowLoot* Item=World->SpawnActor<AShadowLoot>(AShadowLoot::StaticClass(),Position,FRotator::ZeroRotator,Params))
+        Item->InitializeLoot(Type,RollTier(FMath::FRand()));
+}
