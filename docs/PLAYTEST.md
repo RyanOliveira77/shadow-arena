@@ -1,4 +1,4 @@
-# Playtest — 0.0.7
+# Playtest — 0.0.8
 
 ## Requisitos
 - Unreal Engine 5.8 (versao instalada pelo desenvolvedor).
@@ -103,3 +103,12 @@ Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguic
 - [ ] Conferir distribuicao dos 25 pontos candidatos de monstros e descarte de pontos obstruidos.
 - [ ] Conferir sorteio do unico bau entre os 16 candidatos, sem alterar regra de abertura unica.
 - [ ] Minimap alinhado a posicao real e circulo: 340 m inicial, 5 m aos 600 s. Dano fora continua em 20% ao fim, sem perda de HP, com debuff de 15 s ao retornar.
+
+## Testes PvE v0.0.8
+- [ ] Conferir candidatos: 17 comuns, 6 elites, 2 chefes; pontos obstruidos podem ser descartados.
+- [ ] Conferir vida maxima 180/360/900 e dano base 16/24/32.
+- [ ] A cada terceiro ataque, elite e chefe anunciam ataque em area, com alcance 1,55x e dano 1,6x; comum nao tem esse ataque.
+- [ ] Conferir que ataques pesados de chefe nao sao interrompidos; dano e alcance testados antes da defesa.
+- [ ] Confirmar que comuns da arena ressurgem apos 60 s se espaco livre; elites e chefes nao ressurgem. Treino simples continua com 3 s.
+- [ ] Conferir loot de elite >= raro e dois itens de chefe >= epico, e HUD de nome, HP e marcador.
+- [ ] Verificar que bau unico, debuff de 15 s e reducao de dano da nevoa continuam funcionando.
