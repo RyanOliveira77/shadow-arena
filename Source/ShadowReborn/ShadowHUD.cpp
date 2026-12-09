@@ -181,10 +181,43 @@ void AShadowHUD::DrawHUD()
         DrawText(TEXT("SHADOW REBORN"),Gold,Left,Top,nullptr,1.75f);
         if (Screen==EShadowMenuScreen::Main)
         {
+            const AShadowPlayerController* PC=Cast<AShadowPlayerController>(PlayerOwner);
+            const UShadowGameInstance* Auth=Cast<UShadowGameInstance>(GetWorld()->GetGameInstance());
+            if (PC && Auth && PC->IsAccountMenuOpen())
+            {
+                DrawText(TEXT("CONTA - SERVICO LOCAL"),Gold,Left,H*.20f,nullptr,1.2f);
+                if (Auth->HasAuthSession())
+                {
+                    DrawText(FString::Printf(TEXT("Perfil: %s"),*Auth->GetAccountName()),FLinearColor::White,Left,H*.34f);
+                    DrawText(FString::Printf(TEXT("Partidas: %d | Vitorias: %d | Eliminacoes: %d"),
+                        Auth->GetAccountMatches(),Auth->GetAccountWins(),Auth->GetAccountEliminations()),Muted,Left,H*.43f);
+                    DrawText(TEXT("[F3] Atualizar perfil   [F4] Sair da conta"),Gold,Left,H*.57f);
+                }
+                else
+                {
+                    DrawText(PC->IsRegisterMode()?TEXT("[F1] Login   > [F2] Cadastro"):TEXT("> [F1] Login   [F2] Cadastro"),Gold,Left,H*.27f);
+                    const FString Fields[]={PC->GetAccountUsername(),FString::ChrN(PC->GetAccountPasswordLength(),TEXT('*')),PC->GetAccountDisplayName()};
+                    const TCHAR* Labels[]={TEXT("Usuario"),TEXT("Senha"),TEXT("Apelido")};
+                    for (int32 I=0;I<(PC->IsRegisterMode()?3:2);++I)
+                    {
+                        const float Y=H*(.35f+I*.105f);
+                        const bool bSelected=PC->GetAccountField()==I;
+                        DrawRect(bSelected?FLinearColor(.22f,.16f,.08f,.95f):FLinearColor(.09f,.09f,.12f,.95f),
+                            Left,Y,Canvas->SizeX*.80f,H*.085f);
+                        DrawText(FString::Printf(TEXT("%s%s: %s"),bSelected?TEXT("> "):TEXT(""),Labels[I],*Fields[I].Left(48)),
+                            bSelected?Gold:FLinearColor::White,Left+12,Y+8);
+                    }
+                    DrawText(TEXT("TAB: campo | ENTER: confirmar | Backspace: apagar"),Muted,Left,H*.70f,nullptr,.9f);
+                    DrawText(TEXT("Senha de teste: 12-128 letras/numeros/hifen/sublinhado."),Muted,Left,H*.75f,nullptr,.8f);
+                }
+                DrawText(Auth->GetAuthStatus(),Gold,Left,H*.83f,nullptr,.9f);
+                DrawText(TEXT("[ESC] Voltar | Use apenas credenciais descartaveis."),Muted,Left,H*.91f,nullptr,.8f);
+                return;
+            }
             DrawText(TEXT("Battle Royale medieval"),Muted,Left,H*.21f);
             DrawText(TEXT("[ENTER] Jogar offline"),Gold,Left,H*.34f,nullptr,1.25f);
             DrawText(TEXT("[O] Multiplayer online"),FLinearColor::White,Left,H*.45f);
-            DrawText(TEXT("[H] Controles"),FLinearColor::White,Left,H*.56f);
+            DrawText(TEXT("[H] Controles      [F8] Conta de teste"),FLinearColor::White,Left,H*.56f);
             if (const UShadowGameInstance* Instance=Cast<UShadowGameInstance>(GetWorld()->GetGameInstance()))
             {
                 if (const UShadowLocalProfile* Profile=Instance->GetLocalProfile())
@@ -194,7 +227,7 @@ void AShadowHUD::DrawHUD()
                         FLinearColor::White,Left,H*.71f,nullptr,.9f);
                     DrawText(Profile->BestPlacement>0?FString::Printf(TEXT("Melhor colocacao: %d"),Profile->BestPlacement):TEXT("Melhor colocacao: --"),
                         Muted,Left,H*.76f,nullptr,.9f);
-                    DrawText(TEXT("Console: ShadowProfileName APELIDO | Sem conta online"),Muted,Left,H*.82f,nullptr,.8f);
+                    DrawText(TEXT("Console: ShadowProfileName APELIDO | Perfil offline separado"),Muted,Left,H*.82f,nullptr,.8f);
                     if (!Instance->WasProfileSaved()) DrawText(TEXT("Perfil ainda nao salvo ou indisponivel para gravacao."),Muted,Left,H*.87f,nullptr,.8f);
                 }
             }
