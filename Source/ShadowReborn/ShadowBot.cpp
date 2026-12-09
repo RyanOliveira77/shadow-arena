@@ -1,0 +1,196 @@
+#include "ShadowHero.h"
+#include "ShadowArena.h"
+#include "ShadowGameMode.h"
+#include "ShadowLoot.h"
+#include "ShadowLegendaryChest.h"
+#include "ShadowTrainingTarget.h"
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+
+void AShadowHero::InitializeBot(EShadowHeroClass NewClass,int32 Number)
+{
+    if (!HasAuthority() || bClassSelected) return;
+    bIsBot=true;
+    BotNumber=Number;
+    BotThinkAt=GetWorld()->GetTimeSeconds()+FMath::FRandRange(.15f,.75f);
+    BotSteerSign=FMath::RandBool()?1.f:-1.f;
+    GetCharacterMovement()->bRunPhysicsWithNoController=true;
+    SelectClass(NewClass);
+}
+
+bool AShadowHero::BotHasSight(const AActor* Target) const
+{
+    if (!IsValid(Target)) return false;
+    FCollisionQueryParams Query;
+    Query.AddIgnoredActor(this);
+    Query.AddIgnoredActor(Target);
+    FHitResult Hit;
+    return !GetWorld()->LineTraceSingleByChannel(Hit,GetActorLocation(),Target->GetActorLocation(),ECC_Visibility,Query);
+}
+
+void AShadowHero::BotMoveTowards(const FVector& Goal)
+{
+    if (!CanMove()) return;
+    const FVector Here=GetActorLocation();
+    const FVector Direction=(Goal-Here).GetSafeNormal2D();
+    if (FVector::DistSquared2D(Here,Goal)<FMath::Square(65.f) || Direction.IsNearlyZero()) return;
+    FCollisionQueryParams Query;
+    Query.AddIgnoredActor(this);
+    const float Angles[]={0.f,45.f*BotSteerSign,-45.f*BotSteerSign,90.f*BotSteerSign,-90.f*BotSteerSign,135.f*BotSteerSign};
+    for (float Angle : Angles)
+    {
+        const FVector Step=Direction.RotateAngleAxis(Angle,FVector::UpVector);
+        const FVector Ahead=Here+Step*160.f;
+        FHitResult Floor;
+        if (!GetWorld()->LineTraceSingleByChannel(Floor,Ahead+FVector(0,0,20),Ahead-FVector(0,0,150),ECC_Visibility,Query)) continue;
+        if (Floor.ImpactNormal.Z<.65f || FMath::Abs(Floor.ImpactPoint.Z+96.f-Here.Z)>45.f) continue;
+        FHitResult Block;
+        if (GetWorld()->SweepSingleByProfile(Block,Here,Ahead,FQuat::Identity,TEXT("Pawn"),
+            FCollisionShape::MakeCapsule(40.f,90.f),Query)) continue;
+        AddMovementInput(Step,1.f,true);
+        return;
+    }
+    BotSteerSign=-BotSteerSign;
+    BotWanderUntil=0.f;
+}
+
+void AShadowHero::TickBot(float DeltaSeconds,float Now)
+{
+    if (!HasAuthority() || !CanMove()) return;
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    const AShadowArena* Arena=Mode?Mode->GetActiveArena():nullptr;
+    if (!IsValid(Arena)) return;
+    if (Now<BotThinkAt)
+    {
+        if (bBotMove) BotMoveTowards(BotMoveGoal);
+        return;
+    }
+    BotThinkAt=Now+FMath::FRandRange(.20f,.38f);
+    bBotMove=false;
+    bSprinting=false;
+    const FVector Here=GetActorLocation();
+    const FVector Center=Arena->GetActorLocation();
+    const auto& Data=ClassData();
+
+    for (int32 Index : {3,0,1,2})
+        if (CanUpgradeSkill(Index)) { UpgradeSkill(Index); break; }
+
+    if (Health<MaxHealth*.60f && PotionCount>0 && GetPotionCooldown()<=0.f && CanAct())
+        DrinkPotion();
+
+    // A shrinking zone has priority over farming. No extra fog immunity.
+    if (Arena->IsOutsideSafeZone(Here))
+    {
+        BotMoveGoal=Center;
+        bBotMove=true;
+        bSprinting=Stamina>25.f;
+        RefreshSpeed();
+        BotMoveTowards(BotMoveGoal);
+        return;
+    }
+
+    AActor* Target=nullptr;
+    float Best=FMath::Square(2400.f);
+    for (TActorIterator<AShadowHero> It(GetWorld());It;++It)
+    {
+        AShadowHero* Other=*It;
+        if (Other==this || !Other->bClassSelected || Other->Health<=0.f) continue;
+        const float D=FVector::DistSquared2D(Here,Other->GetActorLocation());
+        if (D<Best && BotHasSight(Other)) { Best=D; Target=Other; }
+    }
+    if (Target && Best<FMath::Square(450.f))
+    {
+        const AShadowHero* Other=Cast<AShadowHero>(Target);
+        if (Other && Other->bAttacking && Other->bHitPending && Stamina>Data.DodgeCost && FMath::FRand()<.20f && CanAct())
+        {
+            Dodge();
+            return;
+        }
+    }
+
+    if (!Target || Best>FMath::Square(450.f))
+    {
+        if (FindNearbyLoot()) { CollectLoot(); return; }
+        AShadowLegendaryChest* Chest=Mode->GetLegendaryChest();
+        if (IsValid(Chest) && !Chest->IsOpened() && BotHasSight(Chest) &&
+            FVector::DistSquared2D(Here,Chest->GetActorLocation())<FMath::Square(1000.f) &&
+            !Arena->IsOutsideSafeZone(Chest->GetActorLocation()))
+        {
+            if (Chest->CanInteract(this)) { CollectLoot(); return; }
+            BotMoveGoal=Chest->GetActorLocation();
+            bBotMove=true;
+            BotMoveTowards(BotMoveGoal);
+            return;
+        }
+        AShadowLoot* Loot=nullptr;
+        float LootDist=FMath::Square(1000.f);
+        for (TActorIterator<AShadowLoot> It(GetWorld());It;++It)
+        {
+            const float D=FVector::DistSquared2D(Here,It->GetActorLocation());
+            if (D<LootDist && CanReceiveLoot(*It) && BotHasSight(*It) && !Arena->IsOutsideSafeZone(It->GetActorLocation()))
+            { Loot=*It; LootDist=D; }
+        }
+        if (Loot)
+        {
+            BotMoveGoal=Loot->GetActorLocation();
+            bBotMove=true;
+            BotMoveTowards(BotMoveGoal);
+            return;
+        }
+    }
+
+    if (!Target && Arena->GetMatchSeconds()<480.f)
+    {
+        Best=FMath::Square(2400.f);
+        for (TActorIterator<AShadowTrainingTarget> It(GetWorld());It;++It)
+        {
+            const float D=FVector::DistSquared2D(Here,It->GetActorLocation());
+            if (It->Health<=0.f || (It->Rank==EShadowMonsterRank::Boss && HeroLevel<4)) continue;
+            if (D<Best && BotHasSight(*It) && !Arena->IsOutsideSafeZone(It->GetActorLocation()))
+            { Best=D; Target=*It; }
+        }
+    }
+    if (IsValid(Target))
+    {
+        const FVector To=Target->GetActorLocation()-Here;
+        const float Distance=To.Size2D();
+        SetActorRotation(FRotator(0,To.Rotation().Yaw,0));
+        if (CanAct())
+        {
+            for (int32 I : {3,2,1,0})
+            {
+                const FShadowSkill& Skill=Data.Skills[I];
+                if (GetSkillRank(I)>0 && GetSkillCooldown(I)<=0.f && Stamina>=Skill.Cost && Distance<=Skill.Reach+30.f)
+                { UseSkill(I); return; }
+            }
+            if (Distance<=Data.BasicReach+30.f && Stamina>=8.f) { BasicAttack(); return; }
+        }
+        if (Distance>Data.BasicReach*.75f)
+        {
+            BotMoveGoal=Target->GetActorLocation();
+            bBotMove=true;
+        }
+        else if (Data.bRanged && Distance<400.f)
+        {
+            const FVector Retreat=Here-To.GetSafeNormal2D()*350.f;
+            if (!Arena->IsOutsideSafeZone(Retreat)) { BotMoveGoal=Retreat; bBotMove=true; }
+        }
+        if (bBotMove) BotMoveTowards(BotMoveGoal);
+        return;
+    }
+
+    // Patrol within the current circle, converging as it closes.
+    if (Now>=BotWanderUntil || Arena->IsOutsideSafeZone(BotWander) ||
+        FVector::DistSquared2D(Here,BotWander)<FMath::Square(160.f))
+    {
+        const float Radius=FMath::Min(21000.f,Arena->GetSafeRadius()*.80f);
+        const float Angle=FMath::FRandRange(0.f,2.f*PI);
+        BotWander=Center+FVector(FMath::Cos(Angle),FMath::Sin(Angle),0)*Radius*FMath::Sqrt(FMath::FRand());
+        BotWanderUntil=Now+FMath::FRandRange(8.f,15.f);
+    }
+    BotMoveGoal=BotWander;
+    bBotMove=true;
+    BotMoveTowards(BotMoveGoal);
+}
