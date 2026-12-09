@@ -23,7 +23,9 @@
 - [ ] Monstros variados, loot e equipamentos.
 - [ ] Substituir blocos por terreno, arquitetura e vegetação com arte realista licenciada.
 - [ ] Heróis originais com funções distintas.
-- [ ] Zona segura progressiva e bots.
+- [x] Implementar código da zona segura progressiva de 10 minutos e penalidade de dano fora da zona (teste pendente).
+- [ ] Bots competidores, eliminação definitiva e vitória do último sobrevivente.
+- [ ] Replicar relógio, raio e estado da zona para multiplayer.
 
 ## v0.3 — Multiplayer
 - [ ] Replicação e validação de combate no servidor.
