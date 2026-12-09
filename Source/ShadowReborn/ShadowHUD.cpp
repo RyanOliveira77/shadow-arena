@@ -108,6 +108,8 @@ void AShadowHUD::DrawHUD()
             if (It->Health>0.f && FVector::DistSquared2D(Hero->GetActorLocation(),It->GetActorLocation())<=FMath::Square(3500.f))
                 MapMarker(It->GetActorLocation(),It->GetMonsterColor(),4.f);
         MapMarker(Hero->GetActorLocation(),FLinearColor(.2f,.9f,1.f),6.f);
+        DrawText(FString::Printf(TEXT("Humanos vivos: %d | Bots vivos: %d"),FMath::Max(0,MatchData->AliveCompetitors-MatchData->AliveBots),
+            MatchData->AliveBots),FLinearColor::White,MX,MY+Side+8.f,nullptr,.8f);
         if (Hero->Health<=0.f)
             DrawText(TEXT("ELIMINADO - aguarde o resultado ou ESC para sair"),Gold,W*.18f,H*.24f);
         DrawRect(FLinearColor::White,W*.5f-2.f,H*.5f-2.f,4,4);
@@ -117,7 +119,7 @@ void AShadowHUD::DrawHUD()
     {
         const FLinearColor Gold(1.f,.8f,.35f);
         const float PanelWidth=FMath::Min(470.f,Canvas->SizeX*.65f);
-        DrawRect(FLinearColor(.025f,.025f,.04f,.87f),16,16,PanelWidth,340);
+        DrawRect(FLinearColor(.025f,.025f,.04f,.87f),16,16,PanelWidth,390);
         DrawText(TEXT("SHADOW REBORN - SALA LAN"),Gold,28,28,nullptr,1.15f);
         if (PublicState)
         {
@@ -147,8 +149,14 @@ void AShadowHUD::DrawHUD()
         else DrawText(TEXT("Sincronizando sala..."),FLinearColor::White,28,54);
         DrawText(TEXT("F1-F5: classe | ENTER: pronto / cancelar"),Gold,28,252,nullptr,.9f);
         DrawText(TEXT("WASD: mover | Mouse: camera | ESC: sair"),FLinearColor::White,28,274,nullptr,.9f);
-        DrawText(TEXT("Minimo 2 jogadores; todos prontos iniciam PvPvE."),FLinearColor::White,28,298,nullptr,.85f);
-        DrawText(TEXT("Sala por IP, sem senha ou matchmaking."),FLinearColor::White,28,320,nullptr,.85f);
+        const int32 Fill=MatchData?MatchData->NetworkFillTarget:10;
+        const int32 Humans=PublicState?PublicState->PlayerArray.Num():0;
+        const FString FillText=Fill==0?TEXT("Somente humanos"):FString::Printf(TEXT("Meta: %d competidores | %d bots previstos"),Fill,FMath::Max(0,Fill-Humans));
+        DrawText(FillText,Gold,28,298,nullptr,.9f);
+        DrawText(GetWorld()->GetNetMode()==NM_ListenServer?TEXT("Anfitriao: setas esquerda/direita mudam a meta"):
+            TEXT("O anfitriao escolhe a quantidade de competidores"),FLinearColor::White,28,320,nullptr,.85f);
+        DrawText(TEXT("Minimo 2 humanos; todos prontos iniciam."),FLinearColor::White,28,342,nullptr,.85f);
+        DrawText(TEXT("Sala por IP, sem senha ou matchmaking."),FLinearColor::White,28,364,nullptr,.85f);
         return;
     }
     if (MatchMode && MatchMode->GetMenuScreen()!=EShadowMenuScreen::Match)
@@ -198,7 +206,7 @@ void AShadowHUD::DrawHUD()
             DrawText(TEXT("SALA PRIVADA LAN - EXPERIMENTAL"),Gold,Left,H*.25f);
             DrawText(TEXT("[ENTER] Hospedar sala por IP"),FLinearColor::White,Left,H*.36f);
             DrawText(TEXT("Para entrar: console (~) -> ShadowJoin IP:7777"),FLinearColor::White,Left,H*.45f);
-            DrawText(TEXT("2 a 8 jogadores; todos prontos iniciam PvP."),Muted,Left,H*.54f);
+            DrawText(TEXT("2 a 8 humanos; ate 40 competidores com bots."),Muted,Left,H*.54f);
             DrawText(TEXT("PvPvE experimental, sem senha ou matchmaking."),Muted,Left,H*.63f);
             DrawText(TEXT("[ESC] Voltar"),Gold,Left,H*.80f);
         }
