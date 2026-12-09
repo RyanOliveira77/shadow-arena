@@ -137,12 +137,13 @@ void AShadowHUD::DrawHUD()
     DrawText(FString::Printf(TEXT("Armadura: %s (-%.0f%% dano recebido)"),*AShadowLoot::TierName(Hero->ArmorTier),AShadowLoot::ArmorReduction(Hero->ArmorTier)*100.f),AShadowLoot::TierColor(Hero->ArmorTier),X,150.f);
     DrawText(FString::Printf(TEXT("[1] Pocoes: %d/3 | %.1fs"),Hero->PotionCount,Hero->GetPotionCooldown()),FLinearColor::White,X,170.f);
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
-    const AShadowLegendaryChest* Chest=Mode ? Mode->GetLegendaryChest() : nullptr;
-    if (IsValid(Chest))
+    if (Mode && Mode->GetActiveArena())
     {
-        DrawText(Chest->IsOpened()?TEXT("Bau lendario: aberto"):TEXT("Bau lendario: disponivel"),AShadowLoot::TierColor(5),X,190.f);
-        if (Chest->CanInteract(Hero))
-            DrawText(TEXT("[G] Abrir bau lendario"),AShadowLoot::TierColor(5),Canvas->SizeX*.5f-115.f,Canvas->SizeY*.5f+16.f);
+        DrawText(FString::Printf(TEXT("Baus fechados: %d comuns | %d raros | %d lendarios"),
+            Mode->GetChestCount(1),Mode->GetChestCount(3),Mode->GetChestCount(5)),FLinearColor(1.f,.8f,.4f),X,190.f);
+        if (const AShadowLegendaryChest* NearChest=Hero->FindNearbyChest())
+            DrawText(FString::Printf(TEXT("[G] Abrir %s"),*NearChest->GetChestName()),NearChest->GetChestColor(),
+                Canvas->SizeX*.5f-115.f,Canvas->SizeY*.5f+16.f);
     }
     if (const AShadowLoot* Item=Hero->FindNearbyLoot())
         DrawText(FString::Printf(TEXT("[G] Coletar %s"),*Item->GetLootName()),AShadowLoot::TierColor(Item->Tier),Canvas->SizeX*.5f-115.f,Canvas->SizeY*.5f+38.f);
@@ -206,6 +207,14 @@ void AShadowHUD::DrawHUD()
             DrawText(TEXT("FORA DA ZONA - DANO REDUZIDO"),FLinearColor(1.f,.45f,.2f),24.f,102.f);
         else if (DebuffRemaining>0.f)
             DrawText(FString::Printf(TEXT("NEVOA: debuff %.1fs restantes"),DebuffRemaining),FLinearColor(1.f,.45f,.2f),24.f,102.f);
+        for (TActorIterator<AShadowLegendaryChest> ChestIt(GetWorld());ChestIt;++ChestIt)
+        {
+            const AShadowLegendaryChest* Nearby=*ChestIt;
+            if (!Mode || !Mode->IsRegisteredChest(Nearby) || Nearby->IsOpened()) continue;
+            if (FVector::DistSquared2D(Hero->GetActorLocation(),Nearby->GetActorLocation())>FMath::Square(3500.f)) continue;
+            const FVector ChestLocal=Arena->GetActorTransform().InverseTransformPosition(Nearby->GetActorLocation());
+            Marker(ChestLocal,Nearby->GetChestColor(),7.f);
+        }
         Marker(Local,FLinearColor(.2f,.9f,1.f),6.f);
         for (TActorIterator<AShadowTrainingTarget> Enemy(GetWorld());Enemy;++Enemy)
             if (Enemy->Health>0.f) Marker(Arena->GetActorTransform().InverseTransformPosition(Enemy->GetActorLocation()),Enemy->GetMonsterColor(),Enemy->Rank==EShadowMonsterRank::Boss?7.f:Enemy->Rank==EShadowMonsterRank::Elite?5.f:3.f);
