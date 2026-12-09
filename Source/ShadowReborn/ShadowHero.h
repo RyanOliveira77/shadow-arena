@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "ShadowClassData.h"
 #include "ShadowHero.generated.h"
 
 class USpringArmComponent;
@@ -24,7 +25,16 @@ public:
         AController* EventInstigator, AActor* DamageCauser) override;
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
-    float Health = 100.f;
+    float Health = 150.f;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Class")
+    float MaxHealth = 150.f;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Class")
+    EShadowHeroClass HeroClass=EShadowHeroClass::Knight;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Class")
+    bool bClassSelected=false;
+    const FShadowClassData& ClassData() const { return GetShadowClassData(HeroClass); }
+    void ApplyControl(float Stun,float Slow);
+    bool IsStunned() const;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
     float Stamina = 100.f;
     UFUNCTION(BlueprintPure, Category="Combat")
@@ -102,6 +112,18 @@ private:
     float NextPotionAt = 0.f;
     void CollectLoot();
     void DrinkPotion();
+    float StunnedUntil=0.f;
+    float SlowedUntil=0.f;
+    float NextControlAt=0.f;
+    float PendingStun=0.f;
+    float PendingSlow=0.f;
+    bool bSingleTarget=false;
+    void SelectClass(EShadowHeroClass NewClass);
+    void ChooseKnight();
+    void ChooseFighter();
+    void ChooseAssassin();
+    void ChooseMage();
+    void ChooseArcher();
     float GaitPhase = 0.f;
     float HurtUntil = 0.f;
     int32 AttackStyle = 0; // 0..2 combo, 3..6 skills
