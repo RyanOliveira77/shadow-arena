@@ -20,6 +20,48 @@ void AShadowHUD::DrawHUD()
     const AShadowGameMode* MatchMode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
     const AShadowGameState* PublicState=GetWorld()->GetGameState<AShadowGameState>();
     const FShadowMatchSnapshot* MatchData=PublicState?&PublicState->GetSnapshot():nullptr;
+    if (GetWorld()->GetNetMode()!=NM_Standalone && MatchData && MatchData->Phase!=EShadowMatchPhase::Waiting)
+    {
+        const float W=Canvas->SizeX,H=Canvas->SizeY;
+        const FLinearColor Gold(1.f,.8f,.35f);
+        if (MatchData->Phase==EShadowMatchPhase::Finished)
+        {
+            DrawRect(FLinearColor(.02f,.02f,.035f,.94f),0,0,W,H);
+            DrawText(TEXT("FIM DA PARTIDA LAN"),Gold,W*.29f,H*.32f,nullptr,1.5f);
+            DrawText(FString::Printf(TEXT("Vencedor: %s"),MatchData->WinnerName.IsEmpty()?TEXT("Nenhum"):*MatchData->WinnerName),
+                FLinearColor::White,W*.29f,H*.43f);
+            DrawText(FString::Printf(TEXT("Suas eliminacoes: %d"),Hero->Eliminations),FLinearColor::White,W*.29f,H*.51f);
+            DrawText(TEXT("[ESC] Sair da sala"),Gold,W*.29f,H*.62f);
+            return;
+        }
+        DrawText(FString::Printf(TEXT("LAN PvP | Vivos: %d/%d | Eliminacoes: %d"),MatchData->AliveCompetitors,MatchData->StartingCompetitors,Hero->Eliminations),
+            Gold,24,24);
+        const int32 Seconds=FMath::CeilToInt(FMath::Max(0.f,AShadowArena::ClosingSeconds-MatchData->MatchSeconds));
+        DrawText(FString::Printf(TEXT("Zona: %02d:%02d | Raio: %.0f m"),Seconds/60,Seconds%60,MatchData->SafeRadius/100.f),FLinearColor::White,24,48);
+        DrawText(FString::Printf(TEXT("%s | Nivel %d | XP %d | Pontos %d"),Hero->ClassData().Name,Hero->HeroLevel,Hero->Experience,Hero->SkillPoints),
+            FLinearColor::White,24,72);
+        const float BarWidth=FMath::Min(300.f,W*.40f),Y=H-138.f;
+        DrawRect(FLinearColor(.12f,.12f,.12f),24,Y,BarWidth,20);
+        DrawRect(FLinearColor(.75f,.12f,.15f),24,Y,BarWidth*FMath::Clamp(Hero->Health/FMath::Max(1.f,Hero->MaxHealth),0.f,1.f),20);
+        DrawText(FString::Printf(TEXT("Vida %.0f / %.0f"),Hero->Health,Hero->MaxHealth),FLinearColor::White,30,Y);
+        DrawRect(FLinearColor(.12f,.12f,.12f),24,Y+25,BarWidth,18);
+        DrawRect(FLinearColor(.15f,.62f,.35f),24,Y+25,BarWidth*FMath::Clamp(Hero->Stamina/100.f,0.f,1.f),18);
+        DrawText(FString::Printf(TEXT("Vigor %.0f"),Hero->Stamina),FLinearColor::White,30,Y+25);
+        static const TCHAR* Keys[]={TEXT("Q"),TEXT("E"),TEXT("F"),TEXT("R")};
+        for (int32 I=0;I<4;++I)
+        {
+            const float Cooldown=Hero->GetSkillCooldown(I);
+            const FString Status=Hero->GetSkillRank(I)<=0?TEXT("Bloqueada"):Cooldown>0.f?FString::Printf(TEXT("%.1fs"),Cooldown):TEXT("Pronta");
+            DrawText(FString::Printf(TEXT("%s: %s"),Keys[I],*Status),Gold,24+I*110.f,Y+55,nullptr,.9f);
+        }
+        DrawText(TEXT("LMB ataque | RMB guarda | Alt esquiva | 2-5 evoluir"),FLinearColor::White,24,Y+82,nullptr,.9f);
+        DrawText(FString::Printf(TEXT("Dano atual: %.0f%%"),Hero->GetFogDamageMultiplier()*100.f),
+            Hero->GetFogDamageMultiplier()<1.f?FLinearColor(1.f,.4f,.2f):FLinearColor::White,24,96);
+        if (Hero->Health<=0.f)
+            DrawText(TEXT("ELIMINADO - aguarde o resultado ou ESC para sair"),Gold,W*.18f,H*.24f);
+        DrawRect(FLinearColor::White,W*.5f-2.f,H*.5f-2.f,4,4);
+        return;
+    }
     if (GetWorld()->GetNetMode()!=NM_Standalone)
     {
         const FLinearColor Gold(1.f,.8f,.35f);
@@ -54,7 +96,7 @@ void AShadowHUD::DrawHUD()
         else DrawText(TEXT("Sincronizando sala..."),FLinearColor::White,28,54);
         DrawText(TEXT("F1-F5: classe | ENTER: pronto / cancelar"),Gold,28,252,nullptr,.9f);
         DrawText(TEXT("WASD: mover | Mouse: camera | ESC: sair"),FLinearColor::White,28,274,nullptr,.9f);
-        DrawText(TEXT("Teste de conexao e movimento. Combate desativado."),FLinearColor::White,28,298,nullptr,.85f);
+        DrawText(TEXT("Minimo 2 jogadores; todos prontos iniciam PvP."),FLinearColor::White,28,298,nullptr,.85f);
         DrawText(TEXT("Sala por IP, sem senha ou matchmaking."),FLinearColor::White,28,320,nullptr,.85f);
         return;
     }
@@ -105,8 +147,8 @@ void AShadowHUD::DrawHUD()
             DrawText(TEXT("SALA PRIVADA LAN - EXPERIMENTAL"),Gold,Left,H*.25f);
             DrawText(TEXT("[ENTER] Hospedar sala por IP"),FLinearColor::White,Left,H*.36f);
             DrawText(TEXT("Para entrar: console (~) -> ShadowJoin IP:7777"),FLinearColor::White,Left,H*.45f);
-            DrawText(TEXT("Ate 8 jogadores; selecao, pronto e movimento."),Muted,Left,H*.54f);
-            DrawText(TEXT("Sem senha, combate online ou matchmaking nesta versao."),Muted,Left,H*.63f);
+            DrawText(TEXT("2 a 8 jogadores; todos prontos iniciam PvP."),Muted,Left,H*.54f);
+            DrawText(TEXT("PvP experimental, sem senha, PvE ou matchmaking."),Muted,Left,H*.63f);
             DrawText(TEXT("[ESC] Voltar"),Gold,Left,H*.80f);
         }
         else if (Screen==EShadowMenuScreen::Controls)
