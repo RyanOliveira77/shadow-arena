@@ -618,7 +618,7 @@ void AShadowGameMode::ReturnNetworkPlayersToLobby()
         PC->Possess(ReplacementPawns[I]);
         PC->SetControlRotation(ReplacementPawns[I]->GetActorRotation());
         PC->SetViewTarget(ReplacementPawns[I]);
-        PC->ClientSetViewTarget(ReplacementPawns[I]);
+        PC->ClientSetViewTarget(ReplacementPawns[I],FViewTargetTransitionParams());
         PC->GetPlayerState<AShadowPlayerState>()->ResetLobbyReady();
         if (IsValid(OldPawn)) OldPawn->Destroy();
     }
