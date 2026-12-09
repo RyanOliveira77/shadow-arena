@@ -149,6 +149,7 @@ void AShadowPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     CloseDiscoverySocket();
     TypedCode.Reset();
+    CloseAccountMenu();
     Super::EndPlay(EndPlayReason);
 }
 
@@ -199,6 +200,7 @@ void AShadowPlayerController::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if (!IsLocalController()) return;
+    if (bAccountMenuOpen && !IsMainMenuOpen()) CloseAccountMenu();
     const bool bOpen=IsRoomBrowserOpen();
     if (bOpen && !bBrowserWasOpen) StartRoomSearch();
     if (!bOpen && bBrowserWasOpen && GetNetMode()==NM_Standalone) StopRoomSearch();
@@ -308,6 +310,15 @@ void AShadowPlayerController::JoinSelectedRoom()
 
 bool AShadowPlayerController::InputKey(const FInputKeyParams& Params)
 {
+    if (bAccountMenuOpen && IsMainMenuOpen()) return HandleAccountKey(Params);
+    if (IsMainMenuOpen() && Params.Key==EKeys::F8 && Params.Event==IE_Pressed)
+    {
+        bAccountMenuOpen=true;
+        bRegisterMode=false;
+        AccountField=0;
+        bAccountShift=false;
+        return true;
+    }
     if (!IsRoomBrowserOpen()) return Super::InputKey(Params);
     const FKey Key=Params.Key;
     if (Key==EKeys::LeftShift || Key==EKeys::RightShift) return Super::InputKey(Params);
@@ -373,4 +384,78 @@ void AShadowPlayerController::ShadowProfileName(const FString& Name)
     UShadowGameInstance* Instance=Cast<UShadowGameInstance>(GetGameInstance());
     const bool bSaved=Instance && Instance->SetLocalDisplayName(Name);
     ClientMessage(bSaved?TEXT("Apelido local salvo."):TEXT("Nao salvo. Use Standalone, 3-20 letras/numeros/hifen/sublinhado."));
+}
+
+
+bool AShadowPlayerController::IsMainMenuOpen() const
+{
+    if (!IsLocalController() || !GetWorld() || GetNetMode()!=NM_Standalone) return false;
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    return Mode && Mode->GetMenuScreen()==EShadowMenuScreen::Main;
+}
+
+void AShadowPlayerController::CloseAccountMenu()
+{
+    bAccountMenuOpen=false;
+    bAccountShift=false;
+    AccountPassword.Reset();
+    AccountUsername.Reset();
+    AccountDisplayName.Reset();
+    AccountField=0;
+}
+
+bool AShadowPlayerController::HandleAccountKey(const FInputKeyParams& Params)
+{
+    UShadowGameInstance* Instance=Cast<UShadowGameInstance>(GetGameInstance());
+    if (!Instance) { CloseAccountMenu(); return true; }
+    const FKey Key=Params.Key;
+    if (Key==EKeys::LeftShift || Key==EKeys::RightShift)
+    {
+        bAccountShift=Params.Event==IE_Pressed || Params.Event==IE_Repeat;
+        return true;
+    }
+    if (Params.Event!=IE_Pressed && Params.Event!=IE_Repeat) return true;
+    if (Key==EKeys::Escape || Key==EKeys::F8) { CloseAccountMenu(); return true; }
+    if (Instance->IsAuthBusy()) return true;
+    if (Instance->HasAuthSession())
+    {
+        AccountPassword.Reset();
+        if (Key==EKeys::F3) Instance->RefreshAccount();
+        else if (Key==EKeys::F4) Instance->LogoutAccount();
+        return true;
+    }
+    if (Key==EKeys::F1 || Key==EKeys::F2)
+    {
+        bRegisterMode=Key==EKeys::F2;
+        AccountPassword.Reset();
+        AccountField=0;
+        return true;
+    }
+    if (Key==EKeys::Tab)
+    {
+        AccountField=(AccountField+1)%(bRegisterMode?3:2);
+        return true;
+    }
+    if (Key==EKeys::Enter)
+    {
+        if (bRegisterMode) Instance->RegisterAccount(AccountUsername,AccountPassword,AccountDisplayName);
+        else Instance->LoginAccount(AccountUsername,AccountPassword);
+        AccountPassword.Reset();
+        return true;
+    }
+    FString& Field=AccountField==0?AccountUsername:AccountField==1?AccountPassword:AccountDisplayName;
+    if (Key==EKeys::BackSpace)
+    {
+        if (!Field.IsEmpty()) Field.LeftChopInline(1);
+        return true;
+    }
+    if (Field.Len()>=(AccountField==1?128:20)) return true;
+    const FKey Digits[]={EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine};
+    for (int32 I=0;I<10;++I) if (Key==Digits[I]) { Field.AppendChar(static_cast<TCHAR>('0'+I)); return true; }
+    const FString Name=Key.GetFName().ToString();
+    if (Name.Len()==1 && Name[0]>='A' && Name[0]<='Z')
+        Field.AppendChar(bAccountShift?Name[0]:static_cast<TCHAR>(Name[0]-'A'+'a'));
+    else if (Name==TEXT("Hyphen") || Name==TEXT("Minus"))
+        Field.AppendChar(bAccountShift?'_':'-');
+    return true;
 }
