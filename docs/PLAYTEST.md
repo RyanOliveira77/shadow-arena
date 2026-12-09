@@ -1,4 +1,4 @@
-# Playtest — 0.0.5
+# Playtest — 0.0.5.1
 
 ## Requisitos
 - Unreal Engine 5.8 (versao instalada pelo desenvolvedor).
@@ -63,11 +63,19 @@ Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguic
 
 ## Testes da zona v0.0.5
 - [ ] Confirmar que o circulo inicial cobre a arena e termina com raio de 5 m aos 600 s.
-- [ ] Confirmar dano de 100% dentro da zona em qualquer tempo.
+- [ ] Confirmar dano de 100% dentro da zona quando nao houver debuff ativo.
 - [ ] Fora da zona, conferir multiplicador de 0.84 aos 120 s, 0.60 aos 300 s, 0.20 aos 600 s e apos esse tempo.
 - [ ] Nenhuma perda de vida apenas por estar fora da zona.
-- [ ] Cruzar a borda e confirmar recuperacao imediata do dano normal.
+- [ ] Cruzar a borda e confirmar que o dano reduzido permanece por 15 s antes de voltar a 100%.
 - [ ] Ataque de 80 de dano bruto, fora aos 600 s, deve aplicar 16 antes de defesa.
 - [ ] Conferir minimapa, contador e aviso; a borda nao bloqueia movimento.
 - [ ] Confirmar que monstros de treino continuam causando dano normal.
 - [ ] Confirmar que a zona usa tempo da partida, nao tempo individual fora.
+
+## Testes do debuff persistente
+- [ ] Aos 600 s, sair da nevoa com 20%: apos 10 s ainda causar 20%; apos 15 s causar 100%.
+- [ ] Aos 300 s, sair com 60%: manter o valor da saida por 15 s mesmo com o relogio da partida avancando.
+- [ ] Reentrar durante o debuff: atualizar intensidade pelo tempo geral e cancelar a contagem; sair novamente e iniciar novos 15 s sem empilhar penalidades.
+- [ ] Conferir contador e dano efetivo no HUD; o valor de um ataque de 80 aos 600 s deve ser 16 durante o debuff e 80 apos expirar, antes da defesa.
+- [ ] Nao perder vida por causa da nevoa nem do debuff residual.
+- [ ] Verificar que alterar FogDebuffDuration para zero recupera imediatamente o dano normal ao retornar.
