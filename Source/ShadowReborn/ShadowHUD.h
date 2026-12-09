@@ -11,4 +11,5 @@ public:
     virtual void DrawHUD() override;
 private:
     void DrawInventory(const class AShadowHero* Hero);
+    void DrawCombatFeedback();
 };

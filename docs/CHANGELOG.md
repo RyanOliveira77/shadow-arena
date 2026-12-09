@@ -13,3 +13,5 @@ Versões descrevem entregas de código; testes só quando explicitamente confirm
 - v0.3.1: mitigação de câmera/spawn/tela verde, 256 pisos, movimento de esquiva/investida com sweep, poses por classe, braseiros (2a40f0f902e3fde30a748eeabb3b65997fd4294a).
 - v0.3.2: eliminação de custos legados e cooldown extra de esquiva, janelas de proteção, inventário mouse (a64d6c58519c8bc2a8c3b66f11c89f7a1afb5444); seis testes obrigatórios (b72490c72f75dafdbf584787e6d83b77bd745964). Build/playtest atual pendente.
 - Documentação consolidada: AGENTS.md, PROJECT_BIBLE, PROJECT_STATUS e este histórico; documentos antigos mantidos como referência histórica.
+
+- v0.3.3: dano real flutuante, crítico destacado, dano recebido, faíscas e traços de ataque à distância; feedback cosmético local via RPC do servidor; sete testes obrigatórios. Código sem validação local ainda. Sem mudança de regras de combate.

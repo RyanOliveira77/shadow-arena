@@ -389,6 +389,8 @@ void AShadowHero::ResolveHit()
         (HeroClass==EShadowHeroClass::Mage && AttackStyle>=3?1.15f:1.f)*
         (HeroClass==EShadowHeroClass::Fighter && AttackStyle<3?1.10f:1.f);
     TSet<AActor*> Damaged;
+    bool bAnyFeedback=false;
+    AShadowPlayerController* AttackerPC=Cast<AShadowPlayerController>(GetController());
     for (const FHitResult& Hit : Hits)
     {
         AActor* Target = Hit.GetActor();
@@ -406,8 +408,15 @@ void AShadowHero::ResolveHit()
         float Passive=1.f;
         if (HeroClass==EShadowHeroClass::Assassin && FVector::DotProduct(Target->GetActorForwardVector(),(Start-Target->GetActorLocation()).GetSafeNormal2D())<-.5f) Passive=1.3f;
         if (HeroClass==EShadowHeroClass::Archer && FVector::DistSquared2D(Start,Target->GetActorLocation())>=FMath::Square(800.f)) Passive=1.2f;
-        const float Critical=FMath::FRand()<FMath::Clamp(.05f+Stats.CriticalChance,0.f,.60f)?1.5f+Stats.CriticalBonus:1.f;
+        const bool bCritical=FMath::FRand()<FMath::Clamp(.05f+Stats.CriticalChance,0.f,.60f);
+        const float Critical=bCritical?1.5f+Stats.CriticalBonus:1.f;
+        const FVector FeedbackPosition=Target->GetActorLocation()+FVector(0,0,40);
         const float Dealt=UGameplayStatics::ApplyDamage(Target,EquippedDamage*ZoneMultiplier*Passive*Critical,GetController(),this,UDamageType::StaticClass());
+        if (Dealt>0.f && AttackerPC)
+        {
+            AttackerPC->ClientCombatFeedback(Dealt,FeedbackPosition,Start+FVector(0,0,35),static_cast<uint8>(AttackStyle),static_cast<uint8>(HeroClass),bCritical,false);
+            bAnyFeedback=true;
+        }
         if (Dealt>0.f)
         {
             if (AShadowTrainingTarget* Monster=Cast<AShadowTrainingTarget>(Target)) Monster->ApplyControl(PendingStun,PendingSlow);
@@ -416,7 +425,13 @@ void AShadowHero::ResolveHit()
         const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
         if (bSingleTarget || (Mode && Mode->IsMatchFinished())) break;
     }
-    DrawDebugLine(GetWorld(),Start,End,FColor::Yellow,false,0.15f,0,3.f);
+    if (AttackerPC && !bAnyFeedback)
+    {
+        // Cosmetic miss marker: stop at solid geometry rather than drawing through walls.
+        FHitResult Obstacle;
+        const FVector VisualEnd=GetWorld()->LineTraceSingleByChannel(Obstacle,Start,End,ECC_Visibility,Params)?Obstacle.ImpactPoint:End;
+        AttackerPC->ClientCombatFeedback(0.f,VisualEnd,Start+FVector(0,0,35),static_cast<uint8>(AttackStyle),static_cast<uint8>(HeroClass),false,false);
+    }
 }
 
 void AShadowHero::Tick(float DeltaSeconds)
@@ -493,6 +508,8 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
     Actual *= (1.f-FShadowEquipment::Protection(Stats.Armor,Stats.Reduction))*ClassData().DamageTakenMultiplier;
     Actual = FMath::Min(Health,Actual);
     Health -= Actual;
+    if (AShadowPlayerController* VictimPC=Cast<AShadowPlayerController>(GetController()))
+        VictimPC->ClientCombatFeedback(Actual,GetActorLocation()+FVector(0,0,70),IsValid(DamageCauser)?DamageCauser->GetActorLocation():GetActorLocation(),0,static_cast<uint8>(HeroClass),false,true);
     HurtUntil = GetWorld()->GetTimeSeconds()+0.16f;
     if (Health <= 0.f)
     {

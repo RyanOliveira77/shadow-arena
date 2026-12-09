@@ -72,3 +72,6 @@ LAN IP porta padrão 7777, descoberta UDP 7778 listen server, código de sala op
 
 ## Próximos passos
 v0.3.3 feedback de impactos, dano e crítico; depois balanceamento/habilidades, arte e áudio, IA/navegação, UI PC completa e desempenho, teste LAN/dedicado, autenticação de entrada e resultados autoritativos, matchmaking/ranking e pacote Windows. Ver PROJECT_STATUS.md. Planos não significam implementação.
+
+## Atualização v0.3.3 — feedback visual
+Números flutuantes de dano efetivamente aplicado após mitigação, branco para ataque, dourado CRIT para crítico e vermelho para dano recebido; faíscas de impacto e traços de ataque à distância em cores por classe, desenhados no Canvas. Feedback cosmético do servidor ao cliente dono via RPC não confiável (perda não altera dano). Até 32 eventos, 0,9 s por número, efeito 0,18 s; não cobre a tela nem usa Niagara. Sem alterar dano, custos, zona, níveis ou recargas. Não são projéteis físicos, partículas 3D ou arte final, não há efeitos para espectadores/bots sem controlador local. Validação pendente. Sete testes obrigatórios.

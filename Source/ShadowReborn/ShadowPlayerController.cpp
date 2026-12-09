@@ -202,6 +202,14 @@ void AShadowPlayerController::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if (!IsLocalController()) return;
+    if (FeedbackPawn.Get()!=GetPawn())
+    {
+        CombatFeedback.Reset();
+        FeedbackPawn=GetPawn();
+    }
+    const float FeedbackNow=static_cast<float>(GetWorld()->GetTimeSeconds());
+    CombatFeedback.RemoveAll([FeedbackNow](const FShadowCombatFeedback& Event)
+    { return FeedbackNow-Event.CreatedAt>=ShadowFeedbackRules::Lifetime; });
     if (bInventoryOpen)
     {
         const AShadowHero* Hero=Cast<AShadowHero>(GetPawn());
@@ -542,4 +550,25 @@ bool AShadowPlayerController::HandleAccountKey(const FInputKeyEventArgs& Params)
     else if (Name==TEXT("Hyphen") || Name==TEXT("Minus"))
         Field.AppendChar(bAccountShift?'_':'-');
     return true;
+}
+
+void AShadowPlayerController::ClientCombatFeedback_Implementation(float Amount,FVector Position,FVector Origin,uint8 Style,uint8 ClassIndex,bool bCritical,bool bIncoming)
+{
+    if (!IsLocalController() || !GetWorld() || !ShadowFeedbackRules::IsValidEvent(Amount,Position,Origin,Style,ClassIndex)) return;
+    if (FeedbackPawn.Get()!=GetPawn())
+    {
+        CombatFeedback.Reset();
+        FeedbackPawn=GetPawn();
+    }
+    if (CombatFeedback.Num()>=ShadowFeedbackRules::MaxEvents) CombatFeedback.RemoveAt(0);
+    FShadowCombatFeedback Event;
+    Event.Amount=Amount;
+    Event.Position=Position;
+    Event.Origin=Origin;
+    Event.CreatedAt=static_cast<float>(GetWorld()->GetTimeSeconds());
+    Event.Style=Style;
+    Event.ClassIndex=ClassIndex;
+    Event.bCritical=bCritical && Amount>0.f;
+    Event.bIncoming=bIncoming;
+    CombatFeedback.Add(Event);
 }

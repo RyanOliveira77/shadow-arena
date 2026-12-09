@@ -122,6 +122,7 @@ void AShadowHUD::DrawHUD()
         if (Hero->Health<=0.f)
             DrawText(TEXT("ELIMINADO - aguarde o resultado ou ESC para sair"),Gold,W*.18f,H*.24f);
         DrawRect(FLinearColor::White,W*.5f-2.f,H*.5f-2.f,4,4);
+        DrawCombatFeedback();
         DrawInventory(Hero);
         return;
     }
@@ -455,6 +456,7 @@ void AShadowHUD::DrawHUD()
         break;
     }
     DrawRect(FLinearColor::White,Canvas->SizeX*0.5f-2.f,Canvas->SizeY*0.5f-2.f,4.f,4.f);
+    DrawCombatFeedback();
     DrawInventory(Hero);
 }
 
@@ -501,4 +503,52 @@ void AShadowHUD::DrawInventory(const AShadowHero* Hero)
         DrawText(Labels[I],bEnabled?Gold:FLinearColor(.5f,.5f,.5f),BX+8,BY+5,nullptr,Scale);
     }
     DrawText(TEXT("Clique: selecionar | Botao direito: equipar | Partida continua"),White,X+12,Y+Height*.95f,nullptr,Scale*.85f);
+}
+
+void AShadowHUD::DrawCombatFeedback()
+{
+    const AShadowPlayerController* PC=Cast<AShadowPlayerController>(PlayerOwner);
+    if (!PC || !Canvas || !GetWorld() || PC->IsInventoryOpen()) return;
+    const float Now=static_cast<float>(GetWorld()->GetTimeSeconds());
+    const float W=Canvas->SizeX,H=Canvas->SizeY;
+    const auto OnScreen=[W,H](const FVector2D& P)
+    { return P.X>=0 && P.X<W && P.Y>=0 && P.Y<H; };
+    for (const FShadowCombatFeedback& Event : PC->GetCombatFeedback())
+    {
+        const float Age=FMath::Max(0.f,Now-Event.CreatedAt);
+        if (Age>=ShadowFeedbackRules::Lifetime) continue;
+        FVector2D P;
+        if (!PC->ProjectWorldLocationToScreen(Event.Position,P,true) || !OnScreen(P)) continue;
+        const float Fade=1.f-Age/ShadowFeedbackRules::Lifetime;
+        FLinearColor Color=Event.bIncoming?FLinearColor(1.f,.24f,.20f):
+            Event.bCritical?FLinearColor(1.f,.69f,.14f):FLinearColor::White;
+        Color.A=Fade;
+        if (Age<ShadowFeedbackRules::EffectLifetime && !Event.bIncoming)
+        {
+            FLinearColor Effect=ShadowFeedbackRules::ClassColor(Event.ClassIndex,Event.Style>=3);
+            const float Progress=Age/ShadowFeedbackRules::EffectLifetime;
+            Effect.A=1.f-Progress;
+            const float R=(Event.Style>=3?19.f:11.f)*(1.f+Progress);
+            if (Event.Amount>0.f)
+                for (int32 I=0;I<6;++I)
+                {
+                    const float Angle=I*PI/3.f;
+                    const FVector2D D(FMath::Cos(Angle),FMath::Sin(Angle));
+                    DrawLine(P.X+D.X*R*.4f,P.Y+D.Y*R*.4f,P.X+D.X*R,P.Y+D.Y*R,Effect,2.f);
+                }
+            if (Event.ClassIndex>=3)
+            {
+                FVector2D O;
+                if (PC->ProjectWorldLocationToScreen(Event.Origin,O,true) && OnScreen(O))
+                    DrawLine(O.X,O.Y,P.X,P.Y,Effect,Event.Style>=3?3.f:1.5f);
+            }
+        }
+        if (Event.Amount<=0.f) continue;
+        const FString Label=Event.bIncoming?FString::Printf(TEXT("-%.0f"),Event.Amount):
+            Event.bCritical?FString::Printf(TEXT("%.0f CRIT"),Event.Amount):FString::Printf(TEXT("%.0f"),Event.Amount);
+        const float X=P.X-20.f,Y=P.Y-18.f-55.f*Age;
+        const float Scale=Event.bCritical?1.30f:1.f;
+        DrawText(Label,FLinearColor(0,0,0,Fade*.85f),X+1,Y+1,nullptr,Scale);
+        DrawText(Label,Color,X,Y,nullptr,Scale);
+    }
 }

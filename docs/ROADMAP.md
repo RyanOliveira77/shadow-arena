@@ -138,3 +138,8 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [x] Inventario com mouse e teclado.
 - [ ] Validar seis testes e gameplay Windows.
 - [ ] Proxima etapa: feedback de dano, critico e habilidades, depois balanceamento.
+
+## v0.3.3
+- [x] Feedback cosmético de dano efetivo, crítico, dano recebido e impacto.
+- [x] Sete testes de regras exigidos pelo script Win64.
+- [ ] Compilar, testar visual e LAN; estabilizar antes de balancear habilidades.

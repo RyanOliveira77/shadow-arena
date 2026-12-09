@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
+#include "ShadowCombatFeedback.h"
 #include "ShadowPlayerController.generated.h"
 
 class FSocket;
@@ -32,6 +33,10 @@ public:
     int32 GetAccountPasswordLength() const { return AccountPassword.Len(); }
     bool IsInventoryOpen() const { return bInventoryOpen; }
     int32 GetInventorySelection() const { return InventorySelection; }
+    // Server-originated cosmetic feedback; dropped packets never affect combat.
+    UFUNCTION(Client,Unreliable)
+    void ClientCombatFeedback(float Amount,FVector Position,FVector Origin,uint8 Style,uint8 ClassIndex,bool bCritical,bool bIncoming);
+    const TArray<FShadowCombatFeedback>& GetCombatFeedback() const { return CombatFeedback; }
     void StartRoomSearch();
     void StopRoomSearch();
     const TArray<FShadowLanRoom>& GetDiscoveredRooms() const { return Rooms; }
@@ -59,6 +64,8 @@ public:
     void ServerRequestRematch();
     void LeaveNetworkLobby();
 private:
+    TArray<FShadowCombatFeedback> CombatFeedback;
+    TWeakObjectPtr<APawn> FeedbackPawn;
     bool bInventoryOpen=false;
     void SetInventoryOpen(bool bOpen);
     int32 InventorySelection=0;

@@ -235,7 +235,6 @@ float AShadowTrainingTarget::TakeDamage(float DamageAmount, FDamageEvent const& 
     }
     else if (Rank==EShadowMonsterRank::Common && !bWindingUp)
         StaggerUntil=GetWorld()->GetTimeSeconds()+.16f;
-    DrawDebugSphere(GetWorld(), GetActorLocation(), 60.f, 12, FColor::Orange, false, 0.2f);
     if (Health <= 0.f)
     {
         bWindingUp=false;

@@ -6,6 +6,7 @@
 #include "../ShadowClassData.h"
 #include "../ShadowPlayerController.h"
 #include "../ShadowInventoryLayout.h"
+#include "../ShadowCombatFeedback.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -150,6 +151,19 @@ bool FShadowInventoryLayoutTest::RunTest(const FString& Parameters)
             TestEqual(TEXT("Button"),L.HitButton(L.ButtonX(I)+2,L.ButtonY()+2),I);
         TestEqual(TEXT("Outside panel"),L.HitRow(0,0,8),INDEX_NONE);
     }
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowFeedbackRulesTest,"ShadowReborn.Rules.Feedback",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FShadowFeedbackRulesTest::RunTest(const FString& Parameters)
+{
+    TestTrue(TEXT("Positive confirmed hit"),ShadowFeedbackRules::IsValidEvent(25.f,FVector::ZeroVector,FVector::ForwardVector,0,0));
+    TestTrue(TEXT("Cosmetic miss"),ShadowFeedbackRules::IsValidEvent(0.f,FVector::ZeroVector,FVector::ForwardVector,6,4));
+    TestFalse(TEXT("Negative damage rejected"),ShadowFeedbackRules::IsValidEvent(-1.f,FVector::ZeroVector,FVector::ZeroVector,0,0));
+    TestFalse(TEXT("Invalid style rejected"),ShadowFeedbackRules::IsValidEvent(10.f,FVector::ZeroVector,FVector::ZeroVector,7,0));
+    TestFalse(TEXT("Invalid class rejected"),ShadowFeedbackRules::IsValidEvent(10.f,FVector::ZeroVector,FVector::ZeroVector,0,5));
+    TestTrue(TEXT("Bounded event buffer"),ShadowFeedbackRules::MaxEvents==32);
+    TestTrue(TEXT("Effect expires before number"),ShadowFeedbackRules::EffectLifetime<ShadowFeedbackRules::Lifetime);
     return true;
 }
 #endif
