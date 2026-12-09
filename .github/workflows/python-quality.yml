@@ -1,0 +1,25 @@
+name: Python quality checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Syntax
+        run: python -m compileall -q backend scripts
+      - name: Backend unit and loopback HTTP tests
+        run: python -m unittest discover -s backend -p 'test_*.py' -v
+      - name: Content intake tests
+        run: python -m unittest discover -s scripts -p 'test_content_pipeline.py' -v
+      - name: Validate original sample manifest
+        run: python scripts/content_pipeline.py tools/content_pipeline/example.json

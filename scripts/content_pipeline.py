@@ -56,7 +56,7 @@ def read_manifest(path, inbox=INBOX):
         kind = entry.get("kind")
         require(isinstance(kind, str) and kind in KINDS, "Unknown asset kind")
         require(isinstance(entry.get("file"), str), "Missing filename")
-        require("\\x00" not in entry["file"], "Invalid filename")
+        require(chr(0) not in entry["file"], "Invalid filename")
         relative = Path(entry["file"])
         require(not relative.is_absolute() and ".." not in relative.parts and
                 not relative.drive and not relative.anchor, "Unsafe asset path")
