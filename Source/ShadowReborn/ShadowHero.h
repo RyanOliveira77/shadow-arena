@@ -25,18 +25,18 @@ public:
     virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent,
         AController* EventInstigator, AActor* DamageCauser) override;
 
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Combat")
     float Health = 150.f;
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Class")
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Class")
     float MaxHealth = 150.f;
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Class")
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Class")
     EShadowHeroClass HeroClass=EShadowHeroClass::Knight;
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Class")
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Class")
     bool bClassSelected=false;
     const FShadowClassData& ClassData() const { return GetShadowClassData(HeroClass); }
     void ApplyControl(float Stun,float Slow);
     bool IsStunned() const;
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Combat")
     float Stamina = 100.f;
     UFUNCTION(BlueprintPure, Category="Combat")
     float GetSkillCooldown(int32 Index) const;
@@ -52,11 +52,11 @@ public:
     UFUNCTION(BlueprintPure, Category="Combat|Fog")
     float GetFogDebuffRemaining() const;
 
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Loot")
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Loot")
     int32 WeaponTier = 0;
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Loot")
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Loot")
     int32 ArmorTier = 0;
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Loot")
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Loot")
     int32 PotionCount = 0;
     static constexpr int32 MaxPotions = 3;
     float GetPotionCooldown() const;
@@ -64,11 +64,11 @@ public:
     AShadowLoot* FindNearbyLoot() const;
     AShadowLegendaryChest* FindNearbyChest() const;
 
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Progression")
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Progression")
     int32 HeroLevel=1;
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Progression")
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Progression")
     int32 Experience=0;
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Progression")
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Progression")
     int32 SkillPoints=0;
     UFUNCTION(BlueprintPure, Category="Progression")
     int32 GetXPToNextLevel() const;
@@ -77,13 +77,15 @@ public:
     UFUNCTION(BlueprintPure, Category="Progression")
     bool CanUpgradeSkill(int32 Index) const;
     void AwardExperience(int32 Amount);
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Match")
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Match")
     bool bIsBot=false;
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Match")
+    UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Match")
     int32 Eliminations=0;
     FString GetCompetitorName() const;
     void InitializeBot(EShadowHeroClass NewClass,int32 Number);
     void StartLocalClass(EShadowHeroClass NewClass);
+    void StartNetworkClass(EShadowHeroClass NewClass);
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     void StopForMatchEnd();
 
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -128,15 +130,21 @@ private:
     UPROPERTY(EditDefaultsOnly, Category="Combat|Fog", meta=(ClampMin="0.0"))
     float FogDebuffDuration = 15.f;
 
+    UPROPERTY(Replicated)
     float FogDamageMultiplier = 1.f;
+    UPROPERTY(Replicated)
     float FogDebuffExpires = 0.f;
+    UPROPERTY(Replicated)
     bool bInFog = false;
     void UpdateFogDebuff();
     void ClearFogDebuff();
+    UPROPERTY(Replicated)
     float NextPotionAt = 0.f;
     void CollectLoot();
     void DrinkPotion();
+    UPROPERTY(Replicated)
     float StunnedUntil=0.f;
+    UPROPERTY(Replicated)
     float SlowedUntil=0.f;
     float NextControlAt=0.f;
     float PendingStun=0.f;
@@ -168,6 +176,7 @@ private:
     bool BotHasSight(const AActor* Target) const;
     void BotMoveTowards(const FVector& Goal);
     void DropEquipment();
+    UPROPERTY(Replicated)
     int32 SkillRanks[4]={1,1,1,0};
     void ResetProgression();
     void UpgradeSkill(int32 Index);
@@ -176,21 +185,32 @@ private:
     void UpgradeF();
     void UpgradeR();
     float GaitPhase = 0.f;
+    UPROPERTY(Replicated)
     float HurtUntil = 0.f;
+    UPROPERTY(Replicated)
     int32 AttackStyle = 0; // 0..2 combo, 3..6 skills
     void UpdatePrototypePose(float DeltaSeconds, float Now);
+    UPROPERTY(Replicated)
     bool bSprinting = false;
+    UPROPERTY(Replicated)
     bool bGuarding = false;
+    UPROPERTY(Replicated)
     bool bAttacking = false;
     bool bHitPending = false;
     bool bComboQueued = false;
+    UPROPERTY(Replicated)
     int32 ComboStep = 0;
     float ComboExpires = 0.f;
+    UPROPERTY(Replicated)
     float AttackStart = 0.f;
+    UPROPERTY(Replicated)
     float HitAt = 0.f;
+    UPROPERTY(Replicated)
     float AttackEnds = 0.f;
+    UPROPERTY(Replicated)
     float DodgeEnds = 0.f;
     float RegenAt = 0.f;
+    UPROPERTY(Replicated)
     float NextSkill[4] = {0.f,0.f,0.f,0.f};
     float PendingDamage = 0.f;
     float PendingReach = 0.f;
@@ -212,6 +232,12 @@ private:
     void UseSkill(int32 Index);
     void BeginAttack(float Damage, float Reach, float Radius, float Windup, float Duration);
     void ResolveHit();
+    UFUNCTION(Server,Reliable)
+    void ServerCombatAction(uint8 Action,FRotator Aim);
+    bool ForwardCombatAction(uint8 Action);
+    float CombatClock() const;
+    float NextNetworkAction=0.f;
+    FVector NetworkAttackAim=FVector::ForwardVector;
     void ResetTraining();
     void MoveForward(float Value);
     void MoveRight(float Value);
