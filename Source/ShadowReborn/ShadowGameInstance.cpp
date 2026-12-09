@@ -1,10 +1,13 @@
 #include "ShadowGameInstance.h"
+#include "ShadowLocalProfile.h"
+#include "Kismet/GameplayStatics.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 
 void UShadowGameInstance::Init()
 {
     Super::Init();
+    if (!IsRunningDedicatedServer() && !IsRunningCommandlet()) LoadLocalProfile();
     if (GEngine)
     {
         NetworkFailureHandle=GEngine->OnNetworkFailure().AddUObject(this,&UShadowGameInstance::OnNetworkFailure);
@@ -45,4 +48,62 @@ void UShadowGameInstance::OnTravelFailure(UWorld* World,ETravelFailure::Type Typ
 {
     if (!World || World->GetGameInstance()!=this) return;
     ConnectionNotice=TEXT("Nao foi possivel carregar a sala. Confira se o mapa existe nos dois jogos.");
+}
+
+
+namespace
+{
+    const FString ProfileSlot=TEXT("ShadowGuest_v1");
+    constexpr int32 StatCap=1000000000;
+}
+
+void UShadowGameInstance::LoadLocalProfile()
+{
+    if (LocalProfile) return;
+    if (UGameplayStatics::DoesSaveGameExist(ProfileSlot,0))
+    {
+        UShadowLocalProfile* Loaded=Cast<UShadowLocalProfile>(UGameplayStatics::LoadGameFromSlot(ProfileSlot,0));
+        if (Loaded && Loaded->SchemaVersion==1 && Loaded->LocalId.IsValid() &&
+            UShadowLocalProfile::IsValidDisplayName(Loaded->DisplayName) &&
+            Loaded->Matches>=0 && Loaded->Matches<=StatCap && Loaded->Wins>=0 && Loaded->Wins<=Loaded->Matches &&
+            Loaded->Eliminations>=0 && Loaded->Eliminations<=StatCap && Loaded->BestPlacement>=0 && Loaded->BestPlacement<=40)
+        {
+            LocalProfile=Loaded;
+            bProfileSaved=true;
+            return;
+        }
+        // Never overwrite unreadable/newer data automatically.
+        bProfileReadOnly=true;
+    }
+    LocalProfile=Cast<UShadowLocalProfile>(UGameplayStatics::CreateSaveGameObject(UShadowLocalProfile::StaticClass()));
+    if (!LocalProfile) return;
+    LocalProfile->LocalId=FGuid::NewGuid();
+    SaveLocalProfile();
+}
+
+bool UShadowGameInstance::SaveLocalProfile()
+{
+    bProfileSaved=!bProfileReadOnly && LocalProfile && UGameplayStatics::SaveGameToSlot(LocalProfile.Get(),ProfileSlot,0);
+    return bProfileSaved;
+}
+
+bool UShadowGameInstance::SetLocalDisplayName(const FString& Name)
+{
+    if (!LocalProfile || bProfileReadOnly || !UShadowLocalProfile::IsValidDisplayName(Name)) return false;
+    const FString Old=LocalProfile->DisplayName;
+    LocalProfile->DisplayName=Name;
+    if (SaveLocalProfile()) return true;
+    LocalProfile->DisplayName=Old;
+    return false;
+}
+
+void UShadowGameInstance::RecordOfflineResult(bool bWon,int32 Kills,int32 Placement)
+{
+    if (!LocalProfile || bProfileReadOnly || !GetWorld() || GetWorld()->GetNetMode()!=NM_Standalone ||
+        Placement<1 || Placement>40 || Kills<0 || Kills>39) return;
+    LocalProfile->Matches=FMath::Min(StatCap,LocalProfile->Matches+1);
+    if (bWon) LocalProfile->Wins=FMath::Min(LocalProfile->Matches,LocalProfile->Wins+1);
+    LocalProfile->Eliminations=FMath::Min(StatCap,LocalProfile->Eliminations+Kills);
+    LocalProfile->BestPlacement=LocalProfile->BestPlacement==0?Placement:FMath::Min(Placement,LocalProfile->BestPlacement);
+    SaveLocalProfile();
 }
