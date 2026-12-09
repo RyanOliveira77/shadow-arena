@@ -1,4 +1,4 @@
-# Playtest — 0.1.1
+# Playtest — 0.1.3
 
 ## Requisitos
 - Unreal Engine 5.8 (versao instalada pelo desenvolvedor).
@@ -149,3 +149,12 @@ Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguic
 - [ ] Apos resultado, Enter, T ou Esc retorna ao lobby, preservando classe e quantidade de bots selecionadas; iniciar novamente reinicia XP, loot, bau e zona.
 - [ ] Confirmar que controles de menu nao alteram classe nem quantidade de bots durante combate. Online nao tenta conectar.
 - [ ] Conferir texto, input e pausa em build Windows e no editor (Escape pode ser interceptado pelo PIE; testar em Standalone Game).
+
+## Testes v0.1.3
+- [ ] Compilar UE 5.8 com V7; conferir correcao PartMesh.
+- [ ] Iniciar treino solo na arena. Conferir contagem real de baus fechados (meta 24 comuns, 8 raros, 1 lendario; pontos bloqueados sao descartados). Conferir comuns nas proximidades do patio.
+- [ ] Aproximar dos baus; confirmar marcadores no minimapa em ate 35 m, prompt G em ate 2,5 m, uma recompensa por bau e nenhuma reabertura. G novamente coleta equipamento/pocao se util.
+- [ ] Conferir raridade: comum pocao 25%, senao equipamento comum 70%/incomum 30%; raro equipamento raro 80%/epico 20%; lendario equipamento lendario 100%. Nenhum outro bau lendario gerado.
+- [ ] Confirmar bots disputando os tres tipos de bau e contagem diminuindo ao abrir.
+- [ ] Inspecionar ShadowGameState no World Outliner durante a partida; Snapshot deve refletir zona, fase, contagens e vencedor. Confirmar congelamento do resultado.
+- [ ] Ainda nao testar conexao remota: nao existe fluxo LAN/online funcional nem replicacao de combate.
