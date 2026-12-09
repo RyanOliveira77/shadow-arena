@@ -41,11 +41,23 @@ void AShadowGameMode::InitGame(const FString& MapName,const FString& Options,FSt
         }
         RoomCode=Code;
     }
+    if (GetNetMode()==NM_DedicatedServer)
+    {
+        MinimumHumans=FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("MinHumans"),2),2,NetworkLobbyCapacity);
+        const int32 Fill=UGameplayStatics::GetIntOption(Options,TEXT("Fill"),10);
+        NetworkFillTarget=(Fill==0 || Fill==10 || Fill==20 || Fill==30 || Fill==40)?Fill:10;
+        DedicatedRematchDelay=static_cast<float>(FMath::Clamp(UGameplayStatics::GetIntOption(Options,TEXT("RematchDelay"),15),5,60));
+    }
 }
 
 void AShadowGameMode::StartPlay()
 {
     Super::StartPlay();
+    if (GetNetMode()==NM_DedicatedServer)
+    {
+        UE_LOG(LogTemp,Display,TEXT("Shadow dedicated lobby: minHumans=%d fill=%d rematchDelay=%.0f"),MinimumHumans,NetworkFillTarget,DedicatedRematchDelay);
+        GetWorldTimerManager().SetTimer(DedicatedLifecycleTimer,this,&AShadowGameMode::TickDedicatedLifecycle,1.f,true);
+    }
     if (IsNetworkLobby()) return;
     if (UGameplayStatics::HasOption(OptionsString,TEXT("Lobby")))
     {
@@ -299,6 +311,7 @@ void AShadowGameMode::NotifyElimination()
         return;
     }
     bMatchFinished=true;
+    if (GetNetMode()==NM_DedicatedServer) DedicatedResetTime=GetWorld()->GetTimeSeconds()+DedicatedRematchDelay;
     for (const auto& Hero : Competitors)
     {
         if (!IsValid(Hero.Get())) continue;
@@ -428,7 +441,7 @@ void AShadowGameMode::TryStartNetworkMatch()
         if (!PS || !PS->IsReady() || !IsValid(Hero) || Hero->bClassSelected) return;
         Players.Add(Hero);
     }
-    if (Players.Num()<2 || Players.Num()>NetworkLobbyCapacity) return;
+    if (Players.Num()<MinimumHumans || Players.Num()>NetworkLobbyCapacity) return;
     // Separate network arena; default deterministic geometry is rebuilt locally on each peer.
     if (!IsValid(ActiveArena))
     {
@@ -465,6 +478,7 @@ void AShadowGameMode::TryStartNetworkMatch()
     }
     bMatchStarted=true;
     bBattleRoyaleActive=true;
+    DedicatedResetTime=0.f;
     MenuScreen=EShadowMenuScreen::Match;
     ActiveArena->ResetMatchClock();
     LobbyTransforms.Reset();
@@ -608,7 +622,7 @@ void AShadowGameMode::ReturnNetworkPlayersToLobby()
         Controllers.Add(PC);
         ReplacementPawns.Add(NewHero);
     }
-    if (Controllers.IsEmpty()) return;
+    if (Controllers.IsEmpty() && GetNetMode()!=NM_DedicatedServer) return;
 
     // Retain the arena geometry and connection. Remove only the previous round actors.
     for (int32 I=0;I<Controllers.Num();++I)
@@ -653,10 +667,38 @@ void AShadowGameMode::ReturnNetworkPlayersToLobby()
     bBattleRoyaleActive=false;
     bMatchStarted=false;
     bMatchFinished=false;
+    DedicatedResetTime=0.f;
     MenuScreen=EShadowMenuScreen::Main;
     if (AShadowGameState* State=GetGameState<AShadowGameState>())
     {
         State->RefreshFromAuthority();
         State->ForceNetUpdate();
     }
+}
+
+
+void AShadowGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (GetWorld()) GetWorldTimerManager().ClearTimer(DedicatedLifecycleTimer);
+    Super::EndPlay(EndPlayReason);
+}
+
+void AShadowGameMode::TickDedicatedLifecycle()
+{
+    if (!HasAuthority() || GetNetMode()!=NM_DedicatedServer || bResettingNetworkRound) return;
+    if (!bMatchStarted)
+    {
+        // Also re-evaluate after a player disconnects or finishes loading.
+        if (GetNumPlayers()>=MinimumHumans) TryStartNetworkMatch();
+        return;
+    }
+    if (GetNumPlayers()==0)
+    {
+        // Do not leave a round of AI running with no connected humans.
+        bMatchFinished=true;
+        ReturnNetworkPlayersToLobby();
+        return;
+    }
+    if (bMatchFinished && DedicatedResetTime>0.f && GetWorld()->GetTimeSeconds()>=DedicatedResetTime)
+        ReturnNetworkPlayersToLobby();
 }
