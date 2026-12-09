@@ -1,6 +1,7 @@
 param(
     [string]$EngineRoot = "$env:USERPROFILE\Epic Games\UE_5.8",
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [switch]$IncludePython
 )
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -16,6 +17,15 @@ if (Get-Process UnrealEditor -ErrorAction SilentlyContinue) {
 $Logs = Join-Path $Root ('Saved\Validation\' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 New-Item -ItemType Directory -Path $Logs -Force | Out-Null
 $BuildLog = Join-Path $Logs 'Build.log'
+if ($IncludePython) {
+    Push-Location $Root
+    try {
+        & python -m unittest discover -s backend -p 'test_*.py' -v 2>&1 | Tee-Object -FilePath (Join-Path $Logs 'BackendTests.log')
+        if ($LASTEXITCODE -ne 0) { throw 'Testes Python do backend falharam.' }
+        & python -m unittest discover -s scripts -p 'test_content_pipeline.py' -v 2>&1 | Tee-Object -FilePath (Join-Path $Logs 'ContentTests.log')
+        if ($LASTEXITCODE -ne 0) { throw 'Testes Python de conteudo falharam.' }
+    } finally { Pop-Location }
+}
 Write-Host "Compilando $Project"
 & $Build ShadowRebornEditor Win64 Development "-Project=$Project" -WaitMutex 2>&1 | Tee-Object -FilePath $BuildLog
 if ($LASTEXITCODE -ne 0) { throw "Compilacao falhou. Log: $BuildLog" }

@@ -38,7 +38,7 @@ def read_manifest(path, inbox=INBOX):
     path = Path(path)
     require(path.stat().st_size <= 2_000_000, "Manifest too large")
     data = json.loads(path.read_text(encoding="utf-8"))
-    require(isinstance(data, dict) and data.get("schema") == 1, "Unsupported schema")
+    require(isinstance(data, dict) and type(data.get("schema")) is int and data["schema"] == 1, "Unsupported schema")
     for key in ("assets", "items", "characters"):
         require(isinstance(data.get(key), list) and len(data[key]) <= 500,
                 "Invalid list: " + key)
@@ -54,8 +54,9 @@ def read_manifest(path, inbox=INBOX):
     assets = {}
     for entry in data["assets"]:
         kind = entry.get("kind")
-        require(kind in KINDS, "Unknown asset kind")
+        require(isinstance(kind, str) and kind in KINDS, "Unknown asset kind")
         require(isinstance(entry.get("file"), str), "Missing filename")
+        require("\\x00" not in entry["file"], "Invalid filename")
         relative = Path(entry["file"])
         require(not relative.is_absolute() and ".." not in relative.parts and
                 not relative.drive and not relative.anchor, "Unsafe asset path")
@@ -70,7 +71,8 @@ def read_manifest(path, inbox=INBOX):
         require(entry.get("kind") in ("weapon", "armor", "consumable"), "Invalid item kind")
         require(type(entry.get("tier")) is int and 1 <= entry["tier"] <= 5, "Invalid rarity")
         require(isinstance(entry.get("name"), str) and 0 < len(entry["name"]) <= 80, "Invalid item name")
-        require(not entry["name"].startswith(("=", "+", "-", "@", "\t", "\r")), "Unsafe CSV name")
+        require(not entry["name"].lstrip().startswith(("=", "+", "-", "@")) and
+                not any(ord(c) < 32 for c in entry["name"]), "Unsafe CSV name")
         stats = entry.get("stats")
         require(isinstance(stats, dict) and set(stats) <= set(STATS), "Unknown attribute")
         for key, value in stats.items():
@@ -78,15 +80,16 @@ def read_manifest(path, inbox=INBOX):
             require(type(value) in (int, float) and lo <= value <= hi, "Invalid stat: " + key)
     for entry in data["characters"]:
         require(isinstance(entry.get("name"), str) and 0 < len(entry["name"]) <= 80, "Invalid hero name")
-        require(assets.get(entry.get("mesh")) == "skeletal_mesh", "Missing character mesh")
+        require(assets.get(identifier(entry.get("mesh"))) == "skeletal_mesh", "Missing character mesh")
         animations = entry.get("animations")
         require(isinstance(animations, dict) and set(animations) <=
-                {"idle", "walk", "run", "guard", "basic_1", "basic_2", "basic_3", "q", "e", "f", "r", "dodge", "death"},
+                {"idle", "walk", "run", "guard", "basic_1", "basic_2", "basic_3", "q", "e", "f", "r", "dodge", "death",
+                 "jump", "hurt", "stun", "dodge_left", "dodge_right", "dodge_back"},
                 "Invalid animation mapping")
-        require(all(assets.get(v) == "animation" for v in animations.values()), "Unknown animation ID")
+        require(all(assets.get(identifier(v)) == "animation" for v in animations.values()), "Unknown animation ID")
         for key in ("right_hand", "left_hand"):
             if key in entry:
-                require(assets.get(entry[key]) == "static_mesh", "Unknown equipment mesh: " + key)
+                require(assets.get(identifier(entry[key])) == "static_mesh", "Unknown equipment mesh: " + key)
     return data
 
 

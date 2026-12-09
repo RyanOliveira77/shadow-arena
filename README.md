@@ -38,3 +38,5 @@ Clone este repositório, abra ShadowReborn.uproject e siga o [guia de playtest](
 ## Direitos
 
 Usar código e recursos originais ou devidamente licenciados. Não redistribuir arquivos proprietários do jogo original. A fidelidade desejada é de jogabilidade e atmosfera, não uma cópia de seus recursos.
+
+Validação integrada: `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Validate-Windows.ps1 -IncludePython`. Consulte [gates de entrega](docs/RELEASE_GATES.md).

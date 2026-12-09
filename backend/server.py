@@ -48,7 +48,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         self.close_connection = True
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except (TimeoutError, ConnectionError):
+            self.close_connection = True
 
     def guard(self):
         port = self.server.server_port

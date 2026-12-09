@@ -63,6 +63,37 @@ class ContentPipelineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             read_manifest(self.manifest(), self.inbox)
 
+    def test_reject_boolean_schema(self):
+        self.data["schema"]=True
+        with self.assertRaises(ValueError):
+            read_manifest(self.manifest(), self.inbox)
+
+    def test_reject_unhashable_kind(self):
+        self.data["assets"].append(dict(self.rights, id="hero_mesh", kind=[], file="hero.fbx"))
+        with self.assertRaises(ValueError):
+            read_manifest(self.manifest(), self.inbox)
+
+    def test_reject_csv_formula_with_spaces(self):
+        self.data["items"].append(dict(self.rights,id="unsafe",kind="weapon",tier=1,
+                                       name="  =1+1",stats={}))
+        with self.assertRaises(ValueError):
+            read_manifest(self.manifest(), self.inbox)
+
+    def test_reject_malformed_mesh_reference(self):
+        self.data["characters"].append(dict(self.rights,id="hero",name="Hero",mesh=[],animations={}))
+        with self.assertRaises(ValueError):
+            read_manifest(self.manifest(), self.inbox)
+
+    def test_optional_clips(self):
+        (self.inbox / "hurt.fbx").write_bytes(b"fixture")
+        self.data["assets"].extend([
+            dict(self.rights,id="hero_mesh",kind="skeletal_mesh",file="hero.fbx"),
+            dict(self.rights,id="hurt_clip",kind="animation",file="hurt.fbx"),
+        ])
+        self.data["characters"].append(dict(self.rights,id="hero",name="Hero",mesh="hero_mesh",
+                                            animations={"hurt":"hurt_clip"}))
+        self.assertEqual(read_manifest(self.manifest(),self.inbox)["characters"][0]["animations"]["hurt"],"hurt_clip")
+
     def test_reject_missing_mesh(self):
         self.data["characters"].append(dict(self.rights, id="hero", name="Test", mesh="absent", animations={}))
         with self.assertRaises(ValueError):

@@ -31,3 +31,5 @@ Versões descrevem entregas de código; testes só quando explicitamente confirm
 - v0.3.7: gerador Blender original do Cavaleiro das Cinzas com rig, espada/escudo, 13 clipes, materiais básicos, FBX e manifesto; pipeline aceita guard/acessórios. Geração, importação, testes e build pendentes; sem gameplay alterado.
 
 - v0.3.8: percepção de monstros escalonada, respawn com busca apenas quando devido, redução de elementos cosméticos no dedicado. Build e benchmark pendentes.
+
+- v0.3.9: robustez de manifestos, tratamento de desconexão HTTP, testes adicionais e opção -IncludePython na validação Windows. Sem mudança de balanceamento. Testes ainda não executados.

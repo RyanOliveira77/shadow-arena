@@ -1,10 +1,10 @@
 # Estado atual e retomada
-09/12/2026 — v0.3.8 (estabilização e desempenho), baseline anterior b72490c72f75dafdbf584787e6d83b77bd745964; documentação consolidada em a1e25c3ef6b04fa2348ff0634c816f4ff9d079a7; ver HEAD para o novo código.
+09/12/2026 — v0.3.9 (robustez e validação), baseline anterior b72490c72f75dafdbf584787e6d83b77bd745964; documentação consolidada em a1e25c3ef6b04fa2348ff0634c816f4ff9d079a7; ver HEAD para o novo código.
 | Área | Evidência |
 |---|---|
 | Win64 UE 5.8 e quatro testes v0.2.4 | aprovados no PC do proprietário antes das alterações v0.3.x |
 | API local | mensagem de inicialização 127.0.0.1:8765 confirmada; login/testes Python não confirmados |
-| v0.3.0–0.3.8 | código no GitHub, compilação e gameplay pendentes |
+| v0.3.0–0.3.9 | código no GitHub, compilação e gameplay pendentes |
 | Tela verde | arqueiro relatado, lutador cenário estranho, mago normal, cavaleiro aparentemente normal; mitigação v0.3.1 sem confirmação |
 | Vigor | v0.3.2 remove custos legados e espera de 2s; confirmação local pendente |
 | Inventário mouse | código implementado; foco, cursor, cliques e resolução pendentes |
@@ -33,7 +33,7 @@ Abrir Invoke-Item .\ShadowReborn.uproject, salvar/configurar mapa Basic local co
 - [ ] Verificar pacote Windows (ainda não produzido).
 
 ## Próxima etapa — ponto de retomada
-v0.3.7 publicada em d7916053e3e1678524796605f80172fb88f50894. Gerador de arte original em scripts/generate_knight.py, não executado. Validar build e dez testes C++, executar o gerador com Blender 4.2 LTS, conferir manifesto e seis testes Python, importar o cavaleiro e ajustar o catálogo seguindo [KNIGHT_GENERATOR.md](KNIGHT_GENERATOR.md). Sem FBX ou .blend gerado e sem assets importados; cinco classes e rig procedural permanecem. Não avançar novos personagens antes de confirmar a primeira importação. Último checkpoint: [sessão 2026-12-09-05](sessions/2026-12-09-05.md). Consultar [bugs](BUGS_AND_SOLUTIONS.md) e [guia](PROJECT_GUIDE.md).
+v0.3.9, após otimização PvE/dedicado em f3738f65c7c5ee9522a3ef291e10d81cae3142c9. Validar com scripts/Validate-Windows.ps1 -IncludePython (dez testes UE, cinco backend e onze de conteúdo). Sem Unreal/Blender executados nesta sessão. O usuário solicitou etapas sequenciais; não adicionar novas dependências ou mecânicas antes dos gates de validação. Primeiro build e regressão, depois arte original/licenciada e importação, UI/VFX/áudio, rede e segurança, benchmark e pacote Windows. Não expor backend. Último checkpoint [sessão 2026-12-09-07](sessions/2026-12-09-07.md). Plano [RELEASE_GATES.md](RELEASE_GATES.md). Guia [PROJECT_GUIDE.md](PROJECT_GUIDE.md), bugs [BUGS_AND_SOLUTIONS.md](BUGS_AND_SOLUTIONS.md).
 
 ## Integração Unreal MCP
 Guia original e setup local adicionados. ModelContextProtocol e AllToolsets opcionais, somente Editor. Conexão, disponibilidade dos plugins e testes visuais MCP pendentes no PC; nenhuma alteração de gameplay. Ver [setup](UNREAL_MCP_SETUP.md).
@@ -55,3 +55,6 @@ Gerador Blender do Cavaleiro das Cinzas, esqueleto de 18 ossos, placas com pesos
 
 ## v0.3.8 — auditoria e desempenho
 Busca de alvos PvE com intervalo aleatório 0,20–0,30s, referência fraca, checagem de altura e linha de visão no início/impacto do ataque. Mortos não buscam alvos até respawn; nova tentativa limitada a 2Hz. Servidor dedicado omite decoração sem colisão, materiais dinâmicos e anel visual. Compilação e benchmark pendentes. Próximo checkpoint revisará pipeline e validação automática.
+
+## v0.3.9
+Validação de manifestos mais robusta, campos opcionais de animação, proteção de CSV, testes de entradas inválidas e HTTP Host, tratamento de desconexão durante escrita HTTP. Script Windows pode executar Python antes do build. Nenhum teste local executado nesta sessão.

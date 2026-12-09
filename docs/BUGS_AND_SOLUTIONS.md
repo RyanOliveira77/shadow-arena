@@ -61,3 +61,6 @@ Blender indisponível nesta sessão. Código do gerador v0.3.7 em d7916053e3e167
 
 ### SR-015 — custo da percepção PvE
 Inspeção de código confirmou busca global de heróis em cada frame, inclusive mortos comuns. v0.3.8 limita busca ativa a aproximadamente 4/s, elimina buscas de mortos até respawn e preserva testes de visão no ataque. Servidor dedicado pula decoração sem colisão e debug de ataque. Resultado esperado, não medido; validar IA, respawn bloqueado, LAN e perfil CPU.
+
+### SR-016 — manifesto e validação
+Inspeção encontrou referência não hashable capaz de lançar TypeError, schema booleano aceito, nome CSV com espaços antes de fórmula e clipes opcionais não aceitos. v0.3.9 valida tipos/IDs, nomes, schema e clipes, adiciona cinco testes Python. Backend trata desconexão durante escrita e testa Host errado/registro de campos extras. Testes pendentes. Não é auditoria de segurança de produção.

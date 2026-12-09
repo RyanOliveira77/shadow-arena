@@ -98,6 +98,8 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(request("/health")[0], 200)
         self.assertEqual(request("/v1/me")[0], 401)
         self.assertEqual(request("/health", headers={"Origin": "https://example.invalid"})[0], 403)
+        self.assertEqual(request("/health", headers={"Host": "example.invalid"})[0], 403)
+        self.assertEqual(request("/v1/login", {"username": "test", "password": PASSWORD, "extra": True})[0], 400)
         self.assertEqual(request("/v1/register", {"username": "test", "password": PASSWORD, "display_name": "Mage"})[0], 201)
         status, result = request("/v1/login", {"username": "test", "password": PASSWORD})
         self.assertEqual(status, 200)

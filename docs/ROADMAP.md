@@ -163,3 +163,8 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [x] Gerador original de arte esquelética, equipamentos e 13 clipes.
 - [ ] Executar Blender, validar manifesto e importação, configurar catálogo e testar Unreal/Win64.
 - [ ] Expandir arte para as outras classes após validação do cavaleiro.
+
+## v0.3.8–0.3.9 — estabilização
+- [x] Percepção PvE escalonada e redução de decoração dedicada.
+- [x] Robustez de manifestos, testes Python adicionais e validação integrada.
+- [ ] Executar gates de [RELEASE_GATES.md](RELEASE_GATES.md); não considerar o jogo pronto antes dos resultados.
