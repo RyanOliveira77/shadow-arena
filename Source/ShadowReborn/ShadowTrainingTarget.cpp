@@ -1,5 +1,7 @@
 #include "ShadowTrainingTarget.h"
 #include "ShadowHero.h"
+#include "ShadowGameMode.h"
+#include "EngineUtils.h"
 #include "ShadowLoot.h"
 #include "ShadowProgression.h"
 #include "GameFramework/Controller.h"
@@ -89,7 +91,20 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     if (!HasAuthority()) return;
     const float Now=GetWorld()->GetTimeSeconds();
-    AShadowHero* Hero=Cast<AShadowHero>(UGameplayStatics::GetPlayerPawn(this,0));
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    if (Mode && Mode->IsMatchFinished()) return;
+    AShadowHero* Hero=nullptr;
+    if (bWindingUp) Hero=AttackTarget.Get();
+    else
+    {
+        float Best=FMath::Square(AggroRange);
+        for (TActorIterator<AShadowHero> It(GetWorld());It;++It)
+        {
+            if (!It->bClassSelected || It->Health<=0.f) continue;
+            const float D=FVector::DistSquared2D(GetActorLocation(),It->GetActorLocation());
+            if (D<Best && HasSightTo(*It)) { Best=D; Hero=*It; }
+        }
+    }
     if (Health<=0.f)
     {
         if (Rank!=EShadowMonsterRank::Common) return;
@@ -103,6 +118,7 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
             SetActorLocation(HomeLocation,false,nullptr,ETeleportType::TeleportPhysics);
             Health=MaxHealth;
             AttackCounter=0;
+            AttackTarget.Reset();
             bHeavyAttack=false;
             bWindingUp=false;
             StaggerUntil=SlowedUntil=NextControlAt=0.f;
@@ -135,11 +151,24 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
             bWindingUp=false;
             NextAttack=Now+RecoveryDuration+(bHeavyAttack?.65f:0.f);
             const bool bHitRange=bHeroAlive && Offset.SizeSquared2D()<=FMath::Square(CurrentReach) && FMath::Abs(Offset.Z)<160.f;
-            if (bHitRange && HasSightTo(Hero) && (bHeavyAttack || FVector::DotProduct(GetActorForwardVector(),Offset.GetSafeNormal2D())>.25f))
+            if (bHeavyAttack)
             {
-                UGameplayStatics::ApplyDamage(Hero,BaseDamage*(bHeavyAttack?1.6f:1.f),nullptr,this,UDamageType::StaticClass());
+                for (TActorIterator<AShadowHero> It(GetWorld());It;++It)
+                {
+                    if (Mode && Mode->IsMatchFinished()) break;
+                    AShadowHero* Victim=*It;
+                    const FVector Delta=Victim->GetActorLocation()-GetActorLocation();
+                    if (Victim->bClassSelected && Victim->Health>0.f && Delta.SizeSquared2D()<=FMath::Square(CurrentReach)
+                        && FMath::Abs(Delta.Z)<160.f && HasSightTo(Victim))
+                        UGameplayStatics::ApplyDamage(Victim,BaseDamage*1.6f,nullptr,this,UDamageType::StaticClass());
+                }
+            }
+            else if (bHitRange && HasSightTo(Hero) && FVector::DotProduct(GetActorForwardVector(),Offset.GetSafeNormal2D())>.25f)
+            {
+                UGameplayStatics::ApplyDamage(Hero,BaseDamage,nullptr,this,UDamageType::StaticClass());
                 DrawDebugLine(GetWorld(),GetActorLocation(),Hero->GetActorLocation(),FColor::Red,false,.2f,0,3.f);
             }
+            AttackTarget.Reset();
         }
         return;
     }
@@ -153,6 +182,7 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
             if (Now>=NextAttack)
             {
                 bWindingUp=true;
+                AttackTarget=Hero;
                 ++AttackCounter;
                 bHeavyAttack=Rank!=EShadowMonsterRank::Common && AttackCounter%3==0;
                 CurrentWindup=WindupDuration+(bHeavyAttack?.45f:0.f);
@@ -180,7 +210,8 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
 float AShadowTrainingTarget::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
     AController* EventInstigator, AActor* DamageCauser)
 {
-    if (!HasAuthority() || Health <= 0.f || DamageAmount <= 0.f) return 0.f;
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    if (!HasAuthority() || (Mode && Mode->IsMatchFinished()) || Health <= 0.f || DamageAmount <= 0.f) return 0.f;
     const float Actual = FMath::Min(Health, DamageAmount);
     Health -= Actual;
     // Boss and elite windups are resistant to weak hits.
