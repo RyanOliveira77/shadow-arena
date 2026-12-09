@@ -1,6 +1,8 @@
 #include "ShadowHero.h"
 #include "ShadowProgression.h"
 #include "ShadowGameMode.h"
+#include "ShadowGameState.h"
+#include "Net/UnrealNetwork.h"
 #include "ShadowPlayerController.h"
 #include "ShadowPlayerState.h"
 #include "ShadowArena.h"
@@ -185,7 +187,9 @@ void AShadowHero::MoveRight(float Value)
 bool AShadowHero::CanMove() const
 {
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
-    return (!Mode || Mode->IsMatchInputAllowed()) && bClassSelected && Health > 0.f && !IsStunned() && !bAttacking && GetWorld()->GetTimeSeconds() >= DodgeEnds;
+    const AShadowGameState* State=GetWorld()->GetGameState<AShadowGameState>();
+    const bool bActive=Mode?Mode->IsMatchInputAllowed():State && State->GetSnapshot().Phase==EShadowMatchPhase::Active;
+    return bActive && bClassSelected && Health > 0.f && !IsStunned() && !bAttacking && CombatClock() >= DodgeEnds;
 }
 
 bool AShadowHero::CanAct() const
@@ -201,16 +205,18 @@ bool AShadowHero::SpendStamina(float Cost)
     return true;
 }
 
-void AShadowHero::TryCombatJump() { if (CanAct()) Jump(); }
-void AShadowHero::StartSprint() { if (bClassSelected && Health > 0.f && !IsStunned()) bSprinting = true; RefreshSpeed(); }
-void AShadowHero::StopSprint() { bSprinting = false; RefreshSpeed(); }
+void AShadowHero::TryCombatJump() { if (ForwardCombatAction(9)) return; if (CanAct()) Jump(); }
+void AShadowHero::StartSprint() { if (ForwardCombatAction(7)) return; if (CanMove() && bClassSelected && Health > 0.f && !IsStunned()) bSprinting = true; RefreshSpeed(); }
+void AShadowHero::StopSprint() { if (ForwardCombatAction(8)) return; bSprinting = false; RefreshSpeed(); }
 
 void AShadowHero::RefreshSpeed()
 {
     GetCharacterMovement()->bOrientRotationToMovement = !bGuarding;
     GetCharacterMovement()->MaxWalkSpeed = bGuarding ? WalkSpeed*0.48f :
         (bSprinting && Stamina > 0.f ? SprintSpeed : WalkSpeed);
-    if (GetWorld() && GetWorld()->GetTimeSeconds()<SlowedUntil) GetCharacterMovement()->MaxWalkSpeed *= .65f;
+    if (GetWorld() && CombatClock()<SlowedUntil) GetCharacterMovement()->MaxWalkSpeed *= .65f;
+    if (GetNetMode()!=NM_Standalone && bClassSelected && !CanMove())
+        GetCharacterMovement()->MaxWalkSpeed=0.f;
 }
 
 void AShadowHero::FaceCamera()
@@ -220,16 +226,18 @@ void AShadowHero::FaceCamera()
 
 void AShadowHero::StartGuard()
 {
+    if (ForwardCombatAction(5)) return;
     if (!CanAct() || Stamina < 5.f) return;
     bGuarding = true;
     FaceCamera();
     RefreshSpeed();
 }
 
-void AShadowHero::StopGuard() { bGuarding = false; RefreshSpeed(); }
+void AShadowHero::StopGuard() { if (ForwardCombatAction(6)) return; bGuarding = false; RefreshSpeed(); }
 
 void AShadowHero::Dodge()
 {
+    if (ForwardCombatAction(10)) return;
     if (!CanAct() || !SpendStamina(ClassData().DodgeCost)) return;
     FVector Direction = GetLastMovementInputVector().GetSafeNormal2D();
     if (Direction.IsNearlyZero()) Direction = GetActorForwardVector();
@@ -241,6 +249,7 @@ void AShadowHero::Dodge()
 
 void AShadowHero::BasicAttack()
 {
+    if (ForwardCombatAction(0)) return;
     const float Now = GetWorld()->GetTimeSeconds();
     if (bAttacking)
     {
@@ -266,11 +275,13 @@ void AShadowHero::SkillR() { UseSkill(3); }
 float AShadowHero::GetSkillCooldown(int32 Index) const
 {
     return Index >= 0 && Index < 4 && GetWorld() ?
-        FMath::Max(0.f,NextSkill[Index]-GetWorld()->GetTimeSeconds()) : 0.f;
+        FMath::Max(0.f,NextSkill[Index]-CombatClock()) : 0.f;
 }
 
 void AShadowHero::UseSkill(int32 Index)
 {
+    if (Index<0 || Index>3) return;
+    if (ForwardCombatAction(static_cast<uint8>(1+Index))) return;
     if (Index<0 || Index>=4 || SkillRanks[Index]<=0 || !CanAct() || GetSkillCooldown(Index)>0.f) return;
     const FShadowSkill& Skill=ClassData().Skills[Index];
     if (!SpendStamina(Skill.Cost)) return;
@@ -293,6 +304,7 @@ void AShadowHero::UseSkill(int32 Index)
 void AShadowHero::BeginAttack(float Damage,float Reach,float Radius,float Windup,float Duration)
 {
     FaceCamera();
+    if (Controller) NetworkAttackAim=Controller->GetControlRotation().Vector().GetSafeNormal();
     GetCharacterMovement()->StopMovementImmediately();
     AttackStart = GetWorld()->GetTimeSeconds();
     HitAt = AttackStart + Windup;
@@ -308,7 +320,9 @@ void AShadowHero::ResolveHit()
 {
     const FVector Start = GetActorLocation();
     FVector Aim=GetActorForwardVector();
-    if (ClassData().bRanged && FollowCamera && !bIsBot)
+    if (!HasAuthority()) return;
+    if (ClassData().bRanged && GetNetMode()!=NM_Standalone) Aim=NetworkAttackAim;
+    else if (ClassData().bRanged && FollowCamera && !bIsBot)
     {
         const FVector CameraStart=FollowCamera->GetComponentLocation();
         const FVector CameraEnd=CameraStart+FollowCamera->GetForwardVector()*(PendingReach+500.f);
@@ -369,18 +383,30 @@ void AShadowHero::Tick(float DeltaSeconds)
     const float Now = GetWorld()->GetTimeSeconds();
     if (GetNetMode()!=NM_Standalone)
     {
-        // Network rooms are a movement/selection sandbox only, never run combat locally.
-        if (const AShadowPlayerState* State=GetPlayerState<AShadowPlayerState>())
+        EShadowHeroClass Appearance=HeroClass;
+        if (!bClassSelected)
+            if (const AShadowPlayerState* State=GetPlayerState<AShadowPlayerState>()) Appearance=State->GetSelectedClass();
+        const int32 Index=static_cast<int32>(Appearance);
+        if (Index!=LastLobbyAppearance)
         {
-            const int32 Index=static_cast<int32>(State->GetSelectedClass());
-            if (Index!=LastLobbyAppearance)
-            {
-                ApplyClassAppearance(State->GetSelectedClass());
-                LastLobbyAppearance=Index;
-            }
+            ApplyClassAppearance(Appearance);
+            LastLobbyAppearance=Index;
         }
-        UpdatePrototypePose(DeltaSeconds,Now);
-        return;
+        if (bClassSelected)
+        {
+            WalkSpeed=ClassData().Walk;
+            SprintSpeed=ClassData().Sprint;
+        }
+        if (!HasAuthority() || !bClassSelected)
+        {
+            if (bClassSelected)
+            {
+                RefreshSpeed();
+                if (Health<=0.f) SetActorEnableCollision(false);
+            }
+            UpdatePrototypePose(DeltaSeconds,CombatClock());
+            return;
+        }
     }
     if (!bClassSelected) return;
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
@@ -461,6 +487,7 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
 
 void AShadowHero::ResetTraining()
 {
+    if (GetNetMode()!=NM_Standalone) return;
     AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
     if (Mode && Mode->IsBattleRoyale())
     {
@@ -536,7 +563,7 @@ void AShadowHero::ClearFogDebuff()
 
 float AShadowHero::GetFogDebuffRemaining() const
 {
-    return !bInFog && GetWorld() ? FMath::Max(0.f,FogDebuffExpires-GetWorld()->GetTimeSeconds()) : 0.f;
+    return !bInFog && GetWorld() ? FMath::Max(0.f,FogDebuffExpires-CombatClock()) : 0.f;
 }
 
 void AShadowHero::UpdateFogDebuff()
@@ -604,6 +631,7 @@ AShadowLoot* AShadowHero::FindNearbyLoot() const
 
 void AShadowHero::CollectLoot()
 {
+    if (ForwardCombatAction(11)) return;
     if (!HasAuthority() || !CanAct()) return;
     if (AShadowLegendaryChest* Chest=FindNearbyChest())
     {
@@ -624,11 +652,12 @@ void AShadowHero::CollectLoot()
 
 float AShadowHero::GetPotionCooldown() const
 {
-    return GetWorld() ? FMath::Max(0.f,NextPotionAt-GetWorld()->GetTimeSeconds()) : 0.f;
+    return GetWorld() ? FMath::Max(0.f,NextPotionAt-CombatClock()) : 0.f;
 }
 
 void AShadowHero::DrinkPotion()
 {
+    if (ForwardCombatAction(12)) return;
     if (!HasAuthority() || !CanAct() || PotionCount<=0 || Health>=MaxHealth || GetPotionCooldown()>0.f) return;
     --PotionCount;
     Health=FMath::Min(MaxHealth,Health+35.f);
@@ -704,13 +733,13 @@ void AShadowHero::SelectClass(EShadowHeroClass NewClass)
     bClassSelected=true;
     ApplyClassAppearance(HeroClass);
     RefreshSpeed();
-    if (!bIsBot)
+    if (!bIsBot && GetNetMode()==NM_Standalone)
         if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->BeginSelectedMatch();
 }
 
 bool AShadowHero::IsStunned() const
 {
-    return GetWorld() && GetWorld()->GetTimeSeconds()<StunnedUntil;
+    return GetWorld() && CombatClock()<StunnedUntil;
 }
 
 void AShadowHero::ApplyControl(float Stun,float Slow)
@@ -770,6 +799,8 @@ bool AShadowHero::CanUpgradeSkill(int32 Index) const
 
 void AShadowHero::UpgradeSkill(int32 Index)
 {
+    if (Index<0 || Index>3) return;
+    if (ForwardCombatAction(static_cast<uint8>(13+Index))) return;
     if (!HasAuthority() || !CanUpgradeSkill(Index)) return;
     --SkillPoints;
     ++SkillRanks[Index];
@@ -782,6 +813,8 @@ void AShadowHero::UpgradeR(){ UpgradeSkill(3); }
 
 FString AShadowHero::GetCompetitorName() const
 {
+    if (!bIsBot && GetNetMode()!=NM_Standalone)
+        if (const AShadowPlayerState* State=GetPlayerState<AShadowPlayerState>()) return State->GetPlayerName();
     return bIsBot?FString::Printf(TEXT("Bot %02d - %s"),BotNumber,ClassData().Name):FString(TEXT("Jogador"));
 }
 
@@ -834,4 +867,91 @@ void AShadowHero::ApplyClassAppearance(EShadowHeroClass Appearance)
     if (Appearance==EShadowHeroClass::Mage) WeaponScale=FVector(1.5,.10,.10);
     if (Appearance==EShadowHeroClass::Archer) WeaponScale=FVector(.1,.12,1.25);
     Sword->SetRelativeScale3D(WeaponScale);
+}
+
+void AShadowHero::StartNetworkClass(EShadowHeroClass NewClass)
+{
+    if (!HasAuthority() || GetNetMode()==NM_Standalone) return;
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    if (Mode && Mode->IsNetworkLobby() && Mode->IsMatchInputAllowed()) SelectClass(NewClass);
+}
+
+float AShadowHero::CombatClock() const
+{
+    if (GetNetMode()==NM_Client)
+        if (const AShadowGameState* State=GetWorld()->GetGameState<AShadowGameState>())
+            return static_cast<float>(State->GetServerWorldTimeSeconds());
+    return GetWorld()->GetTimeSeconds();
+}
+
+bool AShadowHero::ForwardCombatAction(uint8 Action)
+{
+    if (HasAuthority()) return false;
+    if (IsLocallyControlled() && bClassSelected && Health>0.f && Controller)
+        ServerCombatAction(Action,Controller->GetControlRotation());
+    return true;
+}
+
+void AShadowHero::ServerCombatAction_Implementation(uint8 Action,FRotator Aim)
+{
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    if (!Mode || !Mode->IsNetworkLobby() || !Mode->IsMatchInputAllowed() ||
+        !bClassSelected || Health<=0.f || !Controller || Action>16 || Aim.ContainsNaN()) return;
+    const float Now=GetWorld()->GetTimeSeconds();
+    // Releases are not throttled, avoiding stuck guard/sprint.
+    if (Action==6) { StopGuard(); return; }
+    if (Action==8) { StopSprint(); return; }
+    if (Now<NextNetworkAction) return;
+    NextNetworkAction=Now+.06f;
+    Controller->SetControlRotation(FRotator(FMath::Clamp(FRotator::NormalizeAxis(Aim.Pitch),-80.f,80.f),
+        FRotator::NormalizeAxis(Aim.Yaw),0.f));
+    switch (Action)
+    {
+        case 0: BasicAttack(); break;
+        case 1: case 2: case 3: case 4: UseSkill(Action-1); break;
+        case 5: StartGuard(); break;
+        case 7: StartSprint(); break;
+        case 9: TryCombatJump(); break;
+        case 10: Dodge(); break;
+        case 11: CollectLoot(); break;
+        case 12: DrinkPotion(); break;
+        case 13: case 14: case 15: case 16: UpgradeSkill(Action-13); break;
+        default: break;
+    }
+}
+
+void AShadowHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AShadowHero,Health);
+    DOREPLIFETIME(AShadowHero,MaxHealth);
+    DOREPLIFETIME(AShadowHero,HeroClass);
+    DOREPLIFETIME(AShadowHero,bClassSelected);
+    DOREPLIFETIME(AShadowHero,Stamina);
+    DOREPLIFETIME(AShadowHero,WeaponTier);
+    DOREPLIFETIME(AShadowHero,ArmorTier);
+    DOREPLIFETIME(AShadowHero,PotionCount);
+    DOREPLIFETIME(AShadowHero,HeroLevel);
+    DOREPLIFETIME(AShadowHero,Experience);
+    DOREPLIFETIME(AShadowHero,SkillPoints);
+    DOREPLIFETIME(AShadowHero,bIsBot);
+    DOREPLIFETIME(AShadowHero,Eliminations);
+    DOREPLIFETIME(AShadowHero,FogDamageMultiplier);
+    DOREPLIFETIME(AShadowHero,FogDebuffExpires);
+    DOREPLIFETIME(AShadowHero,bInFog);
+    DOREPLIFETIME(AShadowHero,NextPotionAt);
+    DOREPLIFETIME(AShadowHero,StunnedUntil);
+    DOREPLIFETIME(AShadowHero,SlowedUntil);
+    DOREPLIFETIME(AShadowHero,SkillRanks);
+    DOREPLIFETIME(AShadowHero,HurtUntil);
+    DOREPLIFETIME(AShadowHero,AttackStyle);
+    DOREPLIFETIME(AShadowHero,bSprinting);
+    DOREPLIFETIME(AShadowHero,bGuarding);
+    DOREPLIFETIME(AShadowHero,bAttacking);
+    DOREPLIFETIME(AShadowHero,ComboStep);
+    DOREPLIFETIME(AShadowHero,AttackStart);
+    DOREPLIFETIME(AShadowHero,HitAt);
+    DOREPLIFETIME(AShadowHero,AttackEnds);
+    DOREPLIFETIME(AShadowHero,DodgeEnds);
+    DOREPLIFETIME(AShadowHero,NextSkill);
 }
