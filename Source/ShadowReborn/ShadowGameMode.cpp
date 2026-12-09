@@ -71,8 +71,10 @@ void AShadowGameMode::StartArena()
         Controller->SetControlRotation(FRotator(-8,Arena->GetActorRotation().Yaw,0));
 
     // Atores de treino colocados manualmente ficam intactos; evitar duplicatas proximas.
-    for (const FVector& Candidate : Arena->GetEnemySpawns())
+    const TArray<FVector> Sites=Arena->GetEnemySpawns();
+    for (int32 Index=0;Index<Sites.Num();++Index)
     {
+        const FVector Candidate=Sites[Index];
         FHitResult Floor;
         FCollisionQueryParams Query;
         Query.AddIgnoredActor(Hero);
@@ -85,7 +87,20 @@ void AShadowGameMode::StartArena()
         if (bOccupied) continue;
         FActorSpawnParameters Params;
         Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButDontSpawnIfColliding;
-        GetWorld()->SpawnActor<AShadowTrainingTarget>(AShadowTrainingTarget::StaticClass(),Position,FRotator::ZeroRotator,Params);
+        // Bosses in the fortress and exile fields; elites at six other sites.
+        const EShadowMonsterRank Rank=(Index==3 || Index==7)?EShadowMonsterRank::Boss:
+            (Index==4 || Index==8 || Index==11 || Index==15 || Index==21 || Index==22)?EShadowMonsterRank::Elite:EShadowMonsterRank::Common;
+        const float Radius=Rank==EShadowMonsterRank::Boss?70.f:38.f;
+        if (GetWorld()->OverlapBlockingTestByProfile(Position,FQuat::Identity,TEXT("Pawn"),
+            FCollisionShape::MakeCapsule(Radius,96.f),Query)) continue;
+        const FTransform Transform(FRotator::ZeroRotator,Position);
+        if (AShadowTrainingTarget* Monster=GetWorld()->SpawnActorDeferred<AShadowTrainingTarget>(
+            AShadowTrainingTarget::StaticClass(),Transform,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+        {
+            Monster->Rank=Rank;
+            Monster->bArenaMonster=true;
+            UGameplayStatics::FinishSpawningActor(Monster,Transform);
+        }
     }
     SpawnLegendaryChest();
 }
