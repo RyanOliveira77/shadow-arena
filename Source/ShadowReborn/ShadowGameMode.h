@@ -7,6 +7,12 @@ class AShadowArena;
 class AShadowHero;
 class AShadowLegendaryChest;
 
+UENUM(BlueprintType)
+enum class EShadowMenuScreen : uint8
+{
+    Main, Lobby, Online, Controls, Match, LeaveConfirm
+};
+
 UCLASS()
 class SHADOWREBORN_API AShadowGameMode : public AGameModeBase
 {
@@ -15,6 +21,17 @@ public:
     AShadowGameMode();
     virtual void StartPlay() override;
     void BeginSelectedMatch();
+    EShadowMenuScreen GetMenuScreen() const { return MenuScreen; }
+    int32 GetLobbyClass() const { return LobbyClass; }
+    int32 GetLobbyBots() const { return BotCount; }
+    bool IsMatchInputAllowed() const { return MenuScreen==EShadowMenuScreen::Match && !bMatchFinished; }
+    void MenuConfirm();
+    void MenuBack();
+    void MenuOnline();
+    void MenuControls();
+    void MenuChangeBots(int32 Direction);
+    void MenuChooseClass(int32 Index);
+    void ReturnToLobby();
     bool IsBattleRoyale() const { return bBattleRoyaleActive; }
     bool IsMatchFinished() const { return bMatchFinished; }
     int32 GetAliveCount() const;
@@ -43,6 +60,9 @@ private:
     TObjectPtr<AShadowLegendaryChest> LegendaryChest;
     bool bLegendaryChestSpawned=false;
     void SpawnLegendaryChest();
+    EShadowMenuScreen MenuScreen=EShadowMenuScreen::Main;
+    int32 LobbyClass=0;
+    void ReloadMenu(bool bLobby);
     bool bMatchStarted=false;
     int32 SpawnAttempts = 0;
     void SpawnTrainingTarget();
