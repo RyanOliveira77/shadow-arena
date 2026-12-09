@@ -10,6 +10,11 @@ class SHADOWREBORN_API AShadowGameMode : public AGameModeBase
 public:
     AShadowGameMode();
     virtual void StartPlay() override;
+protected:
+    UPROPERTY(EditDefaultsOnly, Category="Arena")
+    bool bGenerateMedievalArena = true;
 private:
+    int32 SpawnAttempts = 0;
     void SpawnTrainingTarget();
+    void StartArena();
 };
