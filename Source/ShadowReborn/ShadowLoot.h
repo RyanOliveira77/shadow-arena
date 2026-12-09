@@ -18,6 +18,7 @@ class SHADOWREBORN_API AShadowLoot : public AActor
 public:
     AShadowLoot();
     virtual void BeginPlay() override;
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     void InitializeLoot(EShadowLootKind NewKind, int32 NewTier);
     static void SpawnRandomDrop(UWorld* World, const FVector& Position);
     static void SpawnMonsterDrop(UWorld* World, const FVector& Position, int32 MonsterRank);
@@ -28,9 +29,9 @@ public:
     static FString TierName(int32 Tier);
     static FLinearColor TierColor(int32 Tier);
 
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Loot")
+    UPROPERTY(ReplicatedUsing=OnRepLoot, VisibleAnywhere, BlueprintReadOnly, Category="Loot")
     EShadowLootKind Kind = EShadowLootKind::Potion;
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Loot")
+    UPROPERTY(ReplicatedUsing=OnRepLoot, VisibleAnywhere, BlueprintReadOnly, Category="Loot")
     int32 Tier = 1;
     FString GetLootName() const;
 
@@ -40,4 +41,6 @@ private:
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<class UPointLightComponent> Glow;
     bool bInitialized = false;
+    UFUNCTION()
+    void OnRepLoot();
 };
