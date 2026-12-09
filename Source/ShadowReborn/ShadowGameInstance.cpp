@@ -78,18 +78,20 @@ void UShadowGameInstance::LoadLocalProfile()
     LocalProfile=Cast<UShadowLocalProfile>(UGameplayStatics::CreateSaveGameObject(UShadowLocalProfile::StaticClass()));
     if (!LocalProfile) return;
     LocalProfile->LocalId=FGuid::NewGuid();
-    SaveLocalProfile();
+    // Write on a deliberate name change or offline result, not when a PIE world starts.
 }
 
 bool UShadowGameInstance::SaveLocalProfile()
 {
-    bProfileSaved=!bProfileReadOnly && LocalProfile && UGameplayStatics::SaveGameToSlot(LocalProfile.Get(),ProfileSlot,0);
+    bProfileSaved=!bProfileReadOnly && LocalProfile && GetWorld() && GetWorld()->GetNetMode()==NM_Standalone &&
+        GetWorld()->WorldType!=EWorldType::PIE && UGameplayStatics::SaveGameToSlot(LocalProfile.Get(),ProfileSlot,0);
     return bProfileSaved;
 }
 
 bool UShadowGameInstance::SetLocalDisplayName(const FString& Name)
 {
-    if (!LocalProfile || bProfileReadOnly || !UShadowLocalProfile::IsValidDisplayName(Name)) return false;
+    if (!LocalProfile || bProfileReadOnly || !GetWorld() || GetWorld()->GetNetMode()!=NM_Standalone ||
+        GetWorld()->WorldType==EWorldType::PIE || !UShadowLocalProfile::IsValidDisplayName(Name)) return false;
     const FString Old=LocalProfile->DisplayName;
     LocalProfile->DisplayName=Name;
     if (SaveLocalProfile()) return true;
@@ -100,7 +102,7 @@ bool UShadowGameInstance::SetLocalDisplayName(const FString& Name)
 void UShadowGameInstance::RecordOfflineResult(bool bWon,int32 Kills,int32 Placement)
 {
     if (!LocalProfile || bProfileReadOnly || !GetWorld() || GetWorld()->GetNetMode()!=NM_Standalone ||
-        Placement<1 || Placement>40 || Kills<0 || Kills>39) return;
+        GetWorld()->WorldType==EWorldType::PIE || Placement<1 || Placement>40 || Kills<0 || Kills>39) return;
     LocalProfile->Matches=FMath::Min(StatCap,LocalProfile->Matches+1);
     if (bWon) LocalProfile->Wins=FMath::Min(LocalProfile->Matches,LocalProfile->Wins+1);
     LocalProfile->Eliminations=FMath::Min(StatCap,LocalProfile->Eliminations+Kills);
