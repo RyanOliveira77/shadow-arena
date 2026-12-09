@@ -20,6 +20,9 @@ class SHADOWREBORN_API AShadowGameMode : public AGameModeBase
 public:
     AShadowGameMode();
     virtual void StartPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+    int32 GetMinimumHumans() const { return MinimumHumans; }
+    float GetDedicatedResetTime() const { return DedicatedResetTime; }
     virtual void InitGame(const FString& MapName,const FString& Options,FString& ErrorMessage) override;
     void ReturnNetworkPlayersToLobby();
     bool IsRoomProtected() const { return !RoomCode.IsEmpty(); }
@@ -72,6 +75,11 @@ private:
     void FillWithBots(int32 TargetTotal);
     bool IsAliveCompetitor(const AShadowHero* Hero) const;
     int32 NetworkFillTarget=10;
+    int32 MinimumHumans=2;
+    float DedicatedRematchDelay=15.f;
+    float DedicatedResetTime=0.f;
+    FTimerHandle DedicatedLifecycleTimer;
+    void TickDedicatedLifecycle();
     FString RoomCode;
     TMap<TWeakObjectPtr<AController>,FTransform> LobbyTransforms;
     bool bResettingNetworkRound=false;
