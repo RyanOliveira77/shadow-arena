@@ -16,7 +16,7 @@ AShadowLegendaryChest::AShadowLegendaryChest()
     PrimaryActorTick.bCanEverTick=false;
     bReplicates=true;
     SetReplicateMovement(true);
-    NetCullDistanceSquared=FMath::Square(10000.f);
+    SetNetCullDistanceSquared(FMath::Square(10000.f));
     ChestRoot=CreateDefaultSubobject<USceneComponent>(TEXT("ChestRoot"));
     SetRootComponent(ChestRoot);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
