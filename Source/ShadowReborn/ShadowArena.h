@@ -24,6 +24,7 @@ public:
     static float RadiusAtTime(float Seconds);
     static float OutsideDamageAtTime(float Seconds);
     float GetMatchSeconds() const;
+    void ResetMatchClock();
     float GetSafeRadius() const;
     bool IsOutsideSafeZone(const FVector& Position) const;
     float GetOutgoingDamageMultiplier(const FVector& Position) const;
