@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "InputKeyEventArgs.h"
 #include "ShadowPlayerController.generated.h"
 
 class FSocket;
@@ -22,7 +23,7 @@ class SHADOWREBORN_API AShadowPlayerController : public APlayerController
 public:
     virtual void Tick(float DeltaSeconds) override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
-    virtual bool InputKey(const FInputKeyParams& Params) override;
+    virtual bool InputKey(const FInputKeyEventArgs& Params) override;
     bool IsAccountMenuOpen() const { return bAccountMenuOpen; }
     bool IsRegisterMode() const { return bRegisterMode; }
     int32 GetAccountField() const { return AccountField; }
@@ -62,7 +63,7 @@ private:
     int32 AccountField=0;
     FString AccountUsername,AccountPassword,AccountDisplayName;
     bool IsMainMenuOpen() const;
-    bool HandleAccountKey(const FInputKeyParams& Params);
+    bool HandleAccountKey(const FInputKeyEventArgs& Params);
     void CloseAccountMenu();
     bool CanChangeNetworkLobby();
     void HostWithCode(const FString& Code);
