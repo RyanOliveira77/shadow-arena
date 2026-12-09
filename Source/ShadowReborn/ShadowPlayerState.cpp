@@ -1,0 +1,26 @@
+#include "ShadowPlayerState.h"
+#include "Net/UnrealNetwork.h"
+
+void AShadowPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AShadowPlayerState,SelectedClass);
+    DOREPLIFETIME(AShadowPlayerState,bReady);
+}
+
+void AShadowPlayerState::SelectLobbyClass(int32 Index)
+{
+    if (!HasAuthority() || Index<0 || Index>4) return;
+    const EShadowHeroClass NewClass=static_cast<EShadowHeroClass>(Index);
+    if (SelectedClass==NewClass) return;
+    SelectedClass=NewClass;
+    bReady=false;
+    ForceNetUpdate();
+}
+
+void AShadowPlayerState::ToggleReady()
+{
+    if (!HasAuthority()) return;
+    bReady=!bReady;
+    ForceNetUpdate();
+}
