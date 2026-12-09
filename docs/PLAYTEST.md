@@ -1,4 +1,4 @@
-# Playtest — 0.0.6.1
+# Playtest — 0.0.7
 
 ## Requisitos
 - Unreal Engine 5.8 (versao instalada pelo desenvolvedor).
@@ -10,7 +10,7 @@
 2. Se ja clonou, dentro da pasta do repo execute git status e git pull --ff-only. Se houver alteracoes locais conflitantes, preserve-as e resolva antes de atualizar.
 3. Abra ShadowReborn.uproject e aceite compilar os modulos. Se falhar, consulte a mensagem e o log do UnrealBuildTool. Se necessario, gere arquivos de projeto e compile ShadowRebornEditor em Development Editor / Win64.
 4. No Editor, File > New Level > Basic. Salve em Content/Maps/PrototypeArena. Selecione esse mapa em Project Settings > Maps & Modes como Editor Startup Map e Game Default Map.
-5. Confirme Player Start acima do piso e GameMode Override como None ou ShadowGameMode. Pressione Play. Por padrao, ShadowGameMode gera a arena procedural e desloca o heroi para ela. Cinco pontos de inimigos sao processados ao iniciar. Para testar apenas o cenario simples, desative bGenerateMedievalArena em uma subclasse do GameMode; nesse caso, volta o alvo de treino original.
+5. Confirme Player Start acima do piso e GameMode Override como None ou ShadowGameMode. Pressione Play. Por padrao, ShadowGameMode gera a arena procedural e desloca o heroi para ela. 25 pontos candidatos de inimigos sao processados ao iniciar. Para testar apenas o cenario simples, desative bGenerateMedievalArena em uma subclasse do GameMode; nesse caso, volta o alvo de treino original.
 6. Clique dentro da janela do jogo.
 
 ## Controles e valores iniciais
@@ -57,7 +57,7 @@ Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguic
 - [ ] Confirmar que o heroi inicia no Patio das Cinzas, em cima do piso.
 - [ ] Visitar os cinco distritos e conferir nome e orientacao no minimapa.
 - [ ] Confirmar colisao de muralhas, troncos e casas; caminhos sem degraus nos acessos.
-- [ ] Confirmar cinco pontos de spawn e retorno dos inimigos.
+- [ ] Confirmar os 25 pontos candidatos de spawn e retorno dos inimigos.
 - [ ] Medir FPS e verificar iluminacao e nevoa em DX11.
 - [ ] Validar que materiais recebem cores; caso o material basico nao exponha Color, criar materiais licenciados proprios.
 
@@ -96,3 +96,10 @@ Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguic
 - [ ] Tentar abrir de longe, atraves de parede, morto ou durante ataque; nao deve abrir.
 - [ ] Conferir tampa aberta, luz apagada e HUD; reiniciar personagem com T nao recria o bau.
 - [ ] Iniciar nova partida e confirmar novo sorteio, podendo repetir o local anterior por acaso.
+
+## Testes do mapa expandido
+- [ ] Conferir 480 x 480 m de piso, muralhas sem lacunas e separacao do nivel inicial.
+- [ ] Percorrer cinco distritos e oito postos; verificar acesso, colisao e FPS.
+- [ ] Conferir distribuicao dos 25 pontos candidatos de monstros e descarte de pontos obstruidos.
+- [ ] Conferir sorteio do unico bau entre os 16 candidatos, sem alterar regra de abertura unica.
+- [ ] Minimap alinhado a posicao real e circulo: 340 m inicial, 5 m aos 600 s. Dano fora continua em 20% ao fim, sem perda de HP, com debuff de 15 s ao retornar.
