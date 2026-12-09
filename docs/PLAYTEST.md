@@ -1,4 +1,4 @@
-# Playtest — 0.0.3
+# Playtest — 0.0.4
 
 ## Requisitos
 - Unreal Engine 5.8 (versao instalada pelo desenvolvedor).
@@ -10,7 +10,7 @@
 2. Se ja clonou, dentro da pasta do repo execute git status e git pull --ff-only. Se houver alteracoes locais conflitantes, preserve-as e resolva antes de atualizar.
 3. Abra ShadowReborn.uproject e aceite compilar os modulos. Se falhar, consulte a mensagem e o log do UnrealBuildTool. Se necessario, gere arquivos de projeto e compile ShadowRebornEditor em Development Editor / Win64.
 4. No Editor, File > New Level > Basic. Salve em Content/Maps/PrototypeArena. Selecione esse mapa em Project Settings > Maps & Modes como Editor Startup Map e Game Default Map.
-5. Confirme Player Start acima do piso e GameMode Override como None ou ShadowGameMode. Pressione Play. Um alvo de treino deve surgir cerca de 350 cm a frente do ponto inicial, se houver piso livre. Caso nao apareca, coloque ShadowTrainingTarget manualmente pelo Place Actors, no piso.
+5. Confirme Player Start acima do piso e GameMode Override como None ou ShadowGameMode. Pressione Play. Por padrao, ShadowGameMode gera a arena procedural e desloca o heroi para ela. Cinco pontos de inimigos sao processados ao iniciar. Para testar apenas o cenario simples, desative bGenerateMedievalArena em uma subclasse do GameMode; nesse caso, volta o alvo de treino original.
 6. Clique dentro da janela do jogo.
 
 ## Controles e valores iniciais
@@ -44,7 +44,7 @@ Vida e vigor maximos: 100. Vigor regenera 20/s apos 0,65s sem gasto. Guarda fron
 - [ ] Vigor nao fica negativo e recupera quando sem gastos.
 - [ ] Registrar FPS, bugs e sensacao de combate.
 
-Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguicao direta com teste de piso e colisao, sem NavMesh; nao contorna obstaculos complexos. Golpes de 36 ou mais de dano interrompem a preparacao inimiga. Ainda sem modelos finais, captura de movimento, multiplayer ou mapa binario. Nenhuma compilacao ou execucao foi realizada neste ambiente.
+Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguicao direta com teste de piso e colisao, sem NavMesh; nao contorna obstaculos complexos. Golpes de 36 ou mais de dano interrompem a preparacao inimiga. Ainda sem modelos finais, captura de movimento, multiplayer ou mapa binario. A arena e gerada em runtime. Nenhuma compilacao ou execucao foi realizada neste ambiente.
 
 ## Novos testes v0.0.3
 - [ ] Verificar poses de corrida, salto, guarda, esquiva, quatro habilidades, combo, impacto e derrota.
@@ -52,3 +52,11 @@ Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguic
 - [ ] Sair do alcance durante o aviso e confirmar que o ataque erra.
 - [ ] Interromper a preparacao com Q, E, F, R ou terceiro golpe do combo.
 - [ ] Confirmar que paredes e bordas bloqueiam perseguicao e que o inimigo retorna a origem.
+
+## Novos testes v0.0.4
+- [ ] Confirmar que o heroi inicia no Patio das Cinzas, em cima do piso.
+- [ ] Visitar os cinco distritos e conferir nome e orientacao no minimapa.
+- [ ] Confirmar colisao de muralhas, troncos e casas; caminhos sem degraus nos acessos.
+- [ ] Confirmar cinco pontos de spawn e retorno dos inimigos.
+- [ ] Medir FPS e verificar iluminacao e nevoa em DX11.
+- [ ] Validar que materiais recebem cores; caso o material basico nao exponha Color, criar materiais licenciados proprios.
