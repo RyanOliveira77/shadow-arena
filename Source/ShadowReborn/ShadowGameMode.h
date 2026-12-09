@@ -78,5 +78,6 @@ private:
     bool bMatchStarted=false;
     int32 SpawnAttempts = 0;
     void SpawnTrainingTarget();
+    void SpawnArenaMonsters();
     void StartArena();
 };
