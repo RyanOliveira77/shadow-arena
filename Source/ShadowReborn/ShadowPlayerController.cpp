@@ -8,6 +8,7 @@
 #include "Common/UdpSocketBuilder.h"
 #include "Interfaces/IPv4/IPv4Endpoint.h"
 #include "Sockets.h"
+#include "IPAddress.h"
 #include "SocketSubsystem.h"
 #include "HAL/PlatformTime.h"
 
@@ -222,8 +223,9 @@ void AShadowPlayerController::TickLanDiscovery()
         {
             CloseDiscoverySocket();
             SearchNonce.Reset();
-            BrowserStatus=Rooms.IsEmpty()?TEXT("Nenhuma sala encontrada. R para buscar novamente."):
-                FString::Printf(TEXT("%d sala(s) encontrada(s)."),Rooms.Num());
+            if (CodeEntry==EShadowCodeEntry::None)
+                BrowserStatus=Rooms.IsEmpty()?TEXT("Nenhuma sala encontrada. R para buscar novamente."):
+                    FString::Printf(TEXT("%d sala(s) encontrada(s)."),Rooms.Num());
             return;
         }
         if (Now>=NextProbeAt) { SendRoomProbe(); NextProbeAt=Now+.65; }
