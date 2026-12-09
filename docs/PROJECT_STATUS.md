@@ -1,10 +1,10 @@
 # Estado atual e retomada
-09/12/2026 — v0.3.7 (gerador de arte original), baseline anterior b72490c72f75dafdbf584787e6d83b77bd745964; documentação consolidada em a1e25c3ef6b04fa2348ff0634c816f4ff9d079a7; ver HEAD para o novo código.
+09/12/2026 — v0.3.8 (estabilização e desempenho), baseline anterior b72490c72f75dafdbf584787e6d83b77bd745964; documentação consolidada em a1e25c3ef6b04fa2348ff0634c816f4ff9d079a7; ver HEAD para o novo código.
 | Área | Evidência |
 |---|---|
 | Win64 UE 5.8 e quatro testes v0.2.4 | aprovados no PC do proprietário antes das alterações v0.3.x |
 | API local | mensagem de inicialização 127.0.0.1:8765 confirmada; login/testes Python não confirmados |
-| v0.3.0–0.3.7 | código no GitHub, compilação e gameplay pendentes |
+| v0.3.0–0.3.8 | código no GitHub, compilação e gameplay pendentes |
 | Tela verde | arqueiro relatado, lutador cenário estranho, mago normal, cavaleiro aparentemente normal; mitigação v0.3.1 sem confirmação |
 | Vigor | v0.3.2 remove custos legados e espera de 2s; confirmação local pendente |
 | Inventário mouse | código implementado; foco, cursor, cliques e resolução pendentes |
@@ -52,3 +52,6 @@ Dois acessórios opcionais presos aos ossos/sockets das mãos, material override
 
 ## v0.3.7 — arte original
 Gerador Blender do Cavaleiro das Cinzas, esqueleto de 18 ossos, placas com pesos rígidos, espada/escudo, 13 clipes, cinco materiais paramétricos, exportação FBX e .blend editável. Pipeline aceita guard e acessórios; teste de manifesto acrescentado. Blender indisponível no ambiente de desenvolvimento desta sessão, execução/arte/importação/compilação não verificadas. Não há mudança de gameplay.
+
+## v0.3.8 — auditoria e desempenho
+Busca de alvos PvE com intervalo aleatório 0,20–0,30s, referência fraca, checagem de altura e linha de visão no início/impacto do ataque. Mortos não buscam alvos até respawn; nova tentativa limitada a 2Hz. Servidor dedicado omite decoração sem colisão, materiais dinâmicos e anel visual. Compilação e benchmark pendentes. Próximo checkpoint revisará pipeline e validação automática.

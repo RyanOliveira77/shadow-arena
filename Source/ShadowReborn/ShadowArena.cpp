@@ -65,13 +65,15 @@ void AShadowArena::BeginPlay()
 
 void AShadowArena::ColorMesh(UInstancedStaticMeshComponent* Mesh,FLinearColor Color)
 {
-    if (Mesh && Mesh->GetMaterial(0))
+    if (GetNetMode()!=NM_DedicatedServer && Mesh && Mesh->GetMaterial(0))
         if (UMaterialInstanceDynamic* MID=Mesh->CreateDynamicMaterialInstance(0))
             MID->SetVectorParameterValue(TEXT("Color"),Color);
 }
 
 void AShadowArena::AddBlock(UInstancedStaticMeshComponent* Mesh,FVector Position,FVector Size,FRotator Rotation)
 {
+    // Keep the same seeded generation; omit non-colliding decoration on dedicated servers.
+    if (GetNetMode()==NM_DedicatedServer && (Mesh==TerrainDetail || Mesh==FoliageAccent || Mesh==Leaves || Mesh==Path || Mesh==Ember || Mesh==ZoneRing)) return;
     if (Mesh && Mesh->GetStaticMesh())
         Mesh->AddInstance(FTransform(Rotation,Position+LayoutOffset,Size/100.f));
 }
@@ -470,7 +472,7 @@ void AShadowArena::UpdateSceneryAnimation()
 
 void AShadowArena::UpdateZoneRing()
 {
-    if (!ZoneRing || !ZoneRing->GetStaticMesh()) return;
+    if (GetNetMode()==NM_DedicatedServer || !ZoneRing || !ZoneRing->GetStaticMesh()) return;
     constexpr int32 Segments=512;
     const float R=GetSafeRadius();
     if (R==LastRingRadius) return;

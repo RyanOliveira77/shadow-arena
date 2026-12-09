@@ -58,3 +58,6 @@ v0.3.6 adiciona campos e lógica cosmética, sem conteúdo real. Socket/offset i
 
 ### SR-014 — gerador do cavaleiro
 Blender indisponível nesta sessão. Código do gerador v0.3.7 em d7916053e3e1678524796605f80172fb88f50894; não existem FBX gerados verificáveis. Riscos: orientação/escala FBX, pesos rígidos, penetração de placas, encaixe de armas, importação de clips e materiais. Testar no Blender 4.2 LTS e Unreal; se falhar, preservar a pasta parcial e registrar o traceback. Sem novos resultados confirmados; consultar KNIGHT_GENERATOR.md.
+
+### SR-015 — custo da percepção PvE
+Inspeção de código confirmou busca global de heróis em cada frame, inclusive mortos comuns. v0.3.8 limita busca ativa a aproximadamente 4/s, elimina buscas de mortos até respawn e preserva testes de visão no ataque. Servidor dedicado pula decoração sem colisão e debug de ataque. Resultado esperado, não medido; validar IA, respawn bloqueado, LAN e perfil CPU.

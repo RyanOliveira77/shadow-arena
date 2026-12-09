@@ -29,3 +29,5 @@ Versões descrevem entregas de código; testes só quando explicitamente confirm
 - v0.3.6: acessórios visuais por socket/offset, materiais por slot, contrato para Animation Blueprint com duas poses e blend de tempo limitado, fase walk/run acumulada; teste VisualTransitions obrigatório (dez). Sem assets 3D novos, sem alteração de gameplay; build/editor pendentes.
 
 - v0.3.7: gerador Blender original do Cavaleiro das Cinzas com rig, espada/escudo, 13 clipes, materiais básicos, FBX e manifesto; pipeline aceita guard/acessórios. Geração, importação, testes e build pendentes; sem gameplay alterado.
+
+- v0.3.8: percepção de monstros escalonada, respawn com busca apenas quando devido, redução de elementos cosméticos no dedicado. Build e benchmark pendentes.

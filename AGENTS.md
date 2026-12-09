@@ -14,3 +14,6 @@ Antes de usar MCP, ler docs/UNREAL_MCP_SETUP.md e docs/UE5_MCP_GUIDE.md. Guia ge
 
 ## Checkpoint obrigatório de cada sessão
 Antes de concluir a entrega, atualizar os três documentos conforme necessário: GUIDE só para regras duradouras/referências; STATUS com versão, commit, ponto de retomada, testes e próxima ação; BUGS com sintomas, causa/hipótese, solução, evidência e estado. Registrar detalhes em docs/sessions/AAAA-MM-DD-NN.md e casos longos em docs/bugs/. Referenciar no guia sem inflá-lo. Fazer checkpoint a cada etapa concluída, não depender de detectar fechamento do chat. Não afirmar validação sem evidência. Em nova conversa, ler primeiro os três arquivos e o último checkpoint indicado no STATUS, conferir HEAD, depois continuar.
+
+## Execução em sequência
+O proprietário solicitou avançar etapas dependentes em sequência sem pedir aprovação a cada entrega. Fazer checkpoints frequentes; priorizar validação e correções antes de adicionar novas mecânicas. Não declarar completo, publicar assets sem direitos ou expor rede pública. Bloqueios reais (build, recursos, Editor, testes) devem ser registrados e tratados antes de marcar a etapa como concluída. Ao finalizar um ciclo, revisar desempenho, regressões, segurança e documentação.

@@ -58,6 +58,7 @@ void AShadowTrainingTarget::BeginPlay()
     else OnRepMonsterState();
     HomeLocation = GetActorLocation();
     NextAttack = GetWorld()->GetTimeSeconds()+1.f;
+    NextTargetSearch=GetWorld()->GetTimeSeconds()+FMath::FRandRange(0.f,.25f);
 }
 
 bool AShadowTrainingTarget::IsStaggered() const
@@ -94,6 +95,23 @@ bool AShadowTrainingTarget::MoveOnFloor(FVector Direction, float DeltaSeconds)
     return !Obstacle.bBlockingHit;
 }
 
+void AShadowTrainingTarget::RefreshChaseTarget(float Now)
+{
+    if (Now<NextTargetSearch) return;
+    NextTargetSearch=Now+FMath::FRandRange(.20f,.30f);
+    ChaseTarget.Reset();
+    double Best=FMath::Square(AggroRange);
+    const FVector Here=GetActorLocation();
+    for (TActorIterator<AShadowHero> It(GetWorld());It;++It)
+    {
+        if (!It->bClassSelected || It->Health<=0.f) continue;
+        const FVector Offset=It->GetActorLocation()-Here;
+        if (FMath::Abs(Offset.Z)>=200.f) continue;
+        const double D=Offset.SizeSquared2D();
+        if (D<Best && HasSightTo(*It)) { Best=D; ChaseTarget=*It; }
+    }
+}
+
 void AShadowTrainingTarget::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -101,22 +119,15 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
     const float Now=GetWorld()->GetTimeSeconds();
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
     if (Mode && Mode->IsMatchFinished()) return;
-    AShadowHero* Hero=nullptr;
-    if (bWindingUp) Hero=AttackTarget.Get();
-    else
-    {
-        float Best=FMath::Square(AggroRange);
-        for (TActorIterator<AShadowHero> It(GetWorld());It;++It)
-        {
-            if (!It->bClassSelected || It->Health<=0.f) continue;
-            const float D=FVector::DistSquared2D(GetActorLocation(),It->GetActorLocation());
-            if (D<Best && HasSightTo(*It)) { Best=D; Hero=*It; }
-        }
-    }
     if (Health<=0.f)
     {
-        if (Rank!=EShadowMonsterRank::Common) return;
-        if (Now>=RespawnAt && (!Hero || FVector::DistSquared(Hero->GetActorLocation(),HomeLocation)>FMath::Square(120.f)))
+        if (Rank!=EShadowMonsterRank::Common || Now<RespawnAt) return;
+        // Only search when a respawn is due. Respect all nearby live heroes,
+        // including those behind walls, and retry occupied homes at 2 Hz.
+        RespawnAt=Now+.5f;
+        for (TActorIterator<AShadowHero> It(GetWorld());It;++It)
+            if (It->bClassSelected && It->Health>0.f &&
+                FVector::DistSquared(It->GetActorLocation(),HomeLocation)<=FMath::Square(120.f)) return;
         {
             FCollisionQueryParams RespawnParams;
             RespawnParams.AddIgnoredActor(this);
@@ -127,6 +138,8 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
             Health=MaxHealth;
             AttackCounter=0;
             AttackTarget.Reset();
+            ChaseTarget.Reset();
+            NextTargetSearch=Now+FMath::FRandRange(0.f,.25f);
             bHeavyAttack=false;
             bWindingUp=false;
             StaggerUntil=SlowedUntil=NextControlAt=0.f;
@@ -144,9 +157,11 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
         return;
     }
 
+    if (!bWindingUp) RefreshChaseTarget(Now);
+    AShadowHero* Hero=bWindingUp?AttackTarget.Get():ChaseTarget.Get();
     Body->SetRelativeRotation(FRotator::ZeroRotator);
     Weapon->SetRelativeRotation(FRotator::ZeroRotator);
-    const bool bHeroAlive=Hero && Hero->Health>0.f;
+    const bool bHeroAlive=IsValid(Hero) && Hero->bClassSelected && Hero->Health>0.f;
     const FVector Offset=bHeroAlive ? Hero->GetActorLocation()-GetActorLocation() : FVector::ZeroVector;
     const bool bInRange=bHeroAlive && Offset.SizeSquared2D()<=FMath::Square(AttackReach) && FMath::Abs(Offset.Z)<160.f;
     if (bWindingUp)
@@ -154,7 +169,8 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
         const float Progress=1.f-FMath::Clamp((ImpactAt-Now)/CurrentWindup,0.f,1.f);
         Weapon->SetRelativeRotation(FRotator(0,FMath::Lerp(-100.f,45.f,Progress),0));
         Body->SetRelativeRotation(FRotator(-8.f,0,0));
-        DrawDebugCircle(GetWorld(),GetActorLocation()-FVector(0,0,92),CurrentReach,48,bHeavyAttack?FColor::Red:FColor::Orange,false,0.f,0,2.f,FVector::ForwardVector,FVector::RightVector,false);
+        if (GetNetMode()!=NM_DedicatedServer)
+            DrawDebugCircle(GetWorld(),GetActorLocation()-FVector(0,0,92),CurrentReach,48,bHeavyAttack?FColor::Red:FColor::Orange,false,0.f,0,2.f,FVector::ForwardVector,FVector::RightVector,false);
         if (Now>=ImpactAt)
         {
             bWindingUp=false;
@@ -175,7 +191,8 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
             else if (bHitRange && HasSightTo(Hero) && FVector::DotProduct(GetActorForwardVector(),Offset.GetSafeNormal2D())>.25f)
             {
                 UGameplayStatics::ApplyDamage(Hero,BaseDamage,nullptr,this,UDamageType::StaticClass());
-                DrawDebugLine(GetWorld(),GetActorLocation(),Hero->GetActorLocation(),FColor::Red,false,.2f,0,3.f);
+                if (GetNetMode()!=NM_DedicatedServer && IsValid(Hero))
+                    DrawDebugLine(GetWorld(),GetActorLocation(),Hero->GetActorLocation(),FColor::Red,false,.2f,0,3.f);
             }
             AttackTarget.Reset();
         }
@@ -183,12 +200,12 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
     }
     if (bHeroAlive && Offset.SizeSquared2D()<=FMath::Square(AggroRange) &&
         FVector::DistSquared2D(GetActorLocation(),HomeLocation)<FMath::Square(AggroRange*1.5f) &&
-        FMath::Abs(Offset.Z)<200.f && HasSightTo(Hero))
+        FMath::Abs(Offset.Z)<200.f)
     {
         SetActorRotation(FMath::RInterpTo(GetActorRotation(),FRotator(0,Offset.Rotation().Yaw,0),DeltaSeconds,8.f));
         if (bInRange)
         {
-            if (Now>=NextAttack)
+            if (Now>=NextAttack && HasSightTo(Hero))
             {
                 bWindingUp=true;
                 AttackTarget=Hero;
@@ -238,6 +255,8 @@ float AShadowTrainingTarget::TakeDamage(float DamageAmount, FDamageEvent const& 
     if (Health <= 0.f)
     {
         bWindingUp=false;
+        AttackTarget.Reset();
+        ChaseTarget.Reset();
         SetActorHiddenInGame(true);
         SetActorEnableCollision(false);
         RespawnAt=GetWorld()->GetTimeSeconds()+(bArenaMonster?60.f:3.f);

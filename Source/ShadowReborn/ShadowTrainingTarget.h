@@ -61,6 +61,9 @@ private:
     float SlowedUntil=0.f;
     float NextControlAt=0.f;
     TWeakObjectPtr<AShadowHero> AttackTarget;
+    TWeakObjectPtr<AShadowHero> ChaseTarget;
+    float NextTargetSearch=0.f;
+    void RefreshChaseTarget(float Now);
     float BaseDamage=16.f;
     float AttackReach=175.f;
     float WindupDuration=.65f;
