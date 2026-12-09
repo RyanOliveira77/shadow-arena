@@ -81,6 +81,7 @@ public:
     int32 Eliminations=0;
     FString GetCompetitorName() const;
     void InitializeBot(EShadowHeroClass NewClass,int32 Number);
+    void StartLocalClass(EShadowHeroClass NewClass);
     void StopForMatchEnd();
 
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -140,6 +141,13 @@ private:
     float PendingSlow=0.f;
     bool bSingleTarget=false;
     void SelectClass(EShadowHeroClass NewClass);
+    void RequestLobbyClass(int32 Index);
+    void MenuConfirm();
+    void MenuBack();
+    void MenuOnline();
+    void MenuControls();
+    void MenuLessBots();
+    void MenuMoreBots();
     void ChooseKnight();
     void ChooseFighter();
     void ChooseAssassin();
