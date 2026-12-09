@@ -1,4 +1,4 @@
-# Playtest — 0.0.8
+# Playtest — 0.0.9
 
 ## Requisitos
 - Unreal Engine 5.8 (versao instalada pelo desenvolvedor).
@@ -10,7 +10,7 @@
 2. Se ja clonou, dentro da pasta do repo execute git status e git pull --ff-only. Se houver alteracoes locais conflitantes, preserve-as e resolva antes de atualizar.
 3. Abra ShadowReborn.uproject e aceite compilar os modulos. Se falhar, consulte a mensagem e o log do UnrealBuildTool. Se necessario, gere arquivos de projeto e compile ShadowRebornEditor em Development Editor / Win64.
 4. No Editor, File > New Level > Basic. Salve em Content/Maps/PrototypeArena. Selecione esse mapa em Project Settings > Maps & Modes como Editor Startup Map e Game Default Map.
-5. Confirme Player Start acima do piso e GameMode Override como None ou ShadowGameMode. Pressione Play. Por padrao, ShadowGameMode gera a arena procedural e desloca o heroi para ela. 25 pontos candidatos de inimigos sao processados ao iniciar. Para testar apenas o cenario simples, desative bGenerateMedievalArena em uma subclasse do GameMode; nesse caso, volta o alvo de treino original.
+5. Confirme Player Start acima do piso e GameMode Override como None ou ShadowGameMode. Pressione Play e escolha a classe com F1-F5. Por padrao, ShadowGameMode gera a arena procedural e desloca o heroi para ela. 25 pontos candidatos de inimigos sao processados ao iniciar. Para testar apenas o cenario simples, desative bGenerateMedievalArena em uma subclasse do GameMode; nesse caso, volta o alvo de treino original.
 6. Clique dentro da janela do jogo.
 
 ## Controles e valores iniciais
@@ -30,7 +30,7 @@
 | R | Ruptura | 30 | 80 | 12s |
 | T | Reiniciar vida apos derrota | - | - | - |
 
-Vida e vigor maximos: 100. Vigor regenera 20/s apos 0,65s sem gasto. Guarda frontal reduz dano em 80% quando ha vigor suficiente. Esquiva tem janela inicial de 0,28s sem dano. Clique novamente na segunda metade de cada um dos dois primeiros golpes para enfileirar o proximo. Valores provisórios.
+Valores originais abaixo descrevem a versao anterior de combate; a partir de v0.0.9 os atributos e habilidades dependem da classe (docs/CLASSES.md e ShadowClassData.cpp). Vigor maximo: 100. Vigor regenera 20/s apos 0,65s sem gasto. Guarda frontal reduz dano em 80% quando ha vigor suficiente. Esquiva tem janela inicial de 0,28s sem dano. Clique novamente na segunda metade de cada um dos dois primeiros golpes para enfileirar o proximo. Valores provisórios.
 
 ## Criterios de aceite
 - [ ] Compilacao limpa com UE 5.8.
@@ -112,3 +112,12 @@ Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguic
 - [ ] Confirmar que comuns da arena ressurgem apos 60 s se espaco livre; elites e chefes nao ressurgem. Treino simples continua com 3 s.
 - [ ] Conferir loot de elite >= raro e dois itens de chefe >= epico, e HUD de nome, HP e marcador.
 - [ ] Verificar que bau unico, debuff de 15 s e reducao de dano da nevoa continuam funcionando.
+
+## Testes de classes v0.0.9
+- [ ] Confirmar tela de escolha e F1-F5; mapa, monstros, bau e relogio iniciam apos escolha. Segunda escolha nao altera classe.
+- [ ] Validar HP, velocidade, guarda, esquiva, regeneracao e quatro habilidades por classe conforme ShadowClassData.cpp.
+- [ ] Testar passivas: cavaleiro reduz 15% do dano, lutador regenera 28 vigor/s, assassino +30% pelas costas, mago +15% habilidades, arqueiro +20% a partir de 8 m.
+- [ ] Confirmar mira em longo alcance, paredes bloqueando traces e habilidades de alvo unico versus sweep largo.
+- [ ] Testar stun, slow, resistencia de elite e imunidade de chefe. Repetir stun antes da janela de imunidade acabar.
+- [ ] Conferir poções limitadas ao HP maximo de cada classe e debuff de nevoa combinado com passiva e equipamento.
+- [ ] Conferir que T reinicia treino sem trocar classe. Nenhum teste realizado na engine ainda.
