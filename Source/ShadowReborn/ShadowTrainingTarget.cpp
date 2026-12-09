@@ -68,7 +68,8 @@ bool AShadowTrainingTarget::MoveOnFloor(FVector Direction, float DeltaSeconds)
     Direction = Direction.GetSafeNormal2D();
     if (Direction.IsNearlyZero()) return false;
     const FVector Current = GetActorLocation();
-    const FVector Next = Current+Direction*ChaseSpeed*FMath::Min(DeltaSeconds,.05f);
+    const float SlowFactor=GetWorld()->GetTimeSeconds()<SlowedUntil?.65f:1.f;
+    const FVector Next = Current+Direction*ChaseSpeed*SlowFactor*FMath::Min(DeltaSeconds,.05f);
     FHitResult Floor;
     FCollisionQueryParams Params;
     Params.AddIgnoredActor(this);
@@ -102,7 +103,7 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
             AttackCounter=0;
             bHeavyAttack=false;
             bWindingUp=false;
-            StaggerUntil=0.f;
+            StaggerUntil=SlowedUntil=NextControlAt=0.f;
             SetActorHiddenInGame(false);
             SetActorEnableCollision(true);
             NextAttack=Now+2.f;
@@ -183,7 +184,7 @@ float AShadowTrainingTarget::TakeDamage(float DamageAmount, FDamageEvent const& 
     // Boss and elite windups are resistant to weak hits.
     if (DamageAmount>=InterruptThreshold)
     {
-        StaggerUntil=GetWorld()->GetTimeSeconds()+.16f;
+        StaggerUntil=FMath::Max(StaggerUntil,GetWorld()->GetTimeSeconds()+.16f);
         if (bWindingUp && !(Rank==EShadowMonsterRank::Boss && bHeavyAttack))
         {
             bWindingUp=false;
@@ -247,5 +248,24 @@ FLinearColor AShadowTrainingTarget::GetMonsterColor() const
         case EShadowMonsterRank::Boss: return FLinearColor(1.f,.55f,.08f);
         case EShadowMonsterRank::Elite: return FLinearColor(.65f,.2f,1.f);
         default: return FLinearColor(.95f,.2f,.15f);
+    }
+}
+
+void AShadowTrainingTarget::ApplyControl(float Stun,float Slow)
+{
+    if (!HasAuthority() || Health<=0.f) return;
+    // Bosses resist explicit crowd control; damage interruption rules remain separate.
+    if (Rank==EShadowMonsterRank::Boss) return;
+    const float Now=GetWorld()->GetTimeSeconds();
+    const float Resistance=Rank==EShadowMonsterRank::Elite?.6f:1.f;
+    if (Slow>0.f) SlowedUntil=FMath::Max(SlowedUntil,Now+Slow*Resistance);
+    if (Stun<=0.f || Now<NextControlAt) return;
+    const float End=Now+FMath::Min(1.5f,Stun*Resistance);
+    StaggerUntil=FMath::Max(StaggerUntil,End);
+    NextControlAt=End+1.5f;
+    if (bWindingUp)
+    {
+        bWindingUp=false;
+        NextAttack=FMath::Max(NextAttack,End+.35f);
     }
 }
