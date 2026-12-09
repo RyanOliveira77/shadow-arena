@@ -1,4 +1,5 @@
 #include "ShadowHero.h"
+#include "ShadowGameMode.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
@@ -279,6 +280,8 @@ void AShadowHero::ResolveHit()
     TArray<FHitResult> Hits;
     GetWorld()->SweepMultiByObjectType(Hits,Start,End,FQuat::Identity,Objects,
         FCollisionShape::MakeSphere(PendingRadius),Params);
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    const float ZoneMultiplier=Mode ? Mode->GetOutgoingDamageMultiplier(Start) : 1.f;
     TSet<AActor*> Damaged;
     for (const FHitResult& Hit : Hits)
     {
@@ -292,7 +295,7 @@ void AShadowHero::ResolveHit()
         Sight.AddIgnoredActor(Target);
         if (GetWorld()->LineTraceSingleByChannel(Wall,Start,Target->GetActorLocation(),ECC_Visibility,Sight)) continue;
         Damaged.Add(Target);
-        UGameplayStatics::ApplyDamage(Target,PendingDamage,GetController(),this,UDamageType::StaticClass());
+        UGameplayStatics::ApplyDamage(Target,PendingDamage*ZoneMultiplier,GetController(),this,UDamageType::StaticClass());
     }
     DrawDebugLine(GetWorld(),Start,End,FColor::Yellow,false,0.15f,0,3.f);
 }
