@@ -1,6 +1,8 @@
 #include "ShadowHero.h"
 #include "ShadowGameMode.h"
 #include "ShadowArena.h"
+#include "ShadowLoot.h"
+#include "EngineUtils.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
@@ -135,6 +137,8 @@ void AShadowHero::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAction(TEXT("SkillF"), IE_Pressed, this, &AShadowHero::SkillF);
     Input->BindAction(TEXT("SkillR"), IE_Pressed, this, &AShadowHero::SkillR);
     Input->BindAction(TEXT("ResetTraining"), IE_Pressed, this, &AShadowHero::ResetTraining);
+    Input->BindAction(TEXT("CollectLoot"), IE_Pressed, this, &AShadowHero::CollectLoot);
+    Input->BindAction(TEXT("DrinkPotion"), IE_Pressed, this, &AShadowHero::DrinkPotion);
 }
 
 void AShadowHero::MoveForward(float Value)
@@ -283,6 +287,7 @@ void AShadowHero::ResolveHit()
         FCollisionShape::MakeSphere(PendingRadius),Params);
     UpdateFogDebuff();
     const float ZoneMultiplier=GetFogDamageMultiplier();
+    const float EquippedDamage=PendingDamage*(1.f+AShadowLoot::WeaponBonus(WeaponTier));
     TSet<AActor*> Damaged;
     for (const FHitResult& Hit : Hits)
     {
@@ -296,7 +301,7 @@ void AShadowHero::ResolveHit()
         Sight.AddIgnoredActor(Target);
         if (GetWorld()->LineTraceSingleByChannel(Wall,Start,Target->GetActorLocation(),ECC_Visibility,Sight)) continue;
         Damaged.Add(Target);
-        UGameplayStatics::ApplyDamage(Target,PendingDamage*ZoneMultiplier,GetController(),this,UDamageType::StaticClass());
+        UGameplayStatics::ApplyDamage(Target,EquippedDamage*ZoneMultiplier,GetController(),this,UDamageType::StaticClass());
     }
     DrawDebugLine(GetWorld(),Start,End,FColor::Yellow,false,0.15f,0,3.f);
 }
@@ -348,6 +353,7 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
             else StopGuard();
         }
     }
+    Actual *= 1.f-AShadowLoot::ArmorReduction(ArmorTier);
     Actual = FMath::Min(Health,Actual);
     Health -= Actual;
     HurtUntil = GetWorld()->GetTimeSeconds()+0.16f;
@@ -366,6 +372,8 @@ void AShadowHero::ResetTraining()
 {
     if (Health > 0.f) return;
     Health=Stamina=100.f;
+    WeaponTier=ArmorTier=PotionCount=0;
+    NextPotionAt=0.f;
     ClearFogDebuff();
     UpdateFogDebuff();
     HurtUntil=0.f;
@@ -459,4 +467,65 @@ void AShadowHero::UpdateFogDebuff()
         FogDamageMultiplier=1.f;
         FogDebuffExpires=0.f;
     }
+}
+
+bool AShadowHero::CanReceiveLoot(const AShadowLoot* Item) const
+{
+    if (!IsValid(Item) || Health<=0.f) return false;
+    switch (Item->Kind)
+    {
+        case EShadowLootKind::Weapon: return Item->Tier>WeaponTier;
+        case EShadowLootKind::Armor: return Item->Tier>ArmorTier;
+        case EShadowLootKind::Potion: return PotionCount<MaxPotions;
+        default: return false;
+    }
+}
+
+AShadowLoot* AShadowHero::FindNearbyLoot() const
+{
+    AShadowLoot* Best=nullptr;
+    float BestDistance=FMath::Square(250.f);
+    for (TActorIterator<AShadowLoot> It(GetWorld());It;++It)
+    {
+        AShadowLoot* Item=*It;
+        if (!CanReceiveLoot(Item)) continue;
+        const float D=FVector::DistSquared(GetActorLocation(),Item->GetActorLocation());
+        if (D>=BestDistance) continue;
+        FHitResult Hit;
+        FCollisionQueryParams Sight;
+        Sight.AddIgnoredActor(this);
+        Sight.AddIgnoredActor(Item);
+        if (GetWorld()->LineTraceSingleByChannel(Hit,GetActorLocation(),Item->GetActorLocation(),ECC_Visibility,Sight)) continue;
+        Best=Item;
+        BestDistance=D;
+    }
+    return Best;
+}
+
+void AShadowHero::CollectLoot()
+{
+    if (!HasAuthority() || !CanAct()) return;
+    AShadowLoot* Item=FindNearbyLoot();
+    if (!CanReceiveLoot(Item)) return;
+    switch (Item->Kind)
+    {
+        case EShadowLootKind::Weapon: WeaponTier=Item->Tier; break;
+        case EShadowLootKind::Armor: ArmorTier=Item->Tier; break;
+        case EShadowLootKind::Potion: ++PotionCount; break;
+        default: return;
+    }
+    Item->Destroy();
+}
+
+float AShadowHero::GetPotionCooldown() const
+{
+    return GetWorld() ? FMath::Max(0.f,NextPotionAt-GetWorld()->GetTimeSeconds()) : 0.f;
+}
+
+void AShadowHero::DrinkPotion()
+{
+    if (!HasAuthority() || !CanAct() || PotionCount<=0 || Health>=100.f || GetPotionCooldown()>0.f) return;
+    --PotionCount;
+    Health=FMath::Min(100.f,Health+35.f);
+    NextPotionAt=GetWorld()->GetTimeSeconds()+8.f;
 }
