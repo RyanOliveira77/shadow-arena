@@ -4,6 +4,7 @@
 #include "ShadowLegendaryChest.h"
 #include "ShadowGameMode.h"
 #include "ShadowGameState.h"
+#include "ShadowPlayerState.h"
 #include "Engine/World.h"
 #include "ShadowArena.h"
 #include "ShadowTrainingTarget.h"
@@ -19,6 +20,44 @@ void AShadowHUD::DrawHUD()
     const AShadowGameMode* MatchMode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
     const AShadowGameState* PublicState=GetWorld()->GetGameState<AShadowGameState>();
     const FShadowMatchSnapshot* MatchData=PublicState?&PublicState->GetSnapshot():nullptr;
+    if (GetWorld()->GetNetMode()!=NM_Standalone)
+    {
+        const FLinearColor Gold(1.f,.8f,.35f);
+        const float PanelWidth=FMath::Min(470.f,Canvas->SizeX*.65f);
+        DrawRect(FLinearColor(.025f,.025f,.04f,.87f),16,16,PanelWidth,340);
+        DrawText(TEXT("SHADOW REBORN - SALA LAN"),Gold,28,28,nullptr,1.15f);
+        if (PublicState)
+        {
+            int32 Total=0,Ready=0;
+            for (const auto& Entry : PublicState->PlayerArray)
+            {
+                if (const AShadowPlayerState* State=Cast<AShadowPlayerState>(Entry.Get()))
+                {
+                    ++Total;
+                    if (State->IsReady()) ++Ready;
+                }
+            }
+            DrawText(FString::Printf(TEXT("Jogadores: %d/8 | Prontos: %d/%d"),Total,Ready,Total),FLinearColor::White,28,54);
+            int32 Row=0;
+            for (const auto& Entry : PublicState->PlayerArray)
+            {
+                const AShadowPlayerState* State=Cast<AShadowPlayerState>(Entry.Get());
+                if (!State || Row>=8) continue;
+                const FString Name=State->GetPlayerName().Left(18);
+                const bool bLocal=State==Hero->GetPlayerState<AShadowPlayerState>();
+                DrawText(FString::Printf(TEXT("%s%s | %s | %s"),bLocal?TEXT("> "):TEXT(""),*Name,
+                    GetShadowClassData(State->GetSelectedClass()).Name,State->IsReady()?TEXT("PRONTO"):TEXT("AGUARDANDO")),
+                    State->IsReady()?FLinearColor(.35f,1.f,.45f):FLinearColor::White,28,78+Row*20.f,nullptr,.85f);
+                ++Row;
+            }
+        }
+        else DrawText(TEXT("Sincronizando sala..."),FLinearColor::White,28,54);
+        DrawText(TEXT("F1-F5: classe | ENTER: pronto / cancelar"),Gold,28,252,nullptr,.9f);
+        DrawText(TEXT("WASD: mover | Mouse: camera | ESC: sair"),FLinearColor::White,28,274,nullptr,.9f);
+        DrawText(TEXT("Teste de conexao e movimento. Combate desativado."),FLinearColor::White,28,298,nullptr,.85f);
+        DrawText(TEXT("Sala por IP, sem senha ou matchmaking."),FLinearColor::White,28,320,nullptr,.85f);
+        return;
+    }
     if (MatchMode && MatchMode->GetMenuScreen()!=EShadowMenuScreen::Match)
     {
         const auto Screen=MatchMode->GetMenuScreen();
@@ -34,7 +73,7 @@ void AShadowHUD::DrawHUD()
             DrawText(TEXT("[ENTER] Jogar offline"),Gold,Left,H*.34f,nullptr,1.25f);
             DrawText(TEXT("[O] Multiplayer online"),FLinearColor::White,Left,H*.45f);
             DrawText(TEXT("[H] Controles"),FLinearColor::White,Left,H*.56f);
-            DrawText(TEXT("Prototipo - online em desenvolvimento"),Muted,Left,H*.86f);
+            DrawText(TEXT("LAN experimental - combate online em desenvolvimento"),Muted,Left,H*.86f);
         }
         else if (Screen==EShadowMenuScreen::Lobby)
         {
@@ -63,9 +102,11 @@ void AShadowHUD::DrawHUD()
         }
         else if (Screen==EShadowMenuScreen::Online)
         {
-            DrawText(TEXT("MULTIPLAYER ONLINE"),Gold,Left,H*.25f);
-            DrawText(TEXT("Em desenvolvimento - nenhuma conexao de rede disponivel."),FLinearColor::White,Left,H*.39f);
-            DrawText(TEXT("Partidas offline continuam disponiveis."),Muted,Left,H*.48f);
+            DrawText(TEXT("SALA PRIVADA LAN - EXPERIMENTAL"),Gold,Left,H*.25f);
+            DrawText(TEXT("[ENTER] Hospedar sala por IP"),FLinearColor::White,Left,H*.36f);
+            DrawText(TEXT("Para entrar: console (~) -> ShadowJoin IP:7777"),FLinearColor::White,Left,H*.45f);
+            DrawText(TEXT("Ate 8 jogadores; selecao, pronto e movimento."),Muted,Left,H*.54f);
+            DrawText(TEXT("Sem senha, combate online ou matchmaking nesta versao."),Muted,Left,H*.63f);
             DrawText(TEXT("[ESC] Voltar"),Gold,Left,H*.80f);
         }
         else if (Screen==EShadowMenuScreen::Controls)
