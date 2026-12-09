@@ -41,6 +41,8 @@ public:
     float GetOutgoingDamageMultiplier(const FVector& Position) const;
     const AShadowArena* GetActiveArena() const { return ActiveArena.Get(); }
     AShadowLegendaryChest* GetLegendaryChest() const { return LegendaryChest.Get(); }
+    bool IsRegisteredChest(const AShadowLegendaryChest* Chest) const;
+    int32 GetChestCount(int32 Tier,bool bUnopenedOnly=true) const;
 protected:
     UPROPERTY(EditDefaultsOnly, Category="Arena")
     bool bGenerateMedievalArena = true;
@@ -59,7 +61,11 @@ private:
     UPROPERTY()
     TObjectPtr<AShadowLegendaryChest> LegendaryChest;
     bool bLegendaryChestSpawned=false;
+    UPROPERTY()
+    TArray<TObjectPtr<AShadowLegendaryChest>> MatchChests;
     void SpawnLegendaryChest();
+    void SpawnOrdinaryChests();
+    AShadowLegendaryChest* TrySpawnChest(const FVector& Site,int32 Tier);
     EShadowMenuScreen MenuScreen=EShadowMenuScreen::Main;
     int32 LobbyClass=0;
     void ReloadMenu(bool bLobby);
