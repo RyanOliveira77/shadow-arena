@@ -7,6 +7,7 @@
 #include "Components/PointLightComponent.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
 AShadowLegendaryChest::AShadowLegendaryChest()
@@ -61,7 +62,7 @@ bool AShadowLegendaryChest::TryOpen(AShadowHero* Hero)
 {
     if (!HasAuthority() || !CanInteract(Hero)) return false;
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
-    if (!Mode || Mode->GetLegendaryChest()!=this) return false;
+    if (!Mode || !Mode->IsRegisteredChest(this) || !Mode->IsMatchInputAllowed()) return false;
 
     // Reserve before spawning a reward; release only if spawning fails.
     bOpened=true;
@@ -71,9 +72,49 @@ bool AShadowLegendaryChest::TryOpen(AShadowHero* Hero)
         GetActorLocation()+FVector(0,0,90),FRotator::ZeroRotator,Params);
     if (!IsValid(Reward)) { bOpened=false; return false; }
 
-    // Exactly one legendary equipment item. No potion or lower tier.
-    Reward->InitializeLoot(FMath::RandBool()?EShadowLootKind::Weapon:EShadowLootKind::Armor,5);
+    const float Roll=FMath::FRand();
+    const int32 RewardTier=ChestTier==5?5:ChestTier==3?(Roll<.20f?4:3):(Roll<.30f?2:1);
+    const EShadowLootKind Kind=(ChestTier==1 && FMath::FRand()<.25f)?EShadowLootKind::Potion:
+        (FMath::RandBool()?EShadowLootKind::Weapon:EShadowLootKind::Armor);
+    Reward->InitializeLoot(Kind,RewardTier);
     LidPivot->SetRelativeRotation(FRotator(105.f,0,0));
     Glow->SetVisibility(false);
     return true;
+}
+
+void AShadowLegendaryChest::BeginPlay()
+{
+    Super::BeginPlay();
+    ApplyAppearance();
+}
+
+void AShadowLegendaryChest::InitializeChest(int32 NewTier)
+{
+    if (!HasAuthority() || bOpened) return;
+    ChestTier=NewTier>=5?5:NewTier>=3?3:1;
+    ApplyAppearance();
+}
+
+FString AShadowLegendaryChest::GetChestName() const
+{
+    return ChestTier==5?TEXT("Bau lendario"):ChestTier==3?TEXT("Bau raro"):TEXT("Bau comum");
+}
+
+FLinearColor AShadowLegendaryChest::GetChestColor() const
+{
+    return ChestTier==1?FLinearColor(.82f,.65f,.45f):AShadowLoot::TierColor(ChestTier);
+}
+
+void AShadowLegendaryChest::ApplyAppearance()
+{
+    const FLinearColor Color=GetChestColor();
+    Glow->SetLightColor(Color);
+    Glow->SetIntensity(ChestTier==5?2500.f:ChestTier==3?1600.f:850.f);
+    Glow->SetAttenuationRadius(ChestTier==5?750.f:ChestTier==3?500.f:350.f);
+    for (UStaticMeshComponent* Part : {Body.Get(),Lid.Get(),Lock.Get()})
+    {
+        if (Part && Part->GetMaterial(0))
+            if (UMaterialInstanceDynamic* MID=Part->CreateDynamicMaterialInstance(0))
+                MID->SetVectorParameterValue(TEXT("Color"),Part==Lock.Get()?Color:Color*.55f);
+    }
 }
