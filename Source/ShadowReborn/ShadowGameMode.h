@@ -13,6 +13,7 @@ class SHADOWREBORN_API AShadowGameMode : public AGameModeBase
 public:
     AShadowGameMode();
     virtual void StartPlay() override;
+    void BeginSelectedMatch();
     float GetOutgoingDamageMultiplier(const FVector& Position) const;
     const AShadowArena* GetActiveArena() const { return ActiveArena.Get(); }
     AShadowLegendaryChest* GetLegendaryChest() const { return LegendaryChest.Get(); }
@@ -26,6 +27,7 @@ private:
     TObjectPtr<AShadowLegendaryChest> LegendaryChest;
     bool bLegendaryChestSpawned=false;
     void SpawnLegendaryChest();
+    bool bMatchStarted=false;
     int32 SpawnAttempts = 0;
     void SpawnTrainingTarget();
     void StartArena();
