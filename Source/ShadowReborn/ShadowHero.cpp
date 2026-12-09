@@ -2,6 +2,7 @@
 #include "ShadowGameMode.h"
 #include "ShadowArena.h"
 #include "ShadowLoot.h"
+#include "ShadowLegendaryChest.h"
 #include "EngineUtils.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -505,6 +506,15 @@ AShadowLoot* AShadowHero::FindNearbyLoot() const
 void AShadowHero::CollectLoot()
 {
     if (!HasAuthority() || !CanAct()) return;
+    if (const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>())
+    {
+        AShadowLegendaryChest* Chest=Mode->GetLegendaryChest();
+        if (IsValid(Chest) && Chest->CanInteract(this))
+        {
+            Chest->TryOpen(this);
+            return;
+        }
+    }
     AShadowLoot* Item=FindNearbyLoot();
     if (!CanReceiveLoot(Item)) return;
     switch (Item->Kind)
