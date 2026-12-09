@@ -75,14 +75,14 @@ AShadowHero::AShadowHero()
         Pivot->SetRelativeLocation(Location);
         return Pivot;
     };
-    auto MakePart = [this](FName Name, USceneComponent* Parent, FVector Location, FVector Scale, UStaticMesh* Mesh)
+    auto MakePart = [this](FName Name, USceneComponent* Parent, FVector Location, FVector Scale, UStaticMesh* PartMesh)
     {
         UStaticMeshComponent* Part = CreateDefaultSubobject<UStaticMeshComponent>(Name);
         Part->SetupAttachment(Parent);
         Part->SetRelativeLocation(Location);
         Part->SetRelativeScale3D(Scale);
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Part->SetStaticMesh(Mesh);
+        Part->SetStaticMesh(PartMesh);
         return Part;
     };
     UStaticMesh* CubeMesh = nullptr;
@@ -585,14 +585,10 @@ AShadowLoot* AShadowHero::FindNearbyLoot() const
 void AShadowHero::CollectLoot()
 {
     if (!HasAuthority() || !CanAct()) return;
-    if (const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>())
+    if (AShadowLegendaryChest* Chest=FindNearbyChest())
     {
-        AShadowLegendaryChest* Chest=Mode->GetLegendaryChest();
-        if (IsValid(Chest) && Chest->CanInteract(this))
-        {
-            Chest->TryOpen(this);
-            return;
-        }
+        Chest->TryOpen(this);
+        return;
     }
     AShadowLoot* Item=FindNearbyLoot();
     if (!CanReceiveLoot(Item)) return;
@@ -781,4 +777,19 @@ void AShadowHero::DropEquipment()
     Drop(EShadowLootKind::Armor,ArmorTier,40.f);
     for (int32 I=0;I<PotionCount;++I) Drop(EShadowLootKind::Potion,1,100.f+I*35.f);
     WeaponTier=ArmorTier=PotionCount=0;
+}
+
+AShadowLegendaryChest* AShadowHero::FindNearbyChest() const
+{
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    if (!Mode || !Mode->IsMatchInputAllowed()) return nullptr;
+    AShadowLegendaryChest* Best=nullptr;
+    float BestDistance=FMath::Square(250.f);
+    for (TActorIterator<AShadowLegendaryChest> It(GetWorld());It;++It)
+    {
+        if (!Mode->IsRegisteredChest(*It) || !It->CanInteract(this)) continue;
+        const float D=FVector::DistSquared(GetActorLocation(),It->GetActorLocation()+FVector(0,0,45));
+        if (D<=BestDistance) { BestDistance=D; Best=*It; }
+    }
+    return Best;
 }
