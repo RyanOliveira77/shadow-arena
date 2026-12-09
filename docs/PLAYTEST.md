@@ -1,4 +1,4 @@
-# Playtest — 0.0.10
+# Playtest — 0.1.0
 
 ## Requisitos
 - Unreal Engine 5.8 (versao instalada pelo desenvolvedor).
@@ -131,3 +131,12 @@ Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguic
 - [ ] Conferir HP +5% base por nivel, ataque basico +3% base por nivel; habilidade +10% dano e -5% recarga por rank adicional. Controle e custos inalterados.
 - [ ] Confirmar multiplicador da nevoa aplicado depois de rank/arma/passiva e debuff residual de 15 s.
 - [ ] T apos derrota no treino reinicia progressao sem trocar classe ou ressurgir bau/chefes. Nova partida reinicia tudo.
+
+## Testes Battle Royale offline v0.1.0
+- [ ] Escolher classe: ate 19 bots com classes sorteadas, nascem em pontos livres; HUD conta total real.
+- [ ] Conferir bots andando, atacando, evoluindo, coletando loot, usando pocoes e disputando bau; todos sujeitos a nevoa e debuff.
+- [ ] Confirmar PvE mirando competidores proximos e ataque pesado multi-alvo.
+- [ ] Confirmar eliminacao definitiva, 200 XP ao autor de eliminacao PvP, loot dos itens carregados, sem duplicacao e T desabilitado durante partida ativa.
+- [ ] Jogador eliminado entra em espectador automatico, muda de alvo quando necessario; ultimo vivo encerra partida; dano e acoes param.
+- [ ] T no resultado abre nova partida com selecao e reinicio da zona, loot, bau e progressao.
+- [ ] Observar bots presos em geometria e comportamento no circulo final; ajustar NavMesh e taticas conforme testes. Medir FPS e duracao em partidas completas.
