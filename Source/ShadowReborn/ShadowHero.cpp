@@ -46,15 +46,16 @@ AShadowHero::AShadowHero()
 
     CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
     CameraBoom->SetupAttachment(GetRootComponent());
-    CameraBoom->TargetArmLength = 340.f;
-    CameraBoom->SocketOffset = FVector(0.f, 55.f, 65.f);
+    CameraBoom->TargetArmLength = 390.f;
+    CameraBoom->SetRelativeLocation(FVector(0.f,0.f,35.f));
+    CameraBoom->SocketOffset = FVector(0.f, 50.f, 75.f);
     CameraBoom->bUsePawnControlRotation = true;
     CameraBoom->bDoCollisionTest = true;
 
     FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
     FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
     FollowCamera->bUsePawnControlRotation = false;
-    FollowCamera->FieldOfView = 85.f;
+    FollowCamera->FieldOfView = 90.f;
 
     // Rig articulado com formas da engine, sem assets externos.
     VisualRoot = CreateDefaultSubobject<USceneComponent>(TEXT("VisualRoot"));
