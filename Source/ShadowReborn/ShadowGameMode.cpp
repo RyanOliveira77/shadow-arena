@@ -128,44 +128,93 @@ float AShadowGameMode::GetOutgoingDamageMultiplier(const FVector& Position) cons
     return IsValid(ActiveArena) ? ActiveArena->GetOutgoingDamageMultiplier(Position) : 1.f;
 }
 
+AShadowLegendaryChest* AShadowGameMode::TrySpawnChest(const FVector& Site,int32 Tier)
+{
+    if (!HasAuthority() || !IsValid(ActiveArena)) return nullptr;
+    const FVector P=ActiveArena->GetActorTransform().TransformPosition(Site);
+    FHitResult Floor;
+    FCollisionQueryParams Query;
+    if (!GetWorld()->LineTraceSingleByChannel(Floor,P+FVector(0,0,160),P-FVector(0,0,160),ECC_Visibility,Query)) return nullptr;
+    if (Floor.ImpactNormal.Z<.85f || FMath::Abs(Floor.ImpactPoint.Z-P.Z)>30.f) return nullptr;
+    const FVector Spawn=Floor.ImpactPoint+FVector(0,0,4);
+    for (const auto& Existing : MatchChests)
+        if (IsValid(Existing.Get()) && FVector::DistSquared2D(Spawn,Existing->GetActorLocation())<FMath::Square(700.f)) return nullptr;
+    if (GetWorld()->OverlapBlockingTestByProfile(Spawn+FVector(0,0,100),FQuat::Identity,
+        TEXT("Pawn"),FCollisionShape::MakeBox(FVector(150,150,90)),Query)) return nullptr;
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    AShadowLegendaryChest* Chest=GetWorld()->SpawnActor<AShadowLegendaryChest>(
+        AShadowLegendaryChest::StaticClass(),Spawn,FRotator(0,FMath::RandRange(0,359),0),Params);
+    if (!IsValid(Chest)) return nullptr;
+    Chest->InitializeChest(Tier);
+    MatchChests.Add(Chest);
+    return Chest;
+}
+
 void AShadowGameMode::SpawnLegendaryChest()
 {
     if (!HasAuthority() || bLegendaryChestSpawned || !IsValid(ActiveArena)) return;
-
-    // Candidate sites in open corridors, away from the initial player spawn.
     TArray<FVector> Sites={
-        FVector(17400,0,0), FVector(16500,400,0),
-        FVector(-19500,0,0), FVector(-12000,0,0),
-        FVector(0,20000,0), FVector(0,11500,0),
-        FVector(-780,-16800,0), FVector(780,-16800,0),
-        FVector(0,-15200,0), FVector(11500,0,0),
-        FVector(6500,6500,0), FVector(-6500,-6500,0),
-        FVector(19000,6500,0), FVector(-19000,6500,0),
-        FVector(12000,-12000,0), FVector(-12000,-12000,0)
-    };
+        FVector(17400,0,0),FVector(16500,400,0),FVector(-19500,0,0),
+        FVector(-12000,0,0),FVector(0,20000,0),FVector(0,11500,0),
+        FVector(-780,-16800,0),FVector(780,-16800,0),FVector(0,-15200,0),
+        FVector(11500,0,0),FVector(6500,6500,0),FVector(-6500,-6500,0),
+        FVector(19000,6500,0),FVector(-19000,6500,0),FVector(12000,-12000,0),
+        FVector(-12000,-12000,0)};
     for (int32 I=Sites.Num()-1;I>0;--I) Sites.Swap(I,FMath::RandRange(0,I));
-
+    // Extra open-road alternatives if the original candidates are blocked.
+    for (float D : {-21000.f,-18000.f,-14000.f,-10000.f,10000.f,14000.f,18000.f,21000.f})
+    {
+        Sites.Add(FVector(D,450,0)); Sites.Add(FVector(450,D,0));
+    }
     for (const FVector& Site : Sites)
     {
-        const FVector P=ActiveArena->GetActorTransform().TransformPosition(Site);
-        FHitResult Floor;
-        FCollisionQueryParams Query;
-        if (!GetWorld()->LineTraceSingleByChannel(Floor,P+FVector(0,0,120),P-FVector(0,0,80),ECC_Visibility,Query)) continue;
-        if (Floor.ImpactNormal.Z<.9f || FMath::Abs(Floor.ImpactPoint.Z-P.Z)>10.f) continue;
-        const FVector Spawn=Floor.ImpactPoint+FVector(0,0,3);
-        if (GetWorld()->OverlapBlockingTestByProfile(Spawn+FVector(0,0,65),FQuat::Identity,
-            TEXT("Pawn"),FCollisionShape::MakeBox(FVector(100,85,55)),Query)) continue;
-        FActorSpawnParameters Params;
-        Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-        LegendaryChest=GetWorld()->SpawnActor<AShadowLegendaryChest>(AShadowLegendaryChest::StaticClass(),
-            Spawn,FRotator(0,FMath::RandRange(0,359),0),Params);
-        if (IsValid(LegendaryChest))
+        if (AShadowLegendaryChest* Chest=TrySpawnChest(Site,5))
         {
+            LegendaryChest=Chest;
             bLegendaryChestSpawned=true;
+            UE_LOG(LogTemp,Log,TEXT("Legendary chest spawned: %s"),*Chest->GetActorLocation().ToString());
             return;
         }
     }
-    UE_LOG(LogTemp,Warning,TEXT("Legendary chest: no valid spawn site in this arena."));
+    UE_LOG(LogTemp,Warning,TEXT("Legendary chest: no valid spawn site."));
+}
+
+void AShadowGameMode::SpawnOrdinaryChests()
+{
+    if (!HasAuthority() || !IsValid(ActiveArena)) return;
+    // A few nearby beginner chests, with the rest distributed across all districts.
+    for (const FVector& Site : {FVector(1600,0,0),FVector(-1800,0,0),FVector(0,1800,0),FVector(0,-1800,0)})
+        TrySpawnChest(Site,1);
+    TArray<FVector> Sites;
+    for (float D : {-21000.f,-17000.f,-13000.f,-9000.f,-5000.f,5000.f,9000.f,13000.f,17000.f,21000.f})
+    {
+        Sites.Add(FVector(D,420,0)); Sites.Add(FVector(-420,D,0));
+        Sites.Add(FVector(D,12400,0)); Sites.Add(FVector(D,-12400,0));
+        Sites.Add(FVector(12400,D,0)); Sites.Add(FVector(-12400,D,0));
+    }
+    for (int32 I=Sites.Num()-1;I>0;--I) Sites.Swap(I,FMath::RandRange(0,I));
+    for (const FVector& Site : Sites)
+    {
+        const int32 Tier=GetChestCount(3,false)<8?3:1;
+        if (Tier==1 && GetChestCount(1,false)>=24) break;
+        TrySpawnChest(Site,Tier);
+    }
+    UE_LOG(LogTemp,Log,TEXT("Chests spawned: common=%d rare=%d legendary=%d"),GetChestCount(1,false),GetChestCount(3,false),GetChestCount(5,false));
+}
+
+bool AShadowGameMode::IsRegisteredChest(const AShadowLegendaryChest* Chest) const
+{
+    for (const auto& Entry : MatchChests) if (Entry.Get()==Chest) return IsValid(Chest);
+    return false;
+}
+
+int32 AShadowGameMode::GetChestCount(int32 Tier,bool bUnopenedOnly) const
+{
+    int32 Count=0;
+    for (const auto& Entry : MatchChests)
+        if (IsValid(Entry.Get()) && Entry->GetChestTier()==Tier && (!bUnopenedOnly || !Entry->IsOpened())) ++Count;
+    return Count;
 }
 
 void AShadowGameMode::SpawnCompetitors(AShadowHero* Player)
