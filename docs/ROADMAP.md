@@ -171,3 +171,8 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 
 - [x] Workflow CI Python versionado.
 - [ ] Confirmar execução CI, validar UE local e seguir gates restantes.
+
+## v0.3.10
+- [x] Confirmar CI v0.3.9 (16 testes Python).
+- [x] Implementar identidade de seleção e teste InventoryIdentity.
+- [ ] Build/11 testes UE e regressão LAN com atraso/soltar/recoletar.

@@ -273,9 +273,9 @@ private:
     void RecalculateEquipment();
     void ClearInventory();
     bool SpawnEquipmentDrop(const FShadowEquipment& Item,const FVector& Position);
-    void ApplyInventoryAction(int32 Index,bool bDrop);
+    void ApplyInventoryAction(int32 Index,FGuid ExpectedToken,bool bDrop);
     UFUNCTION(Server,Reliable)
-    void ServerInventoryAction(int32 Index,bool bDrop);
+    void ServerInventoryAction(int32 Index,FGuid ExpectedToken,bool bDrop);
     float NextInventoryAction=0.f;
     void RefreshSpeed();
     void FaceCamera();

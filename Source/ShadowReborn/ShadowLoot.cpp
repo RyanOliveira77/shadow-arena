@@ -169,6 +169,18 @@ float FShadowEquipment::Protection(float ArmorValue,float ReductionValue)
     return FMath::Clamp(1.f-(100.f/(100.f+A))*(1.f-FMath::Clamp(ReductionValue,0.f,.65f)),0.f,.65f);
 }
 
+bool FShadowEquipment::IsValidEquipment() const
+{
+    return (Kind==EShadowLootKind::Weapon || Kind==EShadowLootKind::Armor) &&
+        Tier>=1 && Tier<=5 &&
+        FMath::IsFinite(Attack) && Attack>=0.f &&
+        FMath::IsFinite(CriticalChance) && CriticalChance>=0.f &&
+        FMath::IsFinite(CriticalBonus) && CriticalBonus>=0.f &&
+        FMath::IsFinite(Armor) && Armor>=0.f &&
+        FMath::IsFinite(Reduction) && Reduction>=0.f &&
+        FMath::IsFinite(BonusHealth) && BonusHealth>=0.f;
+}
+
 float FShadowEquipment::Score() const
 {
     return Attack*100.f+CriticalChance*85.f+CriticalBonus*35.f+Armor*.65f+Reduction*100.f+BonusHealth*.35f;
@@ -185,13 +197,16 @@ FString FShadowEquipment::Attributes() const
         Attack*100.f,CriticalChance*100.f,CriticalBonus*100.f,Armor,Reduction*100.f,BonusHealth);
 }
 
-void AShadowLoot::InitializeEquipment(const FShadowEquipment& Item)
+bool AShadowLoot::InitializeEquipment(const FShadowEquipment& Item)
 {
-    if (!HasAuthority() || Item.Kind==EShadowLootKind::Potion || Item.Tier<1 || Item.Tier>5) return;
+    if (!HasAuthority() || !Item.IsValidEquipment()) return false;
     Equipment=Item;
+    // Ground loot carries stats but never an inventory selection token.
+    Equipment.InventoryToken=FGuid();
     Kind=Item.Kind;
     Tier=Item.Tier;
     bInitialized=true;
     OnRepLoot();
     ForceNetUpdate();
+    return true;
 }

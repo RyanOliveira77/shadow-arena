@@ -223,4 +223,28 @@ bool FShadowVisualTransitionTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("No required equipment by default"),Empty.Mesh==nullptr && Empty.Socket.IsNone());
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowInventoryIdentityTest,"ShadowReborn.Rules.InventoryIdentity",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FShadowInventoryIdentityTest::RunTest(const FString& Parameters)
+{
+    FShadowEquipment A=FShadowEquipment::Roll(EShadowLootKind::Weapon,2);
+    FShadowEquipment B=FShadowEquipment::Roll(EShadowLootKind::Armor,3);
+    A.InventoryToken=FGuid::NewGuid();
+    B.InventoryToken=FGuid::NewGuid();
+    const FGuid Original=A.InventoryToken;
+    TArray<FShadowEquipment> Items={A,B};
+    TestTrue(TEXT("Valid selection"),ShadowInventoryRules::MatchesSelection(Items,0,Original));
+    TestFalse(TEXT("Wrong token"),ShadowInventoryRules::MatchesSelection(Items,0,B.InventoryToken));
+    TestFalse(TEXT("Invalid token"),ShadowInventoryRules::MatchesSelection(Items,0,FGuid()));
+    TestFalse(TEXT("Out of range"),ShadowInventoryRules::MatchesSelection(Items,9,Original));
+    Items.RemoveAt(0);
+    TestFalse(TEXT("Stale index after drop"),ShadowInventoryRules::MatchesSelection(Items,0,Original));
+    A.InventoryToken=FGuid::NewGuid();
+    Items.Insert(A,0);
+    TestFalse(TEXT("Old request after reacquisition"),ShadowInventoryRules::MatchesSelection(Items,0,Original));
+    TestTrue(TEXT("New request after reacquisition"),ShadowInventoryRules::MatchesSelection(Items,0,A.InventoryToken));
+    Items[0].Tier=0;
+    TestFalse(TEXT("Invalid equipment"),ShadowInventoryRules::MatchesSelection(Items,0,A.InventoryToken));
+    return true;
+}
 #endif

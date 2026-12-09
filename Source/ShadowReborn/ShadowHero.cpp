@@ -764,7 +764,7 @@ bool AShadowHero::CanReceiveLoot(const AShadowLoot* Item) const
 {
     if (!IsValid(Item) || Health<=0.f) return false;
     if (Item->Kind==EShadowLootKind::Potion) return PotionCount<MaxPotions;
-    if (Item->Kind!=EShadowLootKind::Weapon && Item->Kind!=EShadowLootKind::Armor) return false;
+    if (!Item->Equipment.IsValidEquipment() || Item->Equipment.Kind!=Item->Kind || Item->Equipment.Tier!=Item->Tier) return false;
     if (!bIsBot) return Inventory.Num()<InventoryCapacity;
     const int32 Equipped=Item->Kind==EShadowLootKind::Weapon?EquippedWeapon:EquippedArmor;
     return !Inventory.IsValidIndex(Equipped)?Inventory.Num()<InventoryCapacity:
@@ -806,15 +806,17 @@ void AShadowHero::CollectLoot()
     if (Item->Kind==EShadowLootKind::Potion) ++PotionCount;
     else
     {
+        FShadowEquipment Acquired=Item->Equipment;
+        Acquired.InventoryToken=FGuid::NewGuid();
         int32& Equipped=Item->Kind==EShadowLootKind::Weapon?EquippedWeapon:EquippedArmor;
         if (bIsBot && Inventory.IsValidIndex(Equipped))
         {
             if (!SpawnEquipmentDrop(Inventory[Equipped],GetActorLocation()-FVector(0,0,50))) return;
-            Inventory[Equipped]=Item->Equipment;
+            Inventory[Equipped]=Acquired;
         }
         else
         {
-            const int32 Added=Inventory.Add(Item->Equipment);
+            const int32 Added=Inventory.Add(Acquired);
             if (Equipped==INDEX_NONE) Equipped=Added;
         }
         RecalculateEquipment();
@@ -1067,19 +1069,22 @@ bool AShadowHero::CanManageInventory() const
 
 void AShadowHero::RequestInventoryAction(int32 Index,bool bDrop)
 {
-    if (!IsLocallyControlled() || !CanManageInventory()) return;
-    if (HasAuthority()) ApplyInventoryAction(Index,bDrop);
-    else ServerInventoryAction(Index,bDrop);
+    if (!IsLocallyControlled() || !CanManageInventory() || !Inventory.IsValidIndex(Index)) return;
+    const FGuid Token=Inventory[Index].InventoryToken;
+    if (!Token.IsValid()) return;
+    if (HasAuthority()) ApplyInventoryAction(Index,Token,bDrop);
+    else ServerInventoryAction(Index,Token,bDrop);
 }
 
-void AShadowHero::ServerInventoryAction_Implementation(int32 Index,bool bDrop)
+void AShadowHero::ServerInventoryAction_Implementation(int32 Index,FGuid ExpectedToken,bool bDrop)
 {
-    if (Controller && !bIsBot) ApplyInventoryAction(Index,bDrop);
+    if (Controller && !bIsBot) ApplyInventoryAction(Index,ExpectedToken,bDrop);
 }
 
-void AShadowHero::ApplyInventoryAction(int32 Index,bool bDrop)
+void AShadowHero::ApplyInventoryAction(int32 Index,FGuid ExpectedToken,bool bDrop)
 {
-    if (!HasAuthority() || !CanManageInventory() || !Inventory.IsValidIndex(Index) || !CanAct()) return;
+    if (!HasAuthority() || !CanManageInventory() || !CanAct() ||
+        !ShadowInventoryRules::MatchesSelection(Inventory,Index,ExpectedToken)) return;
     const float Now=GetWorld()->GetTimeSeconds();
     if (Now<NextInventoryAction) return;
     NextInventoryAction=Now+.20f;
@@ -1101,12 +1106,16 @@ void AShadowHero::ApplyInventoryAction(int32 Index,bool bDrop)
 
 bool AShadowHero::SpawnEquipmentDrop(const FShadowEquipment& Item,const FVector& Position)
 {
-    if (!HasAuthority()) return false;
+    if (!HasAuthority() || !Item.IsValidEquipment() || Position.ContainsNaN()) return false;
     FActorSpawnParameters Params;
     Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     AShadowLoot* Drop=GetWorld()->SpawnActor<AShadowLoot>(AShadowLoot::StaticClass(),Position,FRotator::ZeroRotator,Params);
     if (!Drop) return false;
-    Drop->InitializeEquipment(Item);
+    if (!Drop->InitializeEquipment(Item))
+    {
+        Drop->Destroy();
+        return false;
+    }
     return true;
 }
 

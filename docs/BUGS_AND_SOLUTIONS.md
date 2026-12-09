@@ -20,7 +20,8 @@ Status: confirmado resolvido = evidência de teste; mitigado/pendente = alteraç
 | SR-014 | Geração Blender e importação FBX do primeiro herói não executadas | Aberto |
 | SR-015 | Busca de heróis por monstro a cada frame | Mitigado; benchmark pendente |
 | SR-016 | Entradas inválidas no manifesto e CSV | Corrigido no código; testes pendentes |
-| SR-017 | CI sem execução confirmada | Aberto |
+| SR-017 | CI sem execução confirmada | Resolvido para v0.3.9 |
+| SR-018 | RPC de inventário com índice desatualizado | Mitigado no código; LAN pendente |
 
 ## Registro inicial — 09/12/2026
 ### SR-001 — UE 5.8
@@ -70,3 +71,9 @@ Inspeção encontrou referência não hashable capaz de lançar TypeError, schem
 
 ### SR-017 — CI
 Workflow Python publicado em 219859c7f303b06acb86250bd70e5fc52561aadc. Consulta de runs retornou zero; consulta da coleção de workflows não autorizada pela integração. Não inferir aprovação. Executar manualmente no GitHub se necessário. Nenhum build Unreal confirmado.
+
+### SR-017 — confirmação posterior
+Run 48431568180, job 148759262015, commit 0e1d5369b573c365b7176fe066174c4fa252a91d: 5 backend + 11 pipeline OK, sintaxe e manifesto aprovados em GitHub Actions. Não inclui testes Unreal.
+
+### SR-018 — seleção de inventário em rede
+Inspeção: RPC envia apenas índice; após descarte a lista desloca, podendo equipar/soltar outra peça com comando atrasado. v0.3.10 adiciona token por aquisição, verificado no servidor com índice e equipamento válido. Recoleta mantém atributos mas renova token. Teste InventoryIdentity prevê índice inválido, token incorreto, descarte e recoleta. Ainda não reproduzido nem testado em UE/LAN; não declarar regressão resolvida até validar.

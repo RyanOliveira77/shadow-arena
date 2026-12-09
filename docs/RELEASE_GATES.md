@@ -3,7 +3,7 @@ Critério: código publicado não equivale a funcionalidade validada. Continuar 
 
 | Gate | Entrega | Condição de aprovação | Estado |
 |---|---|---|---|
-| 1 | Build e testes de regras/Python | Win64 UE 5.8, dez testes UE, cinco backend, onze conteúdo | Pendente |
+| 1 | Build e testes de regras/Python | Win64 UE 5.8, onze testes UE, cinco backend, onze conteúdo | Python aprovado na v0.3.9; UE pendente |
 | 2 | Regressão offline | Cinco classes, inventário, esquiva sem vigor, zona e vitória | Pendente |
 | 3 | Arte | Cavaleiro original/licenciado, mesh+rig+13 clips, materiais e sockets | Bloqueado por assets/Editor |
 | 4 | Conteúdo/UI | Demais classes, itens/monstros, VFX, áudio, menu clicável | Pendente |
@@ -27,3 +27,5 @@ Sem acesso ao Windows/Unreal em execução e sem os FBX esqueléticos autorizado
 
 ## CI disponível
 [GitHub Actions](https://github.com/RyanOliveira77/shadow-arena/actions): Python quality checks. Workflow definido em .github/workflows/python-quality.yml. Executa syntax compileall, unittest backend e pipeline, manifesto de exemplo. Não houve execução confirmada nesta sessão. A aprovação ainda exige logs reais de Python e UE.
+
+CI confirmado em 09/12/2026: [run 48431568180](https://github.com/RyanOliveira77/shadow-arena/actions/runs/48431568180), 16 testes Python aprovados na v0.3.9. Novo teste Unreal InventoryIdentity da v0.3.10 pendente.

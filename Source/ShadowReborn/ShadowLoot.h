@@ -17,6 +17,8 @@ struct FShadowEquipment
     GENERATED_BODY()
     UPROPERTY(BlueprintReadOnly) EShadowLootKind Kind=EShadowLootKind::Weapon;
     UPROPERTY(BlueprintReadOnly) int32 Tier=0;
+    // New server-generated token on every acquisition; not a persistent item ID.
+    UPROPERTY() FGuid InventoryToken;
     UPROPERTY(BlueprintReadOnly) float Attack=0.f;
     UPROPERTY(BlueprintReadOnly) float CriticalChance=0.f;
     UPROPERTY(BlueprintReadOnly) float CriticalBonus=0.f;
@@ -25,10 +27,20 @@ struct FShadowEquipment
     UPROPERTY(BlueprintReadOnly) float BonusHealth=0.f;
     static FShadowEquipment Roll(EShadowLootKind Kind,int32 Tier);
     static float Protection(float Armor,float Reduction);
+    bool IsValidEquipment() const;
     float Score() const;
     FString Label() const;
     FString Attributes() const;
 };
+
+namespace ShadowInventoryRules
+{
+    inline bool MatchesSelection(const TArray<FShadowEquipment>& Items,int32 Index,const FGuid& ExpectedToken)
+    {
+        return ExpectedToken.IsValid() && Items.IsValidIndex(Index) &&
+            Items[Index].InventoryToken==ExpectedToken && Items[Index].IsValidEquipment();
+    }
+}
 
 UCLASS()
 class SHADOWREBORN_API AShadowLoot : public AActor
@@ -55,7 +67,7 @@ public:
     FString GetLootName() const;
     UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly, Category="Loot")
     FShadowEquipment Equipment;
-    void InitializeEquipment(const FShadowEquipment& Item);
+    bool InitializeEquipment(const FShadowEquipment& Item);
 
 private:
     UPROPERTY(VisibleAnywhere)

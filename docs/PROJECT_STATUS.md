@@ -1,10 +1,10 @@
 # Estado atual e retomada
-09/12/2026 — v0.3.9 (robustez e validação), baseline anterior b72490c72f75dafdbf584787e6d83b77bd745964; documentação consolidada em a1e25c3ef6b04fa2348ff0634c816f4ff9d079a7; ver HEAD para o novo código.
+09/12/2026 — v0.3.10 (identidade de inventário), baseline anterior b72490c72f75dafdbf584787e6d83b77bd745964; documentação consolidada em a1e25c3ef6b04fa2348ff0634c816f4ff9d079a7; ver HEAD para o novo código.
 | Área | Evidência |
 |---|---|
 | Win64 UE 5.8 e quatro testes v0.2.4 | aprovados no PC do proprietário antes das alterações v0.3.x |
 | API local | mensagem de inicialização 127.0.0.1:8765 confirmada; login/testes Python não confirmados |
-| v0.3.0–0.3.9 | código no GitHub, compilação e gameplay pendentes |
+| v0.3.0–0.3.10 | código no GitHub, compilação e gameplay pendentes |
 | Tela verde | arqueiro relatado, lutador cenário estranho, mago normal, cavaleiro aparentemente normal; mitigação v0.3.1 sem confirmação |
 | Vigor | v0.3.2 remove custos legados e espera de 2s; confirmação local pendente |
 | Inventário mouse | código implementado; foco, cursor, cliques e resolução pendentes |
@@ -18,7 +18,7 @@ git status
 git pull --ff-only origin main
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Validate-Windows.ps1
 ```
-Se configurações locais impedirem pull, preserve com git stash push -m "Backup configuracoes locais" antes de atualizar; revise diff antes de reaplicar (não git reset --hard, não stash pop às cegas). Conferir git stash list. Script exige Zone, Progression, Loot, RoomCode, CombatFreedom, InventoryLayout, Feedback, HitResolution, VisualTiming, VisualTransitions; logs Saved/Validation/<data>/. SDK Win64 válido é relevante; SDKs de outras plataformas não são necessários. Enviar primeiro erro e log. Aviso include order UE5.6 não bloqueou compilação anterior.
+Se configurações locais impedirem pull, preserve com git stash push -m "Backup configuracoes locais" antes de atualizar; revise diff antes de reaplicar (não git reset --hard, não stash pop às cegas). Conferir git stash list. Script exige Zone, Progression, Loot, RoomCode, CombatFreedom, InventoryLayout, Feedback, HitResolution, VisualTiming, VisualTransitions, InventoryIdentity; logs Saved/Validation/<data>/. SDK Win64 válido é relevante; SDKs de outras plataformas não são necessários. Enviar primeiro erro e log. Aviso include order UE5.6 não bloqueou compilação anterior.
 Abrir Invoke-Item .\ShadowReborn.uproject, salvar/configurar mapa Basic local com piso/PlayerStart e ShadowGameMode (mapa .umap não está no Git); jogar Standalone. Backend em terminal separado: python backend/server.py; teste: python -m unittest discover -s backend -p "test_*.py" -v. Health Invoke-RestMethod http://127.0.0.1:8765/health. Não usar senhas reais.
 
 ## Validação prioritária
@@ -33,7 +33,7 @@ Abrir Invoke-Item .\ShadowReborn.uproject, salvar/configurar mapa Basic local co
 - [ ] Verificar pacote Windows (ainda não produzido).
 
 ## Próxima etapa — ponto de retomada
-v0.3.9 (CI em 219859c7f303b06acb86250bd70e5fc52561aadc), após otimização PvE/dedicado em f3738f65c7c5ee9522a3ef291e10d81cae3142c9. Validar com scripts/Validate-Windows.ps1 -IncludePython (dez testes UE, cinco backend e onze de conteúdo). Sem Unreal/Blender executados nesta sessão. O usuário solicitou etapas sequenciais; não adicionar novas dependências ou mecânicas antes dos gates de validação. Primeiro build e regressão, depois arte original/licenciada e importação, UI/VFX/áudio, rede e segurança, benchmark e pacote Windows. Não expor backend. Último checkpoint [sessão 2026-12-09-07](sessions/2026-12-09-07.md). Plano [RELEASE_GATES.md](RELEASE_GATES.md). Guia [PROJECT_GUIDE.md](PROJECT_GUIDE.md), bugs [BUGS_AND_SOLUTIONS.md](BUGS_AND_SOLUTIONS.md).
+v0.3.10: identidade de aquisição do inventário, rejeição de solicitações atrasadas e validação de equipamento. CI Python do commit anterior 0e1d5369b573c365b7176fe066174c4fa252a91d confirmado: cinco testes backend, onze conteúdo, sintaxe e manifesto aprovados (run 48431568180, job 148759262015). Validar nova compilação com scripts/Validate-Windows.ps1 -IncludePython: onze testes UE e dezesseis Python. Sem UE executada. Testar LAN com latência, mochila, descarte e recoleta. Arte continua bloqueada por mesh/rig; seguir RELEASE_GATES. Último checkpoint [sessão 2026-12-09-08](sessions/2026-12-09-08.md).
 
 ## Integração Unreal MCP
 Guia original e setup local adicionados. ModelContextProtocol e AllToolsets opcionais, somente Editor. Conexão, disponibilidade dos plugins e testes visuais MCP pendentes no PC; nenhuma alteração de gameplay. Ver [setup](UNREAL_MCP_SETUP.md).
@@ -61,3 +61,6 @@ Validação de manifestos mais robusta, campos opcionais de animação, proteç�
 
 ## CI Python
 Workflow .github/workflows/python-quality.yml publicado: sintaxe, backend, conteúdo e manifesto de exemplo. Consulta de runs retornou zero; nenhuma execução aprovada até este checkpoint. Se não iniciar automaticamente, abrir Actions > Python quality checks > Run workflow no GitHub. Não cobre UE, Blender ou FPS.
+
+## v0.3.10
+Cada aquisição recebe FGuid gerado no servidor, replicado dentro do item no inventário. RPC exige índice e token atual; drop/recoleta gera novo token, sem reroll de atributos. Validação de tipo, raridade e atributos finitos/não negativos; drop inválido é rejeitado e ator incompleto destruído. Teste InventoryIdentity adicionado; não executado. CI Python da v0.3.9 comprovado, nova versão C++ não compilada.
