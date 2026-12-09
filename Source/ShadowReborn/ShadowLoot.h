@@ -20,6 +20,8 @@ public:
     virtual void BeginPlay() override;
     void InitializeLoot(EShadowLootKind NewKind, int32 NewTier);
     static void SpawnRandomDrop(UWorld* World, const FVector& Position);
+    static void SpawnMonsterDrop(UWorld* World, const FVector& Position, int32 MonsterRank);
+    static int32 RollMonsterTier(int32 MonsterRank, float Roll);
     static int32 RollTier(float Roll);
     static float WeaponBonus(int32 Tier);
     static float ArmorReduction(int32 Tier);
