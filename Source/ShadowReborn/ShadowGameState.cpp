@@ -36,6 +36,7 @@ void AShadowGameState::RefreshFromAuthority()
         Mode->HasMatchStarted()?EShadowMatchPhase::Active:EShadowMatchPhase::Waiting;
     Next.bBattleRoyale=Mode->IsBattleRoyale();
     Next.bNetworkLobby=Mode->IsNetworkLobby();
+    Next.bRoomProtected=Mode->IsRoomProtected();
     Next.StartingCompetitors=Mode->GetStartingCount();
     Next.NetworkFillTarget=Mode->GetNetworkFillTarget();
     Next.StartingBots=Mode->GetStartingBotCount();
@@ -44,7 +45,7 @@ void AShadowGameState::RefreshFromAuthority()
     Next.CommonChests=Mode->GetChestCount(1);
     Next.RareChests=Mode->GetChestCount(3);
     Next.LegendaryChests=Mode->GetChestCount(5);
-    if (const AShadowArena* Arena=Mode->GetActiveArena())
+    if (const AShadowArena* Arena=Mode->HasMatchStarted()?Mode->GetActiveArena():nullptr)
     {
         Next.bArenaReady=true;
         Next.MatchSeconds=Arena->GetMatchSeconds();
