@@ -1,4 +1,5 @@
 #include "ShadowGameMode.h"
+#include "ShadowGameState.h"
 #include "ShadowHero.h"
 #include "ShadowHUD.h"
 #include "ShadowArena.h"
@@ -17,6 +18,7 @@ AShadowGameMode::AShadowGameMode()
 {
     DefaultPawnClass = AShadowHero::StaticClass();
     HUDClass = AShadowHUD::StaticClass();
+    GameStateClass = AShadowGameState::StaticClass();
 }
 
 void AShadowGameMode::StartPlay()
@@ -122,6 +124,7 @@ void AShadowGameMode::StartArena()
     SpawnLegendaryChest();
     SpawnOrdinaryChests();
     SpawnCompetitors(Hero);
+    if (AShadowGameState* State=GetGameState<AShadowGameState>()) State->RefreshFromAuthority();
 }
 
 float AShadowGameMode::GetOutgoingDamageMultiplier(const FVector& Position) const
@@ -294,6 +297,7 @@ void AShadowGameMode::NotifyElimination()
         if (Hero->Health>0.f) Winner=Hero;
         Hero->StopForMatchEnd();
     }
+    if (AShadowGameState* State=GetGameState<AShadowGameState>()) { State->RefreshFromAuthority(); State->ForceNetUpdate(); }
 }
 
 void AShadowGameMode::MenuConfirm()
