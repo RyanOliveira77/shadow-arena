@@ -1,4 +1,5 @@
 #include "ShadowLoot.h"
+#include "Net/UnrealNetwork.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
@@ -8,6 +9,9 @@
 AShadowLoot::AShadowLoot()
 {
     PrimaryActorTick.bCanEverTick=false;
+    bReplicates=true;
+    SetReplicateMovement(true);
+    NetCullDistanceSquared=FMath::Square(10000.f);
     Mesh=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LootMesh"));
     SetRootComponent(Mesh);
     Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -24,8 +28,12 @@ AShadowLoot::AShadowLoot()
 void AShadowLoot::BeginPlay()
 {
     Super::BeginPlay();
-    if (!bInitialized) InitializeLoot(Kind,Tier);
-    SetLifeSpan(90.f);
+    if (HasAuthority())
+    {
+        if (!bInitialized) InitializeLoot(Kind,Tier);
+        SetLifeSpan(90.f);
+    }
+    else OnRepLoot();
 }
 
 int32 AShadowLoot::RollTier(float Roll)
@@ -59,9 +67,16 @@ FLinearColor AShadowLoot::TierColor(int32 Value)
 
 void AShadowLoot::InitializeLoot(EShadowLootKind NewKind,int32 NewTier)
 {
+    if (!HasAuthority()) return;
     Kind=NewKind;
     Tier=Kind==EShadowLootKind::Potion ? 1 : FMath::Clamp(NewTier,1,5);
     bInitialized=true;
+    OnRepLoot();
+    ForceNetUpdate();
+}
+
+void AShadowLoot::OnRepLoot()
+{
     const FVector Size=Kind==EShadowLootKind::Weapon ? FVector(.8,.08,.08) :
         Kind==EShadowLootKind::Armor ? FVector(.32,.42,.12) : FVector(.16,.16,.32);
     Mesh->SetRelativeScale3D(Size);
@@ -106,4 +121,11 @@ void AShadowLoot::SpawnMonsterDrop(UWorld* World,const FVector& Position,int32 M
         if (AShadowLoot* Item=World->SpawnActor<AShadowLoot>(AShadowLoot::StaticClass(),Position+Offset,FRotator::ZeroRotator,Params))
             Item->InitializeLoot(Type,RollMonsterTier(MonsterRank,FMath::FRand()));
     }
+}
+
+void AShadowLoot::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(AShadowLoot,Kind);
+    DOREPLIFETIME(AShadowLoot,Tier);
 }
