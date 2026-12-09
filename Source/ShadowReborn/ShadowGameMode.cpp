@@ -58,7 +58,7 @@ void AShadowGameMode::StartArena()
         FActorSpawnParameters Params;
         Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
         // Separar a arena do piso e dos objetos do nivel de teste existente.
-        const FVector Origin=Hero->GetActorLocation()+FVector(20000,0,-100);
+        const FVector Origin=Hero->GetActorLocation()+FVector(AShadowArena::HalfMapSize+36000.f,0,-100);
         Arena=GetWorld()->SpawnActor<AShadowArena>(AShadowArena::StaticClass(),Origin,FRotator::ZeroRotator,Params);
     }
     if (!Arena) { SpawnTrainingTarget(); return; }
@@ -71,8 +71,14 @@ void AShadowGameMode::StartArena()
         Controller->SetControlRotation(FRotator(-8,Arena->GetActorRotation().Yaw,0));
 
     // Atores de treino colocados manualmente ficam intactos; evitar duplicatas proximas.
-    for (const FVector& Position : Arena->GetEnemySpawns())
+    for (const FVector& Candidate : Arena->GetEnemySpawns())
     {
+        FHitResult Floor;
+        FCollisionQueryParams Query;
+        Query.AddIgnoredActor(Hero);
+        if (!GetWorld()->LineTraceSingleByChannel(Floor,Candidate+FVector(0,0,120),Candidate-FVector(0,0,180),ECC_Visibility,Query)) continue;
+        if (Floor.ImpactNormal.Z<.85f || FMath::Abs(Floor.ImpactPoint.Z-Candidate.Z+98.f)>15.f) continue;
+        const FVector Position=Floor.ImpactPoint+FVector(0,0,98);
         bool bOccupied=false;
         for (TActorIterator<AShadowTrainingTarget> It(GetWorld());It;++It)
             if (FVector::DistSquared(It->GetActorLocation(),Position)<FMath::Square(240.f)) { bOccupied=true; break; }
@@ -95,11 +101,14 @@ void AShadowGameMode::SpawnLegendaryChest()
 
     // Candidate sites in open corridors, away from the initial player spawn.
     TArray<FVector> Sites={
-        FVector(3900,0,0), FVector(3000,400,0),
-        FVector(-3900,0,0), FVector(-2500,0,0),
-        FVector(0,4000,0), FVector(0,2300,0),
-        FVector(-780,-3300,0), FVector(780,-3300,0),
-        FVector(0,-1700,0), FVector(1800,0,0)
+        FVector(17400,0,0), FVector(16500,400,0),
+        FVector(-19500,0,0), FVector(-12000,0,0),
+        FVector(0,20000,0), FVector(0,11500,0),
+        FVector(-780,-16800,0), FVector(780,-16800,0),
+        FVector(0,-15200,0), FVector(11500,0,0),
+        FVector(6500,6500,0), FVector(-6500,-6500,0),
+        FVector(19000,6500,0), FVector(-19000,6500,0),
+        FVector(12000,-12000,0), FVector(-12000,-12000,0)
     };
     for (int32 I=Sites.Num()-1;I>0;--I) Sites.Swap(I,FMath::RandRange(0,I));
 
