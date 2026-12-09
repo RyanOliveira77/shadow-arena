@@ -92,3 +92,8 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [ ] Compilar e testar duas instancias, tres rodadas e rejeicao de codigo errado.
 - [ ] Interface de sala mais completa, descoberta LAN e tratamento de erros de conexao.
 - [ ] Matchmaking e ranking apos infraestrutura de autenticacao e servidores.
+
+## v0.1.9
+- [x] Navegador LAN experimental, descoberta UDP IPv4, criacao e entrada com codigo pelo HUD.
+- [ ] Compilar e testar fluxo completo de duas instancias, descoberta, senha, combate, bots e revanche.
+- [ ] Corrigir falhas de compilacao/execucao antes de matchmaking; adicionar tratamento persistente de erros e, depois, infraestrutura de contas/servidor.
