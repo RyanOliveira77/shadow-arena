@@ -105,3 +105,10 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [ ] Executar compilacao e testes na UE 5.8 instalada no Windows; corrigir erros reais.
 - [ ] Testar offline e duas instancias LAN, incluindo descoberta, acesso e tres rodadas.
 - [ ] Avancar para infraestrutura online somente apos validacao integrada.
+
+## v0.2.1
+- [x] Target Server e ciclo de partidas sem anfitriao humano (codigo).
+- [x] Configuracao de minimo de humanos, bots e tempo de retorno.
+- [ ] Compilar v0.2.1, validar PIE dedicado e regressao offline/LAN.
+- [ ] Build com engine adequada, cook de mapa e teste do executavel dedicado.
+- [ ] Contas, autenticacao e matchmaking apos validacao; nao expor servidor publicamente.
