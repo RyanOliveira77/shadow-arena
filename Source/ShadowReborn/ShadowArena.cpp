@@ -17,7 +17,8 @@
 
 AShadowArena::AShadowArena()
 {
-    PrimaryActorTick.bCanEverTick = false;
+    PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.TickInterval = .25f;
     ArenaRoot = CreateDefaultSubobject<USceneComponent>(TEXT("ArenaRoot"));
     SetRootComponent(ArenaRoot);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -47,6 +48,8 @@ AShadowArena::AShadowArena()
     Path=MakeBatch(TEXT("Path"),BoxMesh,false);
     Rock=MakeBatch(TEXT("Rock"),SphereMesh,true);
     Ember=MakeBatch(TEXT("Ember"),SphereMesh,false);
+    ZoneRing=MakeBatch(TEXT("ZoneRing"),BoxMesh,false);
+    ZoneRing->SetCastShadow(false);
 }
 
 void AShadowArena::BeginPlay()
@@ -72,6 +75,7 @@ void AShadowArena::BuildArena()
 {
     if (bBuilt) return;
     bBuilt=true;
+    MatchStartTime=GetWorld()->GetTimeSeconds();
     ColorMesh(Ground,FLinearColor(.16f,.22f,.12f));
     ColorMesh(Stone,FLinearColor(.27f,.29f,.31f));
     ColorMesh(Wood,FLinearColor(.16f,.09f,.055f));
@@ -90,6 +94,8 @@ void AShadowArena::BuildArena()
     BuildVillage();
     BuildForest();
     BuildLighting();
+    ColorMesh(ZoneRing,FLinearColor(.08f,.12f,.20f));
+    UpdateZoneRing();
 }
 
 void AShadowArena::BuildBoundary()
@@ -254,4 +260,56 @@ FString AShadowArena::GetDistrict(const FVector& WorldPosition) const
     if (P.X>2000) return TEXT("Fortaleza em Ruinas");
     if (P.X<-2000) return TEXT("Campos do Exilio");
     return TEXT("Patio das Cinzas");
+}
+
+float AShadowArena::RadiusAtTime(float Seconds)
+{
+    return FMath::Lerp(StartRadius,EndRadius,FMath::Clamp(Seconds/ClosingSeconds,0.f,1.f));
+}
+
+float AShadowArena::OutsideDamageAtTime(float Seconds)
+{
+    return FMath::Lerp(1.f,MinOutsideDamage,FMath::Clamp(Seconds/ClosingSeconds,0.f,1.f));
+}
+
+float AShadowArena::GetMatchSeconds() const
+{
+    return bBuilt && GetWorld() ? FMath::Max(0.f,GetWorld()->GetTimeSeconds()-MatchStartTime) : 0.f;
+}
+
+float AShadowArena::GetSafeRadius() const { return RadiusAtTime(GetMatchSeconds()); }
+
+bool AShadowArena::IsOutsideSafeZone(const FVector& Position) const
+{
+    if (!bBuilt) return false;
+    const FVector Local=GetActorTransform().InverseTransformPosition(Position);
+    return Local.SizeSquared2D()>FMath::Square(GetSafeRadius());
+}
+
+float AShadowArena::GetOutgoingDamageMultiplier(const FVector& Position) const
+{
+    return IsOutsideSafeZone(Position) ? OutsideDamageAtTime(GetMatchSeconds()) : 1.f;
+}
+
+void AShadowArena::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    if (bBuilt) UpdateZoneRing();
+}
+
+void AShadowArena::UpdateZoneRing()
+{
+    if (!ZoneRing || !ZoneRing->GetStaticMesh()) return;
+    constexpr int32 Segments=96;
+    const float R=GetSafeRadius();
+    for (int32 I=0;I<Segments;++I)
+    {
+        const float A=2.f*PI*I/Segments, B=2.f*PI*(I+1)/Segments;
+        const FVector P(R*FMath::Cos(A),R*FMath::Sin(A),30.f);
+        const FVector Q(R*FMath::Cos(B),R*FMath::Sin(B),30.f);
+        const FVector Center=(P+Q)*.5f;
+        const FTransform T((Q-P).Rotation(),Center,FVector((Q-P).Size()/100.f+.04f,.24f,.60f));
+        if (ZoneRing->GetInstanceCount()<=I) ZoneRing->AddInstance(T);
+        else ZoneRing->UpdateInstanceTransform(I,T,false,I==Segments-1,true);
+    }
 }
