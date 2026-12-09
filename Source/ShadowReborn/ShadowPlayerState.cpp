@@ -24,3 +24,10 @@ void AShadowPlayerState::ToggleReady()
     bReady=!bReady;
     ForceNetUpdate();
 }
+
+void AShadowPlayerState::ResetLobbyReady()
+{
+    if (!HasAuthority()) return;
+    bReady=false;
+    ForceNetUpdate();
+}
