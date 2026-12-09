@@ -23,6 +23,10 @@ public:
     virtual void PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,FString& ErrorMessage) override;
     bool IsNetworkLobby() const;
     void TryStartNetworkMatch();
+    void ChangeNetworkFill(int32 Direction);
+    int32 GetNetworkFillTarget() const { return NetworkFillTarget; }
+    int32 GetStartingBotCount() const;
+    int32 GetAliveBotCount() const;
     virtual void Logout(AController* Exiting) override;
     static constexpr int32 NetworkLobbyCapacity=8;
     void BeginSelectedMatch();
@@ -62,6 +66,9 @@ private:
     bool bBattleRoyaleActive=false;
     bool bMatchFinished=false;
     void SpawnCompetitors(AShadowHero* Player);
+    void FillWithBots(int32 TargetTotal);
+    bool IsAliveCompetitor(const AShadowHero* Hero) const;
+    int32 NetworkFillTarget=10;
     UPROPERTY()
     TObjectPtr<AShadowArena> ActiveArena;
     UPROPERTY()
