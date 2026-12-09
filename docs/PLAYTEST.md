@@ -1,4 +1,4 @@
-# Playtest — 0.0.6
+# Playtest — 0.0.6.1
 
 ## Requisitos
 - Unreal Engine 5.8 (versao instalada pelo desenvolvedor).
@@ -88,3 +88,11 @@ Formas geometricas articuladas, poses procedurais e HUD simples. IA de perseguic
 - [ ] Coletar ate tres pocoes. Tecla 1 cura 35 HP, limitada a 100, com recarga de 8 s; nao consumir em vida cheia, morto ou em acao bloqueada.
 - [ ] Confirmar HUD, cor de raridade, recarga e aviso de coleta.
 - [ ] Reinicio de treino por T remove equipamentos e pocoes; nova partida comeca sem bonus.
+
+## Testes do bau lendario
+- [ ] Em partida nova, confirmar um bau em um ponto livre e sem marcador de localizacao.
+- [ ] Abrir com G a ate 2,5 m; conferir um unico item de tier 5, espada ou armadura, nunca pocao.
+- [ ] Repetir G e confirmar que nao gera outra recompensa; coletar o item pelo sistema normal.
+- [ ] Tentar abrir de longe, atraves de parede, morto ou durante ataque; nao deve abrir.
+- [ ] Conferir tampa aberta, luz apagada e HUD; reiniciar personagem com T nao recria o bau.
+- [ ] Iniciar nova partida e confirmar novo sorteio, podendo repetir o local anterior por acaso.
