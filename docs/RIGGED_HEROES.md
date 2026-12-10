@@ -22,3 +22,11 @@ O helper tenta criar DA_HeroVisuals_RiggedReview em pasta isolada, sem sobrescre
 4. O duelista é a segunda montagem do mesmo cavaleiro; GLB rigged disponível, mas o catálogo tem um perfil por classe. Seleção de loadout em runtime não implementada. A montagem padrão é guardião. Não modificar classes nem habilidades.
 
 Branch experimental, main intacta. Nenhum .uasset foi criado. Unreal e Blender não disponíveis neste ambiente; testes locais pendentes.
+
+
+## Importação automatizada experimental
+Com a branch atualizada, UE 5.8 compilado e fechado, Blender 4.2 instalado e ZIP local:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Install-RiggedHeroes.ps1 -Package "$env:USERPROFILE\Downloads\ShadowReborn_Herois_Rigged.zip" -Knight Guardiao
+```
+Usar -Knight Duelista para equipar a variante alternativa na instalação (não é troca durante a partida). Se necessário indicar -Blender e -UnrealEditor com caminhos completos. O instalador executa staging e commandlet Python do Unreal com FBX legado; importa cinco meshes e 65 clipes, usando o Skeleton da classe e verificando ausência de root motion. Salva catálogo de revisão, registra comprovante em Saved/ContentPipeline/rigged_import_result.json e log RiggedImport.log. Não sobrescreve assets e não ativa catálogo automaticamente. Falha parcial exige revisão dos diretórios antes de tentar novamente; não apaga conteúdo. Não executado no Windows/Blender/UE neste ambiente. O PythonScriptPlugin é recurso do Editor, não serviço externo pago. Depois do teste visual, salvar/revisar o catálogo e configurar VisualCatalog em DefaultGame.ini para /Game/ShadowReborn/Characters/DA_HeroVisuals_RiggedReview.DA_HeroVisuals_RiggedReview, conforme HERO_VISUALS.md.
