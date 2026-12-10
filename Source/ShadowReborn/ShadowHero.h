@@ -10,11 +10,13 @@
 class USpringArmComponent;
 class UCameraComponent;
 class UStaticMeshComponent;
+class UStaticMesh;
 class UInputComponent;
 class USceneComponent;
 class UDamageType;
 class AShadowLoot;
 class AShadowLegendaryChest;
+class AShadowTrainingTarget;
 
 UCLASS(Config=Game)
 class SHADOWREBORN_API AShadowHero : public ACharacter
@@ -37,6 +39,12 @@ public:
     bool bClassSelected=false;
     const FShadowClassData& ClassData() const { return GetShadowClassData(HeroClass); }
     void ApplyControl(float Stun,float Slow);
+    void ApplyKnightSlow(float Now);
+    int32 GetKnightQStep() const;
+    float GetKnightShield() const;
+    float GetKnightCharge() const { return KnightCharge; }
+    bool IsKnightLungeReady() const;
+
     bool IsStunned() const;
     UFUNCTION(BlueprintPure, Category="Combat")
     float GetSkillCooldown(int32 Index) const;
@@ -197,6 +205,12 @@ private:
     int32 LastLobbyAppearance=INDEX_NONE;
     bool bClassPreview=false;
     void UpdateClassPreview();
+    bool ShowMenuKnight();
+    UPROPERTY(Config, EditDefaultsOnly, Category="Visual")
+    TSoftObjectPtr<UStaticMesh> MenuKnightMesh;
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMeshComponent> MenuKnight=nullptr;
+    bool bMenuKnightLoadAttempted=false;
     void CreateMenuStage();
     void ClearMenuStage();
     UPROPERTY(Transient)
@@ -211,7 +225,7 @@ private:
     float AttackTravel=0.f;
     FVector AttackDirection=FVector::ZeroVector;
     void UpdateCombatTravel(float Now);
-    bool MoveCombatStep(const FVector& Direction,float Distance);
+    bool MoveCombatStep(const FVector& Direction,float Distance,FHitResult* Hit=nullptr);
     void RequestLobbyClass(int32 Index);
     void MenuConfirm();
     void MenuBack();
@@ -274,6 +288,46 @@ private:
     float DodgeEnds = 0.f;
     UPROPERTY(Replicated)
     float NextSkill[4] = {0.f,0.f,0.f,0.f};
+    UPROPERTY(Replicated)
+    int32 KnightQStep=0;
+    UPROPERTY(Replicated)
+    float KnightQReadyAt=0.f;
+    UPROPERTY(Replicated)
+    float KnightQDeadline=0.f;
+    UPROPERTY(Replicated)
+    float KnightSlowedUntil=0.f;
+    UPROPERTY(Replicated)
+    float KnightDashShield=0.f;
+    UPROPERTY(Replicated)
+    float KnightShoutShield=0.f;
+    UPROPERTY(Replicated)
+    float KnightShoutShieldUntil=0.f;
+    UPROPERTY(Replicated)
+    float KnightLungeUntil=0.f;
+    UPROPERTY(Replicated)
+    float KnightCharge=0.f;
+    UPROPERTY(Replicated)
+    float KnightShoutImpactAt=-1.f;
+    void DrawKnightTelegraph();
+
+    float KnightLungeNext=0.f;
+    float KnightLastCombat=0.f;
+    float KnightChargeUpdatedAt=0.f;
+    float KnightWeakenedUntil=0.f;
+    float KnightTauntedUntil=0.f;
+    float KnightBasicLunge=0.f;
+    TWeakObjectPtr<AActor> KnightLungeTarget;
+    TWeakObjectPtr<AShadowHero> KnightTauntSource;
+    void UseKnightSkill(int32 Index,float Now);
+    void TickKnight(float Now);
+    void ResetKnight();
+    void ResolveKnightShout(float Now);
+    void ApplyKnightShout(AShadowHero* Source,float Now);
+    void PrepareKnightLunge();
+    void TrackKnightCombat(float Now,float HealthDamage=0.f,float Absorbed=0.f);
+    float TakeKnightDamage(float Damage,AActor* Source,float Now);
+    bool IsKnight() const { return HeroClass==EShadowHeroClass::Knight; }
+
     float PendingDamage = 0.f;
     float PendingReach = 0.f;
     float PendingRadius = 0.f;
@@ -300,7 +354,7 @@ private:
     void SkillR();
     void UseSkill(int32 Index);
     void BeginAttack(float Damage, float Reach, float Radius, float Windup, float Duration);
-    void ResolveHit();
+    void ResolveHit(AActor* ForcedTarget=nullptr);
     UFUNCTION(Server,Reliable)
     void ServerCombatAction(uint8 Action,FRotator Aim,FVector DodgeIntent);
     bool ForwardCombatAction(uint8 Action);

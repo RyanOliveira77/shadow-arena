@@ -89,3 +89,8 @@ Descoberta usa broadcast UDP IPv4 e loopback na porta 7778. Resposta ecoa nonce 
 - Criar sala via P; confirmar mascara e validacao do codigo, entrada correta e rejeicao do incorreto; confirmar que busca nao exibe o codigo.
 - Conferir ocupacao e meta, ausencia de duplicatas na lista, R apos encerrar sala, ausencia de salas cheias/em partida, reaparecimento apos revanche. Testar fallback por IP.
 - Usar Standalone para teste de descoberta; PIE pode alterar portas, rotas e captura do teclado. Uma sala anunciada por maquina/porta de descoberta. Nenhuma compilacao ou teste de rede foi executado neste ambiente.
+
+
+## v0.3.16 — confirmação de partida
+
+Todos prontos abrem uma janela de 15 segundos. Cada pessoa aceita por clique ou Enter, ou recusa por clique ou Esc. O servidor exige unanimidade entre os humanos presentes na abertura. A recusa, o prazo esgotado e a mudança de jogadores cancelam a tentativa e desmarcam todos. Repita o processo na revanche. Veja o roteiro em [PLAYTEST.md](PLAYTEST.md).

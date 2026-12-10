@@ -7,17 +7,19 @@
 #include "ShadowGameInstance.generated.h"
 
 class UNetDriver;
+class UTexture2D;
 
 enum class EShadowAuthAction : uint8 { Register, Login, Profile, Logout };
 
 // Stores only generic status, never URL, password or server-supplied error text.
-UCLASS()
+UCLASS(Config=Game)
 class SHADOWREBORN_API UShadowGameInstance : public UGameInstance
 {
     GENERATED_BODY()
 public:
     virtual void Init() override;
     virtual void Shutdown() override;
+    UTexture2D* GetMainMenuArt() const { return LoadedMainMenuArt?LoadedMainMenuArt.Get():LoadedFrontEndArt.Get(); }
     const FString& GetConnectionNotice() const { return ConnectionNotice; }
     void ClearConnectionNotice() { ConnectionNotice.Reset(); }
     const UShadowLocalProfile* GetLocalProfile() const { return LocalProfile.Get(); }
@@ -36,6 +38,16 @@ public:
     void RefreshAccount();
     void LogoutAccount();
 private:
+    UPROPERTY(Config)
+    TSoftObjectPtr<UTexture2D> FrontEndArt;
+    UPROPERTY(Config)
+    TSoftObjectPtr<UTexture2D> MainMenuArt;
+    UPROPERTY(Transient)
+    TObjectPtr<UTexture2D> LoadedMainMenuArt;
+    UPROPERTY(Transient)
+    TObjectPtr<UTexture2D> LoadedFrontEndArt;
+    FDelegateHandle PreLoadMapHandle;
+    void BeginMapLoading(const FString& MapName);
     UPROPERTY()
     TObjectPtr<UShadowLocalProfile> LocalProfile;
     bool bProfileSaved=false;

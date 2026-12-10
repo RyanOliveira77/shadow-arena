@@ -26,8 +26,9 @@ Status: confirmado resolvido = evidência de teste; mitigado/pendente = alteraç
 | SR-020 | Bot repete consultas de chão/obstáculo por frame | Mitigado no código; benchmark pendente |
 | SR-021 | Recuo à distância perde prioridade para ataque/aproximação | Mitigado no código; gameplay pendente |
 
-| SR-022 | Limpeza por posição e loot de desconexão | Mitigado; LAN pendente |
+| SR-022 | Limpeza por posição e loot de desconexão | Ordem de destruição corrigida no código; LAN pendente |
 | SR-023 | Menu principal sem apresentação 3D e idle procedural | Mitigado; visual pendente |
+| SR-024 | Saída de convidado não pronto não libera o início no listen server | Corrigido no código; LAN pendente |
 
 ## Registro inicial — 09/12/2026
 ### SR-001 — UE 5.8
@@ -95,3 +96,49 @@ Limpeza antiga por coordenadas podia ignorar recursos deslocados ou apagar loot 
 
 ### SR-023 — menu 3D
 Menu principal ocultava a cena; preview lobby não atualizava rig procedural. v0.3.13 mostra cenário, pose idle e câmera animada; limpar palco e restaurar câmera ao sair. Verificar cobertura do HUD, composição 720p/1080p, transições, conta e classes. Risco de obstrução de câmera por cenário do mapa local; assets finais ausentes. Teste MenuPresentation só cobre parâmetros, não renderização. CI v0.3.12 aprovado (48437376660).
+
+### SR-022 — ordem de destruição do peão
+A revisão da v0.3.13 encontrou o drop em `Logout`, quando o controller pode já ter destruído o peão. A v0.3.14 chama a eliminação no servidor antes de `Super::PawnLeavingGame()` e mantém o fallback em `Logout`. A primeira eliminação zera a vida, impedindo um segundo drop. Validação no Unreal pendente. Reproduzir com um cliente LAN vivo carregando itens e verificar drop único, ausência de crédito de kill e limpeza na revanche.
+
+### SR-024 — lobby após saída de convidado
+No listen server, a checagem de início dependia de um comando de prontidão. Se o único convidado não pronto saísse, os jogadores restantes podiam ficar todos prontos sem iniciar a rodada. A v0.3.15 agenda `TryStartNetworkMatch` no tick seguinte ao logout para que o controller removido não entre na checagem. As regras existentes de mínimo de jogadores, prontidão, peões válidos e bloqueio de partida ativa continuam sendo aplicadas. Confirmar com três instâncias conforme PLAYTEST.md.
+
+
+### v0.3.16 — respostas da confirmação
+Cada tentativa usa um identificador próprio. O servidor verifica tentativa, prazo, presença e duplicidade antes de contar o aceite. O roster é verificado novamente antes do spawn. Regras cobertas pelo teste MatchConfirmation escrito nesta versão. Fluxo de rede e interface pendentes no Unreal.
+
+
+### v0.3.17 — foco e alvos do menu
+O HUD e o controller usam os mesmos retângulos para os cliques de início e seleção de classe. O controller controla o cursor em um único lugar para menu offline, confirmação LAN e inventário. Validação de DPI, foco e transição no Unreal pendente.
+
+### Heróis modulares — geometria e pivôs
+Validados em Blender 4.3.2 a reimportação dos 15 FBX, a presença de 18 ossos e os pesos normalizados em cada corpo. Os pivôs dos acessórios permanecem aproximados. As cenas editáveis restauram a posição original dos acessórios após exportar. Testar deformação em movimento e importação no Unreal antes de ativar o catálogo.
+
+### Heróis modulares — locomoção
+O GLB fonte não traz animações. Staging v2 reutiliza os ciclos procedurais de locomoção para os cinco esqueletos. Reimportação confirmou hierarquia, duração, movimento, fechamento de ciclo e ausência de translação da raiz. A deformação durante movimento e a aparência no Unreal permanecem pendentes.
+
+### Heróis modulares — referência FBX
+A reimportação de um clipe com a primeira pose animada ativa modificava os transforms de referência. O staging v3 usa um frame neutro anterior à faixa exportada. Verificados os 65 clipes contra a hierarquia e os transforms do corpo em Blender 4.3.2. Teste Unreal pendente.
+
+
+### HUD — buscas de atores e círculo do minimapa
+O HUD varria a lista de monstros duas vezes por frame durante o combate e recalculava seno e cosseno em cada segmento do minimapa. A v0.3.18 faz as buscas de baús e monstros em intervalos de 250 ms e reutiliza os pontos unitários do círculo. A HUD consulta vida, posição e abertura em tempo real; novos atores podem levar até 250 ms para aparecer no HUD. Os comandos de coleta, combate e os dados de zona continuam usando suas verificações de antes. Revisão estática concluída, medição de frame time pendente.
+
+
+### Menu v0.3.19 — vitrine do Guardião
+O modelo provisório pode ser substituído por um mesh separado e sem colisão apenas na tela inicial. O catálogo esquelético das classes continua sendo usado na seleção e em partida. Conferir fallback sem FBX, foco, atalhos, iluminação, orientação e limpeza do modelo ao avançar. Build e execução no Unreal pendentes.
+
+### Heróis modulares — vínculo entre clipes e corpos
+O importador de playtest verifica o conjunto de clipes antes de importar e associa cada sequência ao Skeleton do corpo correspondente. Gera perfis separados para Guardião e Duelista, com offsets iniciais pelos ossos das mãos. O plano validou os 80 assets do pacote. Importação, encaixes, materiais e funcionamento no runtime ainda exigem Unreal.
+
+
+### Seleção de classe v0.3.20
+A faixa horizontal usa os mesmos retângulos no HUD e no handler de clique. O teste OfflineMenuLayout confere separação do último cartão e do botão Iniciar. Revisão de foco, escala de texto e enquadramento no Unreal está pendente.
+
+
+### Menu v0.3.21
+A arte de menu e carregamento usa referências independentes. O menu usa a imagem exterior como fallback e o palco 3D quando nenhuma textura foi importada. A legibilidade do painel de habilidades e a troca de mapa precisam ser conferidas no Unreal.
+
+
+### Guardião — interrupção e reinício
+A recarga do Q acompanha o estado do combo. A Investida resolve colisão no servidor e limpa seu escudo ao parar. Carga, escudos, lentidão e provocação pertencem à rodada. Build e playtest ainda pendentes. Conferir colisão contra monstros de treino, interrupção e alvo atrás de parede.

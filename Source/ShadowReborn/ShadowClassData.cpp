@@ -3,12 +3,12 @@
 const FShadowClassData& GetShadowClassData(EShadowHeroClass HeroClass)
 {
     static const FShadowClassData Classes[]={
-        {TEXT("Cavaleiro"),TEXT("Bastiao: 15% de reducao de dano"),150,420,620,.20f,.85f,
+        {TEXT("Cavaleiro"),TEXT("Marcha de Ferro: reduz dano frontal ao avancar"),150,420,620,.20f,1.f,
             {20,25,32},155,65,.56f,.18f,false,{
-            {TEXT("Corte guardiao"),38,180,100,5,.25f,.65f},
-            {TEXT("Investida"),42,245,60,7,.25f,.72f,.65f},
-            {TEXT("Escudo atordoante"),28,145,65,7,.18f,.55f,1.1f},
-            {TEXT("Baluarte"),65,240,150,15,.45f,1.05f,.8f}}},
+            {TEXT("Ruptura Crescente"),25,180,85,12,.23f,.58f},
+            {TEXT("Investida de Ferro"),15,280,60,15,.45f,.57f,.65f,0.f,true},
+            {TEXT("Grito do Bastiao"),0,380,0,19,.25f,.52f},
+            {TEXT("Aco Represado"),25,250,130,40,.65f,1.02f}}},
         {TEXT("Lutador"),TEXT("Forca: +10% dano de ataques basicos"),120,490,735,.45f,1,
             {25,30,38},150,70,.44f,.14f,false,{
             {TEXT("Punho ascendente"),40,165,70,5,.18f,.55f,.75f},

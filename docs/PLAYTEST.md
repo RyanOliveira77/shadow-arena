@@ -172,3 +172,47 @@ Depois do sucesso, abrir o projeto, testar offline com 9 bots, checar os tres ti
 - Relato: arqueiro com tela verde, lutador com mapa estranho, mago normal, cavaleiro aparentemente normal. Causa ainda nao reproduzida. Camera reseta ao entrar na arena; capsulas de competidores/monstros ignoram somente ECC_Camera; protecao OwnerNoSee para modelo local quando camera retrai. Colisao de combate preservada. Spawn offline valida piso e capsula e registra classe/posicao/raio no log. Piso grande dividido em 16x16 blocos. Fog continua desligada.
 - Esquiva usa deslocamento suave com sweep e verificacao do piso, sem LaunchCharacter; distancia e pose por classe, mesmo cooldown de 2s. Investida E de cavaleiro/assassino e pequenos passos de combo avancam durante a preparacao, bloqueados por obstaculo. Ataques com preparacao, impacto e recuperacao por classe. Braseiros pulsantes e vegetacao mais detalhada. Sem animacoes esqueleto ou texturas externas.
 - Validar Win64, todas as 5 classes em Standalone, camera em parede/arvore, esquema de spawn, ataque basico Q/E/F/R, esquiva direcional, colisao, vida/ataque da zona e LAN. Se persistir tela verde, capturar imagem e log da classe e informar se HUD aparece. Nao compilado nem executado nesta atualizacao.
+
+## Regressão LAN — loot ao desconectar
+
+1. Em uma partida LAN ativa, colete itens no cliente que entrou na sala. Registre o inventário e a posição dele no servidor.
+2. Desconecte esse cliente enquanto estiver vivo. No host, recolha os itens e compare quantidade e atributos. Confira que caiu uma única cópia de cada item e que o host não ganhou uma eliminação.
+3. Repita com dois competidores vivos para verificar a vitória do jogador que ficou. Teste também a saída antes da partida e depois de morrer. Nesses casos, a saída não deve criar loot adicional.
+4. Deixe itens da desconexão no mapa e volte ao lobby após a vitória. Inicie a revanche e confirme que os itens antigos sumiram. Repita em três rodadas.
+
+## Regressão LAN — saída no lobby
+
+1. Abra uma sala LAN com três instâncias Standalone. Marque o host e o primeiro convidado como prontos. Mantenha o segundo convidado sem marcar pronto.
+2. Saia com o segundo convidado. A confirmação deve abrir para os dois restantes sem novo comando de prontidão. A partida começa após os dois aceitarem. Repita no lobby aberto após a revanche.
+3. Em outra sala, deixe um dos dois jogadores restantes sem marcar pronto e repita a saída do terceiro. A partida deve continuar no lobby até todos os restantes estarem prontos.
+4. Com duas instâncias, deixe o host pronto e desconecte o convidado. O host sozinho deve permanecer no lobby.
+
+
+## Confirmação de partida em LAN e dedicado
+
+1. Coloque três jogadores no lobby. Marque todos como prontos. A janela deve aparecer nas três telas, com 15 segundos e contador 0/3. Aceite com o mouse em uma instância e Enter em outra. A arena só deve abrir quando o terceiro aceitar.
+2. Monte outra rodada. Após um aceite, recuse em outro cliente com Esc. Confira retorno ao lobby, aviso de recusa, todos desmarcados e classes preservadas. Repita deixando o tempo expirar e depois desconectando um convidado.
+3. Durante a janela, tente trocar classe, mexer na quantidade de bots e entrar de uma quarta instância. Confira que a composição não muda. Em um teste com latência, envie uma resposta no fim do prazo e abra outra confirmação. A resposta anterior não deve contar para a nova.
+4. Repita no dedicado e após uma revanche. Confira cliques, teclado, contagem sincronizada, restauração do cursor e controle da câmera. Abra uma partida offline e verifique o fluxo anterior.
+
+
+## Mouse no menu offline
+
+Em 720p e 1080p, passe o mouse nas quatro opções iniciais, clique em Jogar offline e selecione cada classe. Confira seleção, prévia, botões Iniciar e Voltar e resposta aos atalhos. Abra Conta, Controles e Multiplayer LAN, volte com Esc e confira o retorno do cursor. Inicie a arena, mova a câmera, abra e feche o inventário e repita no lobby. Confira que a janela de aceite LAN ainda aceita cliques e restaura a câmera.
+
+
+## HUD e minimapa v0.3.18
+
+Quando houver uma sessão de testes no PC, conferir em offline e LAN o anel da zona, o inimigo próximo, baús fechados e posições dos monstros. Conferir spawn, morte, destruição e revanche. A descoberta de novos atores pode atrasar até um intervalo de 250 ms; as posições e o estado dos atores conhecidos devem acompanhar o jogo. Medir frame time do HUD e FPS na mesma cena e resolução antes e depois.
+
+
+## Menu inicial v0.3.19
+
+Conferir em 720p e 1080p ações principais, botões secundários, atalhos e retorno dos submenus. Abrir com e sem o mesh de vitrine. Confirmar que ele aparece apenas no menu inicial e que não fica sobreposto à seleção de classe ou na partida.
+
+
+## Seleção horizontal v0.3.20
+
+Em 720p e 1080p, selecionar os cinco cartões com o mouse e via F1–F5. Conferir texto da faixa e habilidades, modelo central, Iniciar e Voltar. Verificar contraste em hover e cursor/câmera depois de entrar na arena.
+
+Importar T_SR_Observatorio e abrir Standalone. Confirmar arte no menu, fallback sem textura, carregamento visível em troca de mapa demorada e fechamento ao completar.

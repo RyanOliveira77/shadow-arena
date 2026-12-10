@@ -9,11 +9,84 @@
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "Misc/DateTime.h"
+#include "Engine/Texture2D.h"
+#include "MoviePlayer.h"
+#include "Styling/CoreStyle.h"
+#include "Styling/SlateBrush.h"
+#include "UObject/UObjectGlobals.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SScaleBox.h"
+#include "Widgets/SCompoundWidget.h"
+#include "Widgets/SOverlay.h"
+#include "Widgets/Text/STextBlock.h"
+
+namespace
+{
+    class SShadowMapLoading : public SCompoundWidget
+    {
+    public:
+        SLATE_BEGIN_ARGS(SShadowMapLoading) {}
+            SLATE_ARGUMENT(UTexture2D*, Art)
+        SLATE_END_ARGS()
+
+        void Construct(const FArguments& Args)
+        {
+            TSharedRef<SOverlay> Background=SNew(SOverlay);
+            if (UTexture2D* Texture=Args._Art)
+            {
+                Brush.DrawAs=ESlateBrushDrawType::Image;
+                Brush.SetResourceObject(Texture);
+                Brush.SetImageSize(FVector2D(Texture->GetSizeX(),Texture->GetSizeY()));
+                Background->AddSlot()
+                [
+                    SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
+                    [
+                        SNew(SImage).Image(&Brush)
+                    ]
+                ];
+            }
+            Background->AddSlot().VAlign(VAlign_Bottom)
+            [
+                SNew(SBorder)
+                .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+                .BorderBackgroundColor(FLinearColor(.012f,.031f,.033f,.92f))
+                .Padding(FMargin(48.f,24.f))
+                [
+                    SNew(STextBlock)
+                    .Text(NSLOCTEXT("ShadowReborn","MapLoading","Carregando mapa"))
+                    .Font(FCoreStyle::GetDefaultFontStyle("Regular",20))
+                    .ColorAndOpacity(FSlateColor(FLinearColor(.96f,.88f,.72f)))
+                ]
+            ];
+            ChildSlot
+            [
+                SNew(SBorder)
+                .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+                .BorderBackgroundColor(FLinearColor(.012f,.031f,.033f))
+                .Padding(0.f)
+                [
+                    Background
+                ]
+            ];
+        }
+
+    private:
+        FSlateBrush Brush;
+    };
+}
 
 void UShadowGameInstance::Init()
 {
     Super::Init();
-    if (!IsRunningDedicatedServer() && !IsRunningCommandlet()) LoadLocalProfile();
+    if (!IsRunningDedicatedServer() && !IsRunningCommandlet())
+    {
+        LoadLocalProfile();
+        if (!FrontEndArt.IsNull()) LoadedFrontEndArt=FrontEndArt.LoadSynchronous();
+        if (!MainMenuArt.IsNull()) LoadedMainMenuArt=MainMenuArt.LoadSynchronous();
+        if (IsMoviePlayerEnabled())
+            PreLoadMapHandle=FCoreUObjectDelegates::PreLoadMap.AddUObject(this,&UShadowGameInstance::BeginMapLoading);
+    }
     if (GEngine)
     {
         NetworkFailureHandle=GEngine->OnNetworkFailure().AddUObject(this,&UShadowGameInstance::OnNetworkFailure);
@@ -21,8 +94,23 @@ void UShadowGameInstance::Init()
     }
 }
 
+void UShadowGameInstance::BeginMapLoading(const FString&)
+{
+    if (const UWorld* World=GetWorld(); World && World->WorldType==EWorldType::PIE) return;
+    IGameMoviePlayer* MoviePlayer=GetMoviePlayer();
+    if (!MoviePlayer || MoviePlayer->IsMovieCurrentlyPlaying()) return;
+    FLoadingScreenAttributes Attributes;
+    Attributes.bAutoCompleteWhenLoadingCompletes=true;
+    Attributes.bWaitForManualStop=false;
+    Attributes.bMoviesAreSkippable=false;
+    Attributes.WidgetLoadingScreen=SNew(SShadowMapLoading).Art(LoadedFrontEndArt.Get());
+    MoviePlayer->SetupLoadingScreen(Attributes);
+}
+
 void UShadowGameInstance::Shutdown()
 {
+    if (PreLoadMapHandle.IsValid())
+        FCoreUObjectDelegates::PreLoadMap.Remove(PreLoadMapHandle);
     if (AuthRequest.IsValid())
     {
         AuthRequest->OnProcessRequestComplete().Unbind();

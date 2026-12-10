@@ -43,3 +43,28 @@ Versões descrevem entregas de código; testes só quando explicitamente confirm
 - v0.3.12: cache de direção dos bots, recuo de classes à distância diante de ameaça próxima, teste BotSteering. CI Python da v0.3.11 aprovado; UE/benchmark pendentes.
 
 - v0.3.13: limpeza de rodada por identidade, descarte ao desconectar, apresentação 3D de menu/lobby, câmera animada, palco local, HUD lateral e teste MenuPresentation. CI anterior aprovado; build e visual pendentes.
+
+- v0.3.14: processa o drop do inventário LAN antes da destruição do peão, preservando o fallback de logout. 16 testes Python passaram. Build Win64 e playtest LAN pendentes.
+
+- v0.3.15: reavalia se a rodada pode começar quando um convidado sai do lobby no listen server. Validação LAN pendente.
+
+
+- v0.3.16: confirmação de partida com 15 segundos, aceite unânime, mouse e teclado para salas LAN e servidor dedicado. Recusa, timeout e saída devolvem o grupo ao lobby.
+
+
+- v0.3.17: menu inicial e seleção de classe offline clicáveis. Cursor compartilhado entre menu offline, confirmação LAN e inventário.
+
+
+- v0.3.18: cache de referências fracas para baús e monstros no HUD, com atualização a cada 250 ms em partida. Pontos do anel de zona reutilizados. Benchmark pendente.
+
+
+- v0.3.19: ações de jogo com destaque, perfil mais compacto e vitrine opcional do Guardião no menu inicial.
+
+
+- v0.3.20: seleção de classe horizontal com personagem no centro, atributos e habilidades à direita, paleta de cobre e pátina e atualização do palco.
+
+
+- v0.3.21: arte de menu separada do carregamento, título em marfim e cobre e painel de classe com vida, alcance e recargas.
+
+
+- v0.3.22: kit do Cavaleiro Guardião com Marcha de Ferro, Ruptura Crescente, Investida de Ferro, Grito do Bastião e Aço Represado. HUD, roteiro e teste de regras KnightKit incluídos.

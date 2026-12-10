@@ -6,6 +6,7 @@ void AShadowPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(AShadowPlayerState,SelectedClass);
     DOREPLIFETIME(AShadowPlayerState,bReady);
+    DOREPLIFETIME_CONDITION(AShadowPlayerState,AcceptedMatchConfirmation,COND_OwnerOnly);
 }
 
 void AShadowPlayerState::SelectLobbyClass(int32 Index)
@@ -29,5 +30,13 @@ void AShadowPlayerState::ResetLobbyReady()
 {
     if (!HasAuthority()) return;
     bReady=false;
+    AcceptedMatchConfirmation.Invalidate();
+    ForceNetUpdate();
+}
+
+void AShadowPlayerState::SetAcceptedMatchConfirmation(const FGuid& Id)
+{
+    if (!HasAuthority()) return;
+    AcceptedMatchConfirmation=Id;
     ForceNetUpdate();
 }

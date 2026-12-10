@@ -1,4 +1,5 @@
 #include "ShadowTrainingTarget.h"
+#include "ShadowKnightRules.h"
 #include "ShadowHero.h"
 #include "ShadowGameMode.h"
 #include "ShadowGameState.h"
@@ -81,7 +82,8 @@ bool AShadowTrainingTarget::MoveOnFloor(FVector Direction, float DeltaSeconds)
     Direction = Direction.GetSafeNormal2D();
     if (Direction.IsNearlyZero()) return false;
     const FVector Current = GetActorLocation();
-    const float SlowFactor=GetWorld()->GetTimeSeconds()<SlowedUntil?.65f:1.f;
+    const float Now=GetWorld()->GetTimeSeconds();
+    const float SlowFactor=Now<SlowedUntil?.65f:Now<KnightSlowedUntil?ShadowKnightRules::QSlowFactor:1.f;
     const FVector Next = Current+Direction*ChaseSpeed*SlowFactor*FMath::Min(DeltaSeconds,.05f);
     FHitResult Floor;
     FCollisionQueryParams Params;
@@ -100,6 +102,14 @@ void AShadowTrainingTarget::RefreshChaseTarget(float Now)
     if (Now<NextTargetSearch) return;
     NextTargetSearch=Now+FMath::FRandRange(.20f,.30f);
     ChaseTarget.Reset();
+    if (AShadowHero* Provoker=KnightTauntSource.Get(); Now<KnightTauntedUntil && Provoker &&
+        Provoker->bClassSelected && Provoker->Health>0.f &&
+        FVector::DistSquared2D(GetActorLocation(),Provoker->GetActorLocation())<=FMath::Square(AggroRange) &&
+        FMath::Abs(Provoker->GetActorLocation().Z-GetActorLocation().Z)<200.f && HasSightTo(Provoker))
+    {
+        ChaseTarget=Provoker;
+        return;
+    }
     double Best=FMath::Square(AggroRange);
     const FVector Here=GetActorLocation();
     for (TActorIterator<AShadowHero> It(GetWorld());It;++It)
@@ -143,6 +153,8 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
             bHeavyAttack=false;
             bWindingUp=false;
             StaggerUntil=SlowedUntil=NextControlAt=0.f;
+            KnightSlowedUntil=KnightWeakenedUntil=KnightTauntedUntil=0.f;
+            KnightTauntSource.Reset();
             SetActorHiddenInGame(false);
             SetActorEnableCollision(true);
             NextAttack=Now+2.f;
@@ -176,6 +188,7 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
             bWindingUp=false;
             NextAttack=Now+RecoveryDuration+(bHeavyAttack?.65f:0.f);
             const bool bHitRange=bHeroAlive && Offset.SizeSquared2D()<=FMath::Square(CurrentReach) && FMath::Abs(Offset.Z)<160.f;
+            const float ShoutFactor=Now<KnightWeakenedUntil?ShadowKnightRules::ShoutDamageFactor:1.f;
             if (bHeavyAttack)
             {
                 for (TActorIterator<AShadowHero> It(GetWorld());It;++It)
@@ -185,12 +198,12 @@ void AShadowTrainingTarget::Tick(float DeltaSeconds)
                     const FVector Delta=Victim->GetActorLocation()-GetActorLocation();
                     if (Victim->bClassSelected && Victim->Health>0.f && Delta.SizeSquared2D()<=FMath::Square(CurrentReach)
                         && FMath::Abs(Delta.Z)<160.f && HasSightTo(Victim))
-                        UGameplayStatics::ApplyDamage(Victim,BaseDamage*1.6f,nullptr,this,UDamageType::StaticClass());
+                        UGameplayStatics::ApplyDamage(Victim,BaseDamage*1.6f*ShoutFactor,nullptr,this,UDamageType::StaticClass());
                 }
             }
             else if (bHitRange && HasSightTo(Hero) && FVector::DotProduct(GetActorForwardVector(),Offset.GetSafeNormal2D())>.25f)
             {
-                UGameplayStatics::ApplyDamage(Hero,BaseDamage,nullptr,this,UDamageType::StaticClass());
+                UGameplayStatics::ApplyDamage(Hero,BaseDamage*ShoutFactor,nullptr,this,UDamageType::StaticClass());
                 if (GetNetMode()!=NM_DedicatedServer && IsValid(Hero))
                     DrawDebugLine(GetWorld(),GetActorLocation(),Hero->GetActorLocation(),FColor::Red,false,.2f,0,3.f);
             }
@@ -332,6 +345,22 @@ void AShadowTrainingTarget::ApplyControl(float Stun,float Slow)
         bWindingUp=false;
         NextAttack=FMath::Max(NextAttack,End+.35f);
     }
+}
+
+void AShadowTrainingTarget::ApplyKnightShout(AShadowHero* Source,float Now)
+{
+    if (!HasAuthority() || Health<=0.f) return;
+    KnightWeakenedUntil=FMath::Max(KnightWeakenedUntil,Now+ShadowKnightRules::ShoutDuration);
+    KnightTauntSource=Source;
+    KnightTauntedUntil=Now+ShadowKnightRules::TauntDuration;
+    NextTargetSearch=Now;
+}
+
+void AShadowTrainingTarget::ApplyKnightSlow(float Now)
+{
+    if (!HasAuthority() || Health<=0.f || Rank==EShadowMonsterRank::Boss) return;
+    const float Resistance=Rank==EShadowMonsterRank::Elite?.6f:1.f;
+    KnightSlowedUntil=FMath::Max(KnightSlowedUntil,Now+ShadowKnightRules::QSlowTime*Resistance);
 }
 
 float AShadowTrainingTarget::MonsterClock() const

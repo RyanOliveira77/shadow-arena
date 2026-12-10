@@ -8,8 +8,11 @@
 #include "../ShadowInventoryLayout.h"
 #include "../ShadowCombatFeedback.h"
 #include "../ShadowHitRules.h"
+#include "../ShadowKnightRules.h"
 #include "../ShadowBotRules.h"
 #include "../ShadowMenuPresentation.h"
+#include "../ShadowMatchConfirmation.h"
+#include "../ShadowOfflineMenuLayout.h"
 #include "../ShadowHeroVisualCatalog.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -298,6 +301,66 @@ bool FShadowMenuPresentationTest::RunTest(const FString& Parameters)
     }
     TestTrue(TEXT("Lobby centered"),ShadowMenuPresentation::SocketOffset(true).IsNearlyZero());
     TestTrue(TEXT("Main character offset"),ShadowMenuPresentation::SocketOffset(false).Y<0.f);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowMatchConfirmationTest,"ShadowReborn.Rules.MatchConfirmation",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FShadowMatchConfirmationTest::RunTest(const FString& Parameters)
+{
+    using namespace ShadowMatchConfirmation;
+    const FGuid Current(1,2,3,4);
+    const FGuid Previous(1,2,3,5);
+    TestTrue(TEXT("Current prompt before deadline"),CanRespond(Current,Current,114.99,115.0));
+    TestFalse(TEXT("Reply from canceled prompt"),CanRespond(Current,Previous,114.99,115.0));
+    TestFalse(TEXT("Reply when no prompt is open"),CanRespond(FGuid(),FGuid(),114.99,115.0));
+    TestFalse(TEXT("Reply at deadline"),CanRespond(Current,Current,115.0,115.0));
+    TestFalse(TEXT("Empty roster"),IsUnanimous(0,0));
+    TestFalse(TEXT("Missing one of eight"),IsUnanimous(7,8));
+    TestTrue(TEXT("All eight accepted"),IsUnanimous(8,8));
+
+    const FBox2D Bounds=Panel(1280.f,720.f);
+    const FBox2D Accept=Button(Bounds,true);
+    const FBox2D Decline=Button(Bounds,false);
+    TestTrue(TEXT("Accept stays inside panel"),Bounds.IsInside(Accept.GetCenter()));
+    TestTrue(TEXT("Decline stays inside panel"),Bounds.IsInside(Decline.GetCenter()));
+    TestTrue(TEXT("Buttons do not overlap"),Accept.Max.X<Decline.Min.X);
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowOfflineMenuLayoutTest,"ShadowReborn.Rules.OfflineMenuLayout",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FShadowOfflineMenuLayoutTest::RunTest(const FString& Parameters)
+{
+    using namespace ShadowOfflineMenuLayout;
+    for (const FVector2D& Viewport : {FVector2D(1280,720),FVector2D(1920,1080)})
+    {
+        const float W=Viewport.X,H=Viewport.Y;
+        TestTrue(TEXT("Controls and Account have separate targets"),MainButton(W,H,2).Max.X<MainButton(W,H,3).Min.X);
+        TestTrue(TEXT("Last class stays clear of lobby actions"),ClassButton(W,H,4).Max.X<LobbyButton(W,H,0).Min.X);
+        TestTrue(TEXT("Start and Back do not overlap"),LobbyButton(W,H,0).Max.X<LobbyButton(W,H,1).Min.X);
+        TestTrue(TEXT("Back is visible"),LobbyButton(W,H,1).Max.Y<H);
+    }
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowKnightKitTest,"ShadowReborn.Rules.KnightKit",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FShadowKnightKitTest::RunTest(const FString& Parameters)
+{
+    using namespace ShadowKnightRules;
+    const auto& Knight=GetShadowClassData(EShadowHeroClass::Knight);
+    TestTrue(TEXT("Rupture deals 100%, 130% and 160% in sequence"),
+        QMultiplier(1)==1.f && FMath::IsNearlyEqual(QMultiplier(2),1.3f) &&
+        FMath::IsNearlyEqual(QMultiplier(3),1.6f));
+    TestTrue(TEXT("Charge counts actual health and shield separately"),
+        FMath::IsNearlyEqual(ChargeGain(20.f,30.f),28.f));
+    TestEqual(TEXT("Charge holds for six seconds"),DecayCharge(100.f,16.f,10.f,10.f),100.f);
+    TestTrue(TEXT("Only time beyond grace contributes to decay"),
+        FMath::IsNearlyEqual(DecayCharge(100.f,22.f,10.f,10.f),50.f));
+    TestTrue(TEXT("Decay reaches zero after twelve seconds"),
+        FMath::IsNearlyZero(DecayCharge(100.f,28.f,10.f,10.f)));
+    TestTrue(TEXT("Slow ends before next strike is ready"),QSlowTime<QGap);
+    TestEqual(TEXT("Dash stun"),Knight.Skills[1].Stun,.65f);
+    TestTrue(TEXT("Shout is non-damaging"),Knight.Skills[2].Damage==0.f);
     return true;
 }
 #endif

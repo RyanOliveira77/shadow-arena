@@ -32,11 +32,22 @@ public:
     virtual void PreLogin(const FString& Options,const FString& Address,const FUniqueNetIdRepl& UniqueId,FString& ErrorMessage) override;
     bool IsNetworkLobby() const;
     void TryStartNetworkMatch();
+    virtual FString InitNewPlayer(APlayerController* NewPlayer,const FUniqueNetIdRepl& UniqueId,
+        const FString& Options,const FString& Portal) override;
+    virtual void PostLogin(APlayerController* NewPlayer) override;
+    void RespondToMatchConfirmation(APlayerController* Player,const FGuid& ConfirmationId,bool bAccept);
+    bool IsMatchConfirmationOpen() const { return MatchConfirmationId.IsValid(); }
+    const FGuid& GetMatchConfirmationId() const { return MatchConfirmationId; }
+    double GetMatchConfirmationDeadline() const { return MatchConfirmationDeadline; }
+    int32 GetMatchConfirmationAccepted() const { return ConfirmationAccepted; }
+    int32 GetMatchConfirmationTotal() const { return ConfirmationPlayers.Num(); }
+    const FString& GetMatchConfirmationNotice() const { return MatchConfirmationNotice; }
     void ChangeNetworkFill(int32 Direction);
     int32 GetNetworkFillTarget() const { return NetworkFillTarget; }
     int32 GetStartingBotCount() const;
     int32 GetAliveBotCount() const;
     virtual void Logout(AController* Exiting) override;
+    void HandleLeavingPawn(AShadowHero* Hero);
     static constexpr int32 NetworkLobbyCapacity=8;
     void BeginSelectedMatch();
     EShadowMenuScreen GetMenuScreen() const { return MenuScreen; }
@@ -84,6 +95,18 @@ private:
     float DedicatedRematchDelay=15.f;
     float DedicatedResetTime=0.f;
     FTimerHandle DedicatedLifecycleTimer;
+    FTimerHandle MatchConfirmationTimer;
+    FGuid MatchConfirmationId;
+    double MatchConfirmationDeadline=0.0;
+    int32 ConfirmationAccepted=0;
+    FString MatchConfirmationNotice;
+    TMap<TWeakObjectPtr<APlayerController>,bool> ConfirmationPlayers;
+    bool CollectReadyNetworkPlayers(TArray<AShadowHero*>& Players) const;
+    bool StartConfirmedNetworkMatch(const TArray<AShadowHero*>& Players);
+    void ResetMatchConfirmation();
+    void CancelMatchConfirmation(const TCHAR* Notice);
+    void ExpireMatchConfirmation();
+    void PublishMatchConfirmation();
     void TickDedicatedLifecycle();
     FString RoomCode;
     TMap<TWeakObjectPtr<AController>,FTransform> LobbyTransforms;

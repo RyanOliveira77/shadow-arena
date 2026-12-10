@@ -5,6 +5,6 @@ public class ShadowReborn : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "HTTP" });
-        PrivateDependencyModuleNames.AddRange(new string[] { "Sockets", "Networking", "Json" });
+        PrivateDependencyModuleNames.AddRange(new string[] { "Sockets", "Networking", "Json", "MoviePlayer", "Slate", "SlateCore" });
     }
 }

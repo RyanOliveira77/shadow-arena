@@ -15,9 +15,13 @@ public:
     void SelectLobbyClass(int32 Index);
     void ToggleReady();
     void ResetLobbyReady();
+    void SetAcceptedMatchConfirmation(const FGuid& Id);
+    bool HasAcceptedMatchConfirmation(const FGuid& Id) const { return Id.IsValid() && AcceptedMatchConfirmation==Id; }
 private:
     UPROPERTY(Replicated)
     EShadowHeroClass SelectedClass=EShadowHeroClass::Knight;
     UPROPERTY(Replicated)
     bool bReady=false;
+    UPROPERTY(Replicated)
+    FGuid AcceptedMatchConfirmation;
 };

@@ -18,8 +18,8 @@
 - [Arena e zona](ARENA.md), [PvE](MONSTERS.md), [Battle Royale](BATTLE_ROYALE.md).
 - [Apresentação 3D do menu](MENU_PRESENTATION.md), [Lobby](LOBBY.md), [rede LAN](NETWORK_LOBBY.md), [servidor dedicado](DEDICATED_SERVER.md).
 - [Perfis](PLAYER_PROFILES.md), [autenticação](AUTHENTICATION.md).
-- [Playtest](PLAYTEST.md), [setup MCP](UNREAL_MCP_SETUP.md), [guia MCP original](UE5_MCP_GUIDE.md).
-- [Pipeline de conteúdo e licenças](CONTENT_PIPELINE.md), [catálogo visual de heróis](HERO_VISUALS.md), [gerador do cavaleiro](KNIGHT_GENERATOR.md).
+- [Playtest](PLAYTEST.md), [roteiro do Guardião](GUARDIAO_PLAYTEST.md), [setup MCP](UNREAL_MCP_SETUP.md), [guia MCP original](UE5_MCP_GUIDE.md).
+- [Pipeline de conteúdo e licenças](CONTENT_PIPELINE.md), [catálogo visual de heróis](HERO_VISUALS.md), [gerador do cavaleiro](KNIGHT_GENERATOR.md), [integração dos heróis modulares](MODULAR_HEROES.md).
 - [Gates de entrega e validação](RELEASE_GATES.md).
 - [Roadmap](ROADMAP.md), [histórico de versões](CHANGELOG.md), [registros de sessões](sessions/).
 

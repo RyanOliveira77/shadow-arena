@@ -3,6 +3,9 @@
 #include "ShadowHero.h"
 #include "ShadowInventoryLayout.h"
 #include "ShadowGameMode.h"
+#include "ShadowGameState.h"
+#include "ShadowMatchConfirmation.h"
+#include "ShadowOfflineMenuLayout.h"
 #include "ShadowGameInstance.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -18,7 +21,8 @@
 bool AShadowPlayerController::CanChangeNetworkLobby()
 {
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
-    if (!HasAuthority() || !Mode || !Mode->IsNetworkLobby() || Mode->HasMatchStarted()) return false;
+    if (!HasAuthority() || !Mode || !Mode->IsNetworkLobby() ||
+        Mode->HasMatchStarted() || Mode->IsMatchConfirmationOpen()) return false;
     const double Now=GetWorld()->GetTimeSeconds();
     if (Now<NextLobbyRequest) return false;
     NextLobbyRequest=Now+.15;
@@ -36,6 +40,12 @@ void AShadowPlayerController::ServerToggleLobbyReady_Implementation()
     if (!CanChangeNetworkLobby()) return;
     if (AShadowPlayerState* State=GetPlayerState<AShadowPlayerState>()) State->ToggleReady();
     if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->TryStartNetworkMatch();
+}
+
+void AShadowPlayerController::ServerRespondToMatchConfirmation_Implementation(const FGuid& ConfirmationId,bool bAccept)
+{
+    if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>())
+        Mode->RespondToMatchConfirmation(this,ConfirmationId,bAccept);
 }
 
 bool AShadowPlayerController::IsValidRoomCode(const FString& Code)
@@ -147,6 +157,15 @@ void AShadowPlayerController::CloseDiscoverySocket()
     }
 }
 
+void AShadowPlayerController::PawnLeavingGame()
+{
+    // The base controller destroys the pawn before the game mode receives Logout.
+    if (UWorld* World=GetWorld())
+        if (AShadowGameMode* Mode=World->GetAuthGameMode<AShadowGameMode>())
+            Mode->HandleLeavingPawn(Cast<AShadowHero>(GetPawn()));
+    Super::PawnLeavingGame();
+}
+
 void AShadowPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     CloseDiscoverySocket();
@@ -215,6 +234,7 @@ void AShadowPlayerController::Tick(float DeltaSeconds)
         const AShadowHero* Hero=Cast<AShadowHero>(GetPawn());
         if (!Hero || !Hero->CanManageInventory()) SetInventoryOpen(false);
     }
+    UpdateMenuCursor();
     if (bAccountMenuOpen && !IsMainMenuOpen()) CloseAccountMenu();
     const bool bOpen=IsRoomBrowserOpen();
     if (bOpen && !bBrowserWasOpen) StartRoomSearch();
@@ -270,7 +290,8 @@ void AShadowPlayerController::TickLanDiscovery()
         Message.ParseIntoArray(Parts,TEXT("|"),false);
         if (bHost)
         {
-            if (!Mode || Mode->HasMatchStarted() || Mode->GetNumPlayers()>=AShadowGameMode::NetworkLobbyCapacity ||
+            if (!Mode || Mode->HasMatchStarted() || Mode->IsMatchConfirmationOpen() ||
+                Mode->GetNumPlayers()>=AShadowGameMode::NetworkLobbyCapacity ||
                 Parts.Num()!=2 || Parts[0]!=TEXT("SR19Q") || !IsNonce(Parts[1])) continue;
             UNetDriver* Driver=GetWorld()->GetNetDriver();
             if (!Driver) continue;
@@ -323,32 +344,118 @@ void AShadowPlayerController::JoinSelectedRoom()
     }
 }
 
-void AShadowPlayerController::SetInventoryOpen(bool bOpen)
+void AShadowPlayerController::UpdateMenuCursor()
 {
-    if (!IsLocalController() || bInventoryOpen==bOpen) return;
-    bInventoryOpen=bOpen;
+    if (!IsLocalController() || !GetWorld()) return;
+    const AShadowGameState* State=GetWorld()->GetGameState<AShadowGameState>();
+    const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    const bool bOfflineMenu=GetNetMode()==NM_Standalone && Mode && !bAccountMenuOpen &&
+        (Mode->GetMenuScreen()==EShadowMenuScreen::Main || Mode->GetMenuScreen()==EShadowMenuScreen::Lobby);
+    const bool bConfirming=State && State->GetSnapshot().Phase==EShadowMatchPhase::Confirming;
+    const bool bOpen=bOfflineMenu || bConfirming || bInventoryOpen;
+    if (bOpen==bMenuCursorActive) return;
+    bMenuCursorActive=bOpen;
+    bShowMouseCursor=bOpen;
+    SetIgnoreLookInput(bOpen);
     if (bOpen)
     {
-        InventorySelection=0;
         if (AShadowHero* Hero=Cast<AShadowHero>(GetPawn())) Hero->ReleaseHeldInputs();
-        SetIgnoreLookInput(true);
         FInputModeGameAndUI Mode;
         Mode.SetHideCursorDuringCapture(false);
         Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
         SetInputMode(Mode);
-        bShowMouseCursor=true;
     }
     else
     {
-        bShowMouseCursor=false;
-        SetIgnoreLookInput(false);
         FInputModeGameOnly Mode;
         SetInputMode(Mode);
     }
 }
 
+bool AShadowPlayerController::HandleMatchConfirmationInput(const FInputKeyEventArgs& Params)
+{
+    if (!IsLocalController() || !GetWorld()) return false;
+    const AShadowGameState* State=GetWorld()->GetGameState<AShadowGameState>();
+    if (!State || State->GetSnapshot().Phase!=EShadowMatchPhase::Confirming) return false;
+    const FShadowMatchSnapshot& Match=State->GetSnapshot();
+    const bool bClick=Params.Key==EKeys::LeftMouseButton;
+    if (!bClick && Params.Key!=EKeys::Enter && Params.Key!=EKeys::Escape) return false;
+
+    if (Params.Event!=IE_Pressed) return true;
+    const AShadowPlayerState* PlayerState=GetPlayerState<AShadowPlayerState>();
+    if (!PlayerState || PlayerState->HasAcceptedMatchConfirmation(Match.ConfirmationId) ||
+        !ShadowMatchConfirmation::CanRespond(Match.ConfirmationId,Match.ConfirmationId,
+            State->GetServerWorldTimeSeconds(),Match.ConfirmationDeadline)) return true;
+    if (!bClick)
+    {
+        ServerRespondToMatchConfirmation(Match.ConfirmationId,Params.Key==EKeys::Enter);
+        return true;
+    }
+
+    int32 Width=0,Height=0;
+    float MouseX,MouseY;
+    GetViewportSize(Width,Height);
+    if (GetMousePosition(MouseX,MouseY))
+    {
+        const FBox2D Panel=ShadowMatchConfirmation::Panel(Width,Height);
+        const FVector2D Mouse(MouseX,MouseY);
+        if (ShadowMatchConfirmation::Button(Panel,true).IsInside(Mouse))
+            ServerRespondToMatchConfirmation(Match.ConfirmationId,true);
+        else if (ShadowMatchConfirmation::Button(Panel,false).IsInside(Mouse))
+            ServerRespondToMatchConfirmation(Match.ConfirmationId,false);
+    }
+    return true;
+}
+
+void AShadowPlayerController::SetInventoryOpen(bool bOpen)
+{
+    if (!IsLocalController() || bInventoryOpen==bOpen) return;
+    bInventoryOpen=bOpen;
+    if (bOpen) InventorySelection=0;
+    UpdateMenuCursor();
+}
+
+bool AShadowPlayerController::HandleOfflineMenuClick(const FInputKeyEventArgs& Params)
+{
+    if (Params.Key!=EKeys::LeftMouseButton || GetNetMode()!=NM_Standalone ||
+        !IsLocalController() || !GetWorld() || bAccountMenuOpen) return false;
+    AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
+    if (!Mode) return false;
+    const EShadowMenuScreen Screen=Mode->GetMenuScreen();
+    if (Screen!=EShadowMenuScreen::Main && Screen!=EShadowMenuScreen::Lobby) return false;
+    if (Params.Event!=IE_Pressed) return true;
+
+    int32 Width=0,Height=0;
+    float MouseX,MouseY;
+    GetViewportSize(Width,Height);
+    if (!GetMousePosition(MouseX,MouseY)) return true;
+    const FVector2D Mouse(MouseX,MouseY);
+    using namespace ShadowOfflineMenuLayout;
+    if (Screen==EShadowMenuScreen::Main)
+    {
+        if (MainButton(Width,Height,0).IsInside(Mouse)) Mode->MenuConfirm();
+        else if (MainButton(Width,Height,1).IsInside(Mouse)) Mode->MenuOnline();
+        else if (MainButton(Width,Height,2).IsInside(Mouse)) Mode->MenuControls();
+        else if (MainButton(Width,Height,3).IsInside(Mouse)) OpenAccountMenu();
+    }
+    else
+    {
+        for (int32 Index=0;Index<5;++Index)
+            if (ClassButton(Width,Height,Index).IsInside(Mouse))
+            {
+                Mode->MenuChooseClass(Index);
+                return true;
+            }
+        if (LobbyButton(Width,Height,0).IsInside(Mouse)) Mode->MenuConfirm();
+        else if (LobbyButton(Width,Height,1).IsInside(Mouse)) Mode->MenuBack();
+    }
+    UpdateMenuCursor();
+    return true;
+}
+
 bool AShadowPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
+    if (HandleMatchConfirmationInput(Params) || HandleOfflineMenuClick(Params)) return true;
     AShadowHero* Hero=Cast<AShadowHero>(GetPawn());
     if (!Hero || !Hero->CanManageInventory()) SetInventoryOpen(false);
     else
@@ -405,10 +512,7 @@ bool AShadowPlayerController::InputKey(const FInputKeyEventArgs& Params)
     if (bAccountMenuOpen && IsMainMenuOpen()) return HandleAccountKey(Params);
     if (IsMainMenuOpen() && Params.Key==EKeys::F8 && Params.Event==IE_Pressed)
     {
-        bAccountMenuOpen=true;
-        bRegisterMode=false;
-        AccountField=0;
-        bAccountShift=false;
+        OpenAccountMenu();
         return true;
     }
     if (!IsRoomBrowserOpen()) return Super::InputKey(Params);
@@ -484,6 +588,15 @@ bool AShadowPlayerController::IsMainMenuOpen() const
     if (!IsLocalController() || !GetWorld() || GetNetMode()!=NM_Standalone) return false;
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
     return Mode && Mode->GetMenuScreen()==EShadowMenuScreen::Main;
+}
+
+void AShadowPlayerController::OpenAccountMenu()
+{
+    bAccountMenuOpen=true;
+    bRegisterMode=false;
+    AccountField=0;
+    bAccountShift=false;
+    UpdateMenuCursor();
 }
 
 void AShadowPlayerController::CloseAccountMenu()

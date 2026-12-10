@@ -1,6 +1,7 @@
 #include "ShadowHero.h"
 #include "ShadowProgression.h"
 #include "ShadowHitRules.h"
+#include "ShadowKnightRules.h"
 #include "ShadowMenuPresentation.h"
 #include "Engine/OverlapResult.h"
 #include "ShadowGameMode.h"
@@ -258,6 +259,7 @@ void AShadowHero::RefreshSpeed()
     GetCharacterMovement()->MaxWalkSpeed = bGuarding ? WalkSpeed*0.48f :
         (bSprinting ? SprintSpeed : WalkSpeed);
     if (GetWorld() && CombatClock()<SlowedUntil) GetCharacterMovement()->MaxWalkSpeed *= .65f;
+    else if (GetWorld() && CombatClock()<KnightSlowedUntil) GetCharacterMovement()->MaxWalkSpeed *= ShadowKnightRules::QSlowFactor;
     if (GetNetMode()!=NM_Standalone && bClassSelected && !CanMove())
         GetCharacterMovement()->MaxWalkSpeed=0.f;
 }
@@ -331,6 +333,7 @@ void AShadowHero::BasicAttack()
     PendingStun=PendingSlow=0.f;
     bSingleTarget=Data.bRanged;
     BeginAttack(Data.BasicDamage[ComboStep-1],Data.BasicReach,Data.BasicRadius,Data.BasicWindup,Data.BasicDuration+(ComboStep==3?.13f:0.f));
+    if (IsKnight()) PrepareKnightLunge();
     ComboExpires = AttackEnds + 0.50f;
 }
 
@@ -341,15 +344,28 @@ void AShadowHero::SkillR() { UseSkill(3); }
 
 float AShadowHero::GetSkillCooldown(int32 Index) const
 {
-    return Index >= 0 && Index < 4 && GetWorld() ?
-        FMath::Max(0.f,NextSkill[Index]-CombatClock()) : 0.f;
+    if (Index<0 || Index>3 || !GetWorld()) return 0.f;
+    const float Now=CombatClock();
+    if (IsKnight() && Index==0 && KnightQDeadline>0.f)
+    {
+        if (Now<KnightQDeadline) return FMath::Max(0.f,KnightQReadyAt-Now);
+        return FMath::Max(0.f,KnightQDeadline+ShadowKnightRules::QCooldown-Now);
+    }
+    return FMath::Max(0.f,NextSkill[Index]-Now);
 }
 
 void AShadowHero::UseSkill(int32 Index)
 {
     if (Index<0 || Index>3) return;
     if (ForwardCombatAction(static_cast<uint8>(1+Index))) return;
-    if (Index<0 || Index>=4 || SkillRanks[Index]<=0 || !CanAct() || GetSkillCooldown(Index)>0.f) return;
+    if (!HasAuthority() || SkillRanks[Index]<=0 || !CanAct() || GetSkillCooldown(Index)>0.f) return;
+    if (IsKnight())
+    {
+        const float Now=GetWorld()->GetTimeSeconds();
+        TickKnight(Now);
+        UseKnightSkill(Index,Now);
+        return;
+    }
     const FShadowSkill& Skill=ClassData().Skills[Index];
     NextSkill[Index]=GetWorld()->GetTimeSeconds()+Skill.Cooldown*ShadowProgression::SkillCooldownMultiplier(SkillRanks[Index]);
     ComboStep=0;
@@ -378,11 +394,23 @@ void AShadowHero::BeginAttack(float Damage,float Reach,float Radius,float Windup
     bHitPending = true;
 }
 
-void AShadowHero::ResolveHit()
+void AShadowHero::ResolveHit(AActor* ForcedTarget)
 {
     const FVector Start = GetActorLocation();
     FVector Aim=GetActorForwardVector();
     if (!HasAuthority()) return;
+    const float Now=GetWorld()->GetTimeSeconds();
+    const bool bKnightDash=IsKnight() && AttackStyle==4;
+    if (bKnightDash && !ForcedTarget)
+    {
+        KnightDashShield=0.f;
+        return;
+    }
+    if (IsKnight() && AttackStyle==5)
+    {
+        ResolveKnightShout(Now);
+        return;
+    }
     if (ClassData().bRanged && GetNetMode()!=NM_Standalone && !bIsBot) Aim=NetworkAttackAim;
     else if (ClassData().bRanged && FollowCamera && !bIsBot)
     {
@@ -401,7 +429,9 @@ void AShadowHero::ResolveHit()
     Params.AddIgnoredActor(this);
     const bool bRadial=ShadowHitRules::IsRadial(HeroClass,static_cast<uint8>(AttackStyle));
     TArray<AActor*> Candidates;
-    if (bRadial)
+    if (ForcedTarget)
+        Candidates.Add(ForcedTarget);
+    else if (bRadial)
     {
         TArray<FOverlapResult> Overlaps;
         GetWorld()->OverlapMultiByObjectType(Overlaps,Start,FQuat::Identity,Objects,
@@ -446,6 +476,8 @@ void AShadowHero::ResolveHit()
         if (bRadial)
         {
             if (!ShadowHitRules::InRadialRange(Offset,PendingReach,150.f)) continue;
+            if (IsKnight() && AttackStyle==6 &&
+                FVector::DotProduct(Aim.GetSafeNormal2D(),Offset.GetSafeNormal2D())<ShadowKnightRules::RDot) continue;
         }
         else if (FVector::DotProduct(Aim.GetSafeNormal2D(),Offset.GetSafeNormal2D())<.15) continue;
         FHitResult Wall;
@@ -456,9 +488,10 @@ void AShadowHero::ResolveHit()
         float Passive=1.f;
         if (HeroClass==EShadowHeroClass::Assassin && FVector::DotProduct(Target->GetActorForwardVector(),(Start-Target->GetActorLocation()).GetSafeNormal2D())<-.5f) Passive=1.3f;
         if (HeroClass==EShadowHeroClass::Archer && FVector::DistSquared2D(Start,Target->GetActorLocation())>=FMath::Square(800.f)) Passive=1.2f;
-        const bool bCritical=FMath::FRand()<ShadowHitRules::CriticalChance(Stats.CriticalChance);
+        const bool bCritical=!(IsKnight() && AttackStyle==6) && FMath::FRand()<ShadowHitRules::CriticalChance(Stats.CriticalChance);
+        const float ShoutFactor=Now<KnightWeakenedUntil?ShadowKnightRules::ShoutDamageFactor:1.f;
         const float Damage=ShadowHitRules::Outgoing(PendingDamage,AttackLevel,Stats.Attack,ZoneMultiplier,
-            Passive*ClassPassive,bCritical,Stats.CriticalBonus);
+            Passive*ClassPassive*ShoutFactor,bCritical,Stats.CriticalBonus);
         const FVector FeedbackPosition=Target->GetActorLocation()+FVector(0,0,40);
         const float Dealt=UGameplayStatics::ApplyDamage(Target,Damage,GetController(),this,UDamageType::StaticClass());
         if (Dealt>0.f && AttackerPC)
@@ -468,8 +501,18 @@ void AShadowHero::ResolveHit()
         }
         if (Dealt>0.f && IsValid(Target))
         {
-            if (AShadowTrainingTarget* Monster=Cast<AShadowTrainingTarget>(Target)) Monster->ApplyControl(PendingStun,PendingSlow);
-            else if (AShadowHero* Other=Cast<AShadowHero>(Target)) Other->ApplyControl(PendingStun,PendingSlow);
+            const bool bRupture=IsKnight() && AttackStyle==3;
+            if (IsKnight() && Health>0.f) TrackKnightCombat(Now);
+            if (AShadowTrainingTarget* Monster=Cast<AShadowTrainingTarget>(Target))
+            {
+                Monster->ApplyControl(PendingStun,PendingSlow);
+                if (bRupture) Monster->ApplyKnightSlow(Now);
+            }
+            else if (AShadowHero* Other=Cast<AShadowHero>(Target))
+            {
+                Other->ApplyControl(PendingStun,PendingSlow);
+                if (bRupture) Other->ApplyKnightSlow(Now);
+            }
         }
         const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
         if (bSingleTarget || (Mode && Mode->IsMatchFinished())) break;
@@ -488,6 +531,7 @@ void AShadowHero::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     UpdateClassPreview();
     UpdateCameraVisibility();
+    DrawKnightTelegraph();
     const float Now = GetWorld()->GetTimeSeconds();
     if (GetNetMode()!=NM_Standalone)
     {
@@ -525,7 +569,9 @@ void AShadowHero::Tick(float DeltaSeconds)
     if (Mode && Mode->IsMatchFinished()) { UpdatePrototypePose(DeltaSeconds,Now); return; }
     RefreshSpeed();
     if (Health <= 0.f) { UpdatePrototypePose(DeltaSeconds,Now); return; }
+    if (HasAuthority() && IsKnight()) TickKnight(Now);
     UpdateCombatTravel(Now);
+    if (Mode && Mode->IsMatchFinished()) { UpdatePrototypePose(DeltaSeconds,Now); return; }
     UpdateFogDebuff();
     if (bIsBot) TickBot(DeltaSeconds,Now);
     if (bGuarding) FaceCamera();
@@ -559,7 +605,11 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
         }
     }
     const FShadowEquipment Stats=GetEquipmentStats();
-    const float Actual=ShadowHitRules::Incoming(DamageAmount,Health,Guard,FShadowEquipment::Protection(Stats.Armor,Stats.Reduction),ClassData().DamageTakenMultiplier);
+    const float AbsorptionLimit=IsKnight()?Health+GetKnightShield():Health;
+    float Actual=ShadowHitRules::Incoming(DamageAmount,AbsorptionLimit,Guard,
+        FShadowEquipment::Protection(Stats.Armor,Stats.Reduction),ClassData().DamageTakenMultiplier);
+    if (Actual<=0.f) return 0.f;
+    if (IsKnight()) Actual=TakeKnightDamage(Actual,DamageCauser,GetWorld()->GetTimeSeconds());
     if (Actual<=0.f) return 0.f;
     Health -= Actual;
     if (AShadowPlayerController* VictimPC=Cast<AShadowPlayerController>(GetController()))
@@ -567,6 +617,7 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
     HurtUntil = GetWorld()->GetTimeSeconds()+0.16f;
     if (Health <= 0.f)
     {
+        ResetKnight();
         bAttacking=bHitPending=bComboQueued=bSprinting=bGuarding=false;
         DodgeEnds=0.f;
         DodgeDirection=FVector::ZeroVector;
@@ -675,9 +726,9 @@ void AShadowHero::UpdatePrototypePose(float DeltaSeconds,float Now)
         const float Recover=Smooth((Now-HitAt)/FMath::Max(.01f,AttackEnds-HitAt));
         const float Prepare=Now<HitAt?Smooth(Wind/.62f)*(1.f-Smooth((Wind-.62f)/.38f)):0.f;
         const float Impact=Now<HitAt?Smooth((Wind-.62f)/.38f):1.f-Recover;
-        const float Side=AttackStyle==1?-1.f:1.f;
+        const float Side=(AttackStyle==1 || (IsKnight() && AttackStyle==3 && KnightQStep==2))?-1.f:1.f;
         const bool bSkill=AttackStyle>=3;
-        const bool bHeavy=AttackStyle==2 || AttackStyle==6;
+        const bool bHeavy=AttackStyle==2 || AttackStyle==6 || (IsKnight() && AttackStyle==3 && KnightQStep==3);
         const float Force=bHeavy?1.25f:1.f;
         LegR=FRotator(-22.f*(Prepare+Impact),0,0);
         LegL=FRotator(18.f*(Prepare+Impact),0,0);
@@ -955,6 +1006,7 @@ void AShadowHero::ApplyControl(float Stun,float Slow)
     const float Now=GetWorld()->GetTimeSeconds();
     if (Slow>0.f) SlowedUntil=FMath::Max(SlowedUntil,Now+Slow);
     if (Stun<=0.f || Now<NextControlAt) return;
+    KnightDashShield=0.f;
     StunnedUntil=Now+FMath::Min(1.5f,Stun);
     NextControlAt=StunnedUntil+1.5f;
     bAttacking=bHitPending=bComboQueued=bSprinting=false;
@@ -973,7 +1025,12 @@ void AShadowHero::ResetProgression()
     Experience=SkillPoints=0;
     SkillRanks[0]=SkillRanks[1]=SkillRanks[2]=1;
     SkillRanks[3]=0;
+    ResetKnight();
     MaxHealth=ClassData().Health;
+    // The solo training arena exposes the full Knight kit at level 1.
+    if (IsKnight() && !bIsBot && GetNetMode()==NM_Standalone)
+        if (const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>())
+            if (Mode->GetLobbyBots()==0) SkillRanks[3]=1;
 }
 
 int32 AShadowHero::GetXPToNextLevel() const
@@ -1042,6 +1099,7 @@ void AShadowHero::EliminateDisconnectedPlayer()
 
 void AShadowHero::StopForMatchEnd()
 {
+    ResetKnight();
     bAttacking=bHitPending=bComboQueued=bSprinting=bGuarding=false;
     DodgeEnds=0.f;
     DodgeDirection=FVector::ZeroVector;
@@ -1292,6 +1350,8 @@ bool AShadowHero::UpdateSkeletalPose(float Now)
 {
     if (!ActiveVisual || !GetMesh()) return false;
     EShadowVisualClip State=EShadowVisualClip::Idle;
+    const EShadowVisualClip AttackVisual=IsKnight() && AttackStyle==3 && KnightQStep>0?
+        ShadowVisualRules::AttackClip(KnightQStep-1):ShadowVisualRules::AttackClip(AttackStyle);
     if (Health<=0.f) State=EShadowVisualClip::Death;
     else if (bClassSelected && Now<DodgeEnds)
     {
@@ -1302,7 +1362,7 @@ bool AShadowHero::UpdateSkeletalPose(float Now)
         }
         State=VisualDodgeClip;
     }
-    else if (bClassSelected && bAttacking) State=ShadowVisualRules::AttackClip(AttackStyle);
+    else if (bClassSelected && bAttacking) State=AttackVisual;
     else if (bClassSelected && IsStunned()) State=EShadowVisualClip::Stun;
     else if (bClassSelected && bGuarding) State=EShadowVisualClip::Guard;
     else if (GetCharacterMovement()->IsFalling()) State=EShadowVisualClip::Jump;
@@ -1317,7 +1377,7 @@ bool AShadowHero::UpdateSkeletalPose(float Now)
     if (!Clip) Clip=ActiveVisual->Clips.Find(EShadowVisualClip::Idle);
     if (!Clip || !Clip->Sequence) return false;
     UAnimSequence* Sequence=Clip->Sequence.Get();
-    const bool bAttack=bClassSelected && bAttacking && State==ShadowVisualRules::AttackClip(AttackStyle);
+    const bool bAttack=bClassSelected && bAttacking && State==AttackVisual;
     const bool bLoop=State==EShadowVisualClip::Idle || State==EShadowVisualClip::Walk ||
         State==EShadowVisualClip::Run || State==EShadowVisualClip::Guard || State==EShadowVisualClip::Stun ||
         State==EShadowVisualClip::Jump;
@@ -1390,13 +1450,15 @@ void AShadowHero::CreateMenuStage()
             MID->SetVectorParameterValue(TEXT("Color"),Color);
         MenuStage.Add(Part);
     };
-    const FLinearColor Stone(.15f,.17f,.19f),Trim(.36f,.26f,.13f),Banner(.25f,.045f,.065f);
-    Add(FVector(0,0,-107),FVector(2.6,2.6,.16),Stone);
-    Add(FVector(-210,-170,20),FVector(.42,.48,2.6),Stone);
-    Add(FVector(-210,170,20),FVector(.42,.48,2.6),Stone);
-    Add(FVector(-210,0,145),FVector(.55,3.9,.22),Trim);
-    Add(FVector(-220,-95,52),FVector(.06,.65,1.4),Banner);
-    Add(FVector(-220,95,52),FVector(.06,.65,1.4),Banner);
+    const FLinearColor Basalt(.07f,.09f,.10f),Copper(.41f,.21f,.11f),Patina(.12f,.28f,.25f);
+    Add(FVector(0,0,-107),FVector(2.8,2.8,.16),Basalt);
+    Add(FVector(-210,-150,25),FVector(.42,.48,2.6),Basalt);
+    Add(FVector(-210,150,25),FVector(.42,.48,2.6),Basalt);
+    Add(FVector(-210,0,145),FVector(.55,3.4,.22),Copper);
+    Add(FVector(-184,-95,40),FVector(.09,.50,1.12),Patina);
+    Add(FVector(-184,95,40),FVector(.09,.50,1.12),Patina);
+    Add(FVector(0,-130,-97),FVector(2.6,.045,.035),Copper);
+    Add(FVector(0,130,-97),FVector(2.6,.045,.035),Copper);
 }
 
 void AShadowHero::ClearMenuStage()
@@ -1404,6 +1466,35 @@ void AShadowHero::ClearMenuStage()
     for (UStaticMeshComponent* Part : MenuStage)
         if (IsValid(Part)) Part->DestroyComponent();
     MenuStage.Reset();
+}
+
+bool AShadowHero::ShowMenuKnight()
+{
+    if (!bMenuKnightLoadAttempted)
+    {
+        bMenuKnightLoadAttempted=true;
+        if (UStaticMesh* Mesh=MenuKnightMesh.LoadSynchronous())
+        {
+            MenuKnight=NewObject<UStaticMeshComponent>(this);
+            AddInstanceComponent(MenuKnight);
+            MenuKnight->SetupAttachment(GetRootComponent());
+            MenuKnight->SetStaticMesh(Mesh);
+            MenuKnight->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            MenuKnight->SetGenerateOverlapEvents(false);
+            MenuKnight->SetRelativeLocationAndRotation(FVector(0,0,-96),FRotator(0,-90,0));
+            MenuKnight->SetVisibility(false);
+            MenuKnight->RegisterComponent();
+        }
+    }
+    if (!MenuKnight) return false;
+    if (!MenuKnight->IsVisible())
+    {
+        MenuKnight->SetVisibility(true);
+        VisualRoot->SetVisibility(false,true);
+        GetMesh()->SetVisibility(false,true);
+        LastLobbyAppearance=INDEX_NONE;
+    }
+    return true;
 }
 
 void AShadowHero::UpdateClassPreview()
@@ -1415,11 +1506,15 @@ void AShadowHero::UpdateClassPreview()
     const bool bMain=Mode && Mode->GetMenuScreen()==EShadowMenuScreen::Main && (!PC || !PC->IsAccountMenuOpen());
     if ((bMain || bLobby) && !bClassSelected)
     {
-        const int32 Index=Mode->GetLobbyClass();
-        if (LastLobbyAppearance!=Index)
+        if (!bMain || !ShowMenuKnight())
         {
-            ApplyClassAppearance(static_cast<EShadowHeroClass>(Index));
-            LastLobbyAppearance=Index;
+            if (MenuKnight && MenuKnight->IsVisible()) MenuKnight->SetVisibility(false);
+            const int32 Index=bMain?static_cast<int32>(EShadowHeroClass::Knight):Mode->GetLobbyClass();
+            if (LastLobbyAppearance!=Index)
+            {
+                ApplyClassAppearance(static_cast<EShadowHeroClass>(Index));
+                LastLobbyAppearance=Index;
+            }
         }
         if (!bClassPreview)
         {
@@ -1443,6 +1538,7 @@ void AShadowHero::ResetGameplayCamera()
 {
     if (!CameraBoom || !FollowCamera || !IsLocallyControlled()) return;
     ClearMenuStage();
+    if (MenuKnight) MenuKnight->SetVisibility(false);
     CameraBoom->SetRelativeLocation(FVector(0,0,55));
     CameraBoom->SetRelativeRotation(FRotator::ZeroRotator);
     CameraBoom->bUsePawnControlRotation=true;
@@ -1470,7 +1566,7 @@ void AShadowHero::UpdateCameraVisibility()
         if (Part) Part->SetOwnerNoSee(bHide);
 }
 
-bool AShadowHero::MoveCombatStep(const FVector& Direction,float Distance)
+bool AShadowHero::MoveCombatStep(const FVector& Direction,float Distance,FHitResult* Hit)
 {
     if (!HasAuthority() || Distance<=0.f || Direction.IsNearlyZero()) return false;
     const FVector Goal=GetActorLocation()+Direction*Distance;
@@ -1482,6 +1578,7 @@ bool AShadowHero::MoveCombatStep(const FVector& Direction,float Distance)
         || Floor.ImpactNormal.Z<.65f || FMath::Abs(Floor.ImpactPoint.Z+HalfHeight-Goal.Z)>40.f) return false;
     FHitResult Block;
     AddActorWorldOffset(Direction*Distance,true,&Block);
+    if (Hit) *Hit=Block;
     return !Block.bBlockingHit;
 }
 
@@ -1503,11 +1600,29 @@ void AShadowHero::UpdateCombatTravel(float Now)
     if (bAttacking && !ClassData().bRanged && bHitPending)
     {
         const float P=FMath::Clamp((Now-AttackStart)/FMath::Max(.01f,HitAt-AttackStart),0.f,1.f);
-        const bool bCharge=AttackStyle==4 && (HeroClass==EShadowHeroClass::Knight || HeroClass==EShadowHeroClass::Assassin);
-        const float Length=bCharge?(HeroClass==EShadowHeroClass::Assassin?220.f:180.f):(AttackStyle<3?30.f:0.f);
+        const bool bKnightDash=IsKnight() && AttackStyle==4;
+        const bool bAssassinDash=HeroClass==EShadowHeroClass::Assassin && AttackStyle==4;
+        const float Length=bKnightDash?ShadowKnightRules::DashDistance:
+            bAssassinDash?220.f:(AttackStyle<3?FMath::Max(30.f,KnightBasicLunge):0.f);
         const float Target=Length*P*P*(3.f-2.f*P);
-        if (Target>AttackTravel && !MoveCombatStep(AttackDirection,Target-AttackTravel)) AttackTravel=Length;
-        else AttackTravel=FMath::Max(AttackTravel,Target);
+        if (Target>AttackTravel)
+        {
+            FHitResult Block;
+            if (MoveCombatStep(AttackDirection,Target-AttackTravel,&Block))
+                AttackTravel=Target;
+            else
+            {
+                AttackTravel=Length;
+                if (bKnightDash)
+                {
+                    AActor* Contact=Block.GetActor();
+                    PendingStun=KnightDashShield>0.f?PendingStun:0.f;
+                    KnightDashShield=0.f;
+                    bHitPending=false;
+                    if (Contact) ResolveHit(Contact);
+                }
+            }
+        }
     }
 }
 
@@ -1592,6 +1707,16 @@ void AShadowHero::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
     DOREPLIFETIME(AShadowHero,SkillRanks);
     DOREPLIFETIME(AShadowHero,HurtUntil);
     DOREPLIFETIME(AShadowHero,AttackStyle);
+    DOREPLIFETIME(AShadowHero,KnightQStep);
+    DOREPLIFETIME(AShadowHero,KnightQReadyAt);
+    DOREPLIFETIME(AShadowHero,KnightQDeadline);
+    DOREPLIFETIME(AShadowHero,KnightSlowedUntil);
+    DOREPLIFETIME(AShadowHero,KnightDashShield);
+    DOREPLIFETIME(AShadowHero,KnightShoutShield);
+    DOREPLIFETIME(AShadowHero,KnightShoutShieldUntil);
+    DOREPLIFETIME(AShadowHero,KnightLungeUntil);
+    DOREPLIFETIME(AShadowHero,KnightCharge);
+    DOREPLIFETIME(AShadowHero,KnightShoutImpactAt);
     DOREPLIFETIME(AShadowHero,bSprinting);
     DOREPLIFETIME(AShadowHero,bGuarding);
     DOREPLIFETIME(AShadowHero,bAttacking);

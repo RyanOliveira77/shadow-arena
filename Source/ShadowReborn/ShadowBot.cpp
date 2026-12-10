@@ -122,12 +122,22 @@ void AShadowHero::TickBot(float DeltaSeconds,float Now)
 
     AActor* Target=nullptr;
     float Best=FMath::Square(2400.f);
-    for (TActorIterator<AShadowHero> It(GetWorld());It;++It)
+    if (AShadowHero* Provoker=KnightTauntSource.Get(); Now<KnightTauntedUntil && Provoker &&
+        Provoker->bClassSelected && Provoker->Health>0.f &&
+        FVector::DistSquared2D(Here,Provoker->GetActorLocation())<Best && BotHasSight(Provoker))
     {
-        AShadowHero* Other=*It;
-        if (Other==this || !Other->bClassSelected || Other->Health<=0.f) continue;
-        const float D=FVector::DistSquared2D(Here,Other->GetActorLocation());
-        if (D<Best && BotHasSight(Other)) { Best=D; Target=Other; }
+        Target=Provoker;
+        Best=FVector::DistSquared2D(Here,Provoker->GetActorLocation());
+    }
+    else
+    {
+        for (TActorIterator<AShadowHero> It(GetWorld());It;++It)
+        {
+            AShadowHero* Other=*It;
+            if (Other==this || !Other->bClassSelected || Other->Health<=0.f) continue;
+            const float D=FVector::DistSquared2D(Here,Other->GetActorLocation());
+            if (D<Best && BotHasSight(Other)) { Best=D; Target=Other; }
+        }
     }
     if (Target && Best<FMath::Square(450.f))
     {

@@ -33,7 +33,13 @@ void AShadowGameState::RefreshFromAuthority()
     if (Snapshot.Phase==EShadowMatchPhase::Finished && Mode->IsMatchFinished()) return;
     FShadowMatchSnapshot Next;
     Next.Phase=Mode->IsMatchFinished()?EShadowMatchPhase::Finished:
-        Mode->HasMatchStarted()?EShadowMatchPhase::Active:EShadowMatchPhase::Waiting;
+        Mode->HasMatchStarted()?EShadowMatchPhase::Active:
+        Mode->IsMatchConfirmationOpen()?EShadowMatchPhase::Confirming:EShadowMatchPhase::Waiting;
+    Next.ConfirmationId=Mode->GetMatchConfirmationId();
+    Next.ConfirmationDeadline=Mode->GetMatchConfirmationDeadline();
+    Next.ConfirmationAccepted=Mode->GetMatchConfirmationAccepted();
+    Next.ConfirmationTotal=Mode->GetMatchConfirmationTotal();
+    Next.ConfirmationNotice=Mode->GetMatchConfirmationNotice();
     Next.bBattleRoyale=Mode->IsBattleRoyale();
     Next.bNetworkLobby=Mode->IsNetworkLobby();
     Next.bDedicatedRoom=GetNetMode()==NM_DedicatedServer;

@@ -35,3 +35,5 @@ CI v0.3.10: [run 48432628970](https://github.com/RyanOliveira77/shadow-arena/act
 CI v0.3.11: [run 48435704609](https://github.com/RyanOliveira77/shadow-arena/actions/runs/48435704609), todos os passos aprovados. v0.3.12 acrescenta BotSteering (13 UE previstos).
 
 CI v0.3.12: [run 48437376660](https://github.com/RyanOliveira77/shadow-arena/actions/runs/48437376660) aprovado. MenuPresentation acrescentado; teste manual obrigatório de layout, câmera e revanche.
+
+Para a v0.3.16, o script Windows exige também MatchConfirmation. O playtest LAN e dedicado precisa cobrir aceite unânime, recusa, timeout, saída durante o aviso e nova confirmação na revanche.

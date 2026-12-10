@@ -1,4 +1,5 @@
 #include "ShadowGameMode.h"
+#include "ShadowMatchConfirmation.h"
 #include "ShadowGameState.h"
 #include "ShadowGameInstance.h"
 #include "ShadowPlayerState.h"
@@ -468,26 +469,142 @@ void AShadowGameMode::PreLogin(const FString& Options,const FString& Address,con
 {
     Super::PreLogin(Options,Address,UniqueId,ErrorMessage);
     if (!ErrorMessage.IsEmpty()) return;
-    if (bResettingNetworkRound || bMatchStarted) ErrorMessage=TEXT("Partida ja iniciada ou retornando ao lobby.");
+    if (IsMatchConfirmationOpen()) ErrorMessage=TEXT("Sala confirmando partida. Tente novamente em instantes.");
+    else if (bResettingNetworkRound || bMatchStarted) ErrorMessage=TEXT("Partida ja iniciada ou retornando ao lobby.");
     else if (IsRoomProtected() && !RoomCode.Equals(UGameplayStatics::ParseOption(Options,TEXT("ShadowCode")),ESearchCase::CaseSensitive))
         ErrorMessage=TEXT("Codigo de sala incorreto.");
     else if (GetNumPlayers()>=NetworkLobbyCapacity) ErrorMessage=TEXT("Sala cheia.");
 }
 
-void AShadowGameMode::TryStartNetworkMatch()
+FString AShadowGameMode::InitNewPlayer(APlayerController* NewPlayer,const FUniqueNetIdRepl& UniqueId,
+    const FString& Options,const FString& Portal)
 {
-    if (!HasAuthority() || !IsNetworkLobby() || bMatchStarted || bResettingNetworkRound || !GetWorld()) return;
-    TArray<AShadowHero*> Players;
+    if (IsNetworkLobby() && (bMatchStarted || bResettingNetworkRound))
+        return TEXT("Partida ja iniciada ou retornando ao lobby.");
+    return Super::InitNewPlayer(NewPlayer,UniqueId,Options,Portal);
+}
+
+void AShadowGameMode::PostLogin(APlayerController* NewPlayer)
+{
+    Super::PostLogin(NewPlayer);
+    // A connection may have passed PreLogin just before the prompt opened.
+    if (IsMatchConfirmationOpen())
+        CancelMatchConfirmation(TEXT("Um jogador entrou. Marquem pronto novamente."));
+}
+
+bool AShadowGameMode::CollectReadyNetworkPlayers(TArray<AShadowHero*>& Players) const
+{
     for (FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)
     {
         APlayerController* PC=(*It).Get();
         if (!PC) continue;
         AShadowPlayerState* PS=PC->GetPlayerState<AShadowPlayerState>();
         AShadowHero* Hero=Cast<AShadowHero>(PC->GetPawn());
-        if (!PS || !PS->IsReady() || !IsValid(Hero) || Hero->bClassSelected) return;
+        if (!PS || !PS->IsReady() || !IsValid(Hero) || Hero->bClassSelected) return false;
         Players.Add(Hero);
     }
-    if (Players.Num()<MinimumHumans || Players.Num()>NetworkLobbyCapacity) return;
+    return Players.Num()>=MinimumHumans && Players.Num()<=NetworkLobbyCapacity;
+}
+
+void AShadowGameMode::TryStartNetworkMatch()
+{
+    if (!HasAuthority() || !IsNetworkLobby() || bMatchStarted || bResettingNetworkRound ||
+        IsMatchConfirmationOpen() || !GetWorld()) return;
+    TArray<AShadowHero*> Players;
+    if (!CollectReadyNetworkPlayers(Players)) return;
+
+    MatchConfirmationId=FGuid::NewGuid();
+    MatchConfirmationDeadline=GetWorld()->GetTimeSeconds()+ShadowMatchConfirmation::Duration;
+    MatchConfirmationNotice.Reset();
+    for (const AShadowHero* Hero : Players)
+        ConfirmationPlayers.Add(TWeakObjectPtr<APlayerController>(CastChecked<APlayerController>(Hero->GetController())),false);
+    GetWorldTimerManager().SetTimer(MatchConfirmationTimer,this,&AShadowGameMode::ExpireMatchConfirmation,
+        ShadowMatchConfirmation::Duration,false);
+    PublishMatchConfirmation();
+}
+
+void AShadowGameMode::RespondToMatchConfirmation(APlayerController* Player,const FGuid& ConfirmationId,bool bAccept)
+{
+    if (!HasAuthority() || !GetWorld() ||
+        !ShadowMatchConfirmation::CanRespond(MatchConfirmationId,ConfirmationId,
+            GetWorld()->GetTimeSeconds(),MatchConfirmationDeadline)) return;
+    bool* Accepted=ConfirmationPlayers.Find(TWeakObjectPtr<APlayerController>(Player));
+    if (!Accepted || *Accepted) return;
+    if (!bAccept)
+    {
+        CancelMatchConfirmation(TEXT("Partida recusada. Marquem pronto novamente."));
+        return;
+    }
+
+    AShadowPlayerState* State=Player->GetPlayerState<AShadowPlayerState>();
+    if (!State) return;
+    *Accepted=true;
+    State->SetAcceptedMatchConfirmation(ConfirmationId);
+    ++ConfirmationAccepted;
+    if (!ShadowMatchConfirmation::IsUnanimous(ConfirmationAccepted,ConfirmationPlayers.Num()))
+    {
+        PublishMatchConfirmation();
+        return;
+    }
+
+    TArray<AShadowHero*> Players;
+    if (!CollectReadyNetworkPlayers(Players) || Players.Num()!=ConfirmationPlayers.Num())
+    {
+        CancelMatchConfirmation(TEXT("O lobby mudou. Marquem pronto novamente."));
+        return;
+    }
+    for (const AShadowHero* Hero : Players)
+    {
+        const auto Key=TWeakObjectPtr<APlayerController>(Cast<APlayerController>(Hero->GetController()));
+        if (!ConfirmationPlayers.FindRef(Key))
+        {
+            CancelMatchConfirmation(TEXT("O lobby mudou. Marquem pronto novamente."));
+            return;
+        }
+    }
+
+    ResetMatchConfirmation();
+    if (!StartConfirmedNetworkMatch(Players))
+        CancelMatchConfirmation(TEXT("A arena nao esta pronta. Marquem pronto para tentar novamente."));
+}
+
+void AShadowGameMode::ResetMatchConfirmation()
+{
+    GetWorldTimerManager().ClearTimer(MatchConfirmationTimer);
+    MatchConfirmationId.Invalidate();
+    MatchConfirmationDeadline=0.0;
+    ConfirmationAccepted=0;
+    ConfirmationPlayers.Reset();
+}
+
+void AShadowGameMode::CancelMatchConfirmation(const TCHAR* Notice)
+{
+    ResetMatchConfirmation();
+    MatchConfirmationNotice=Notice;
+    for (FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)
+        if (APlayerController* PC=(*It).Get())
+            if (AShadowPlayerState* State=PC->GetPlayerState<AShadowPlayerState>())
+                State->ResetLobbyReady();
+    PublishMatchConfirmation();
+}
+
+void AShadowGameMode::ExpireMatchConfirmation()
+{
+    if (IsMatchConfirmationOpen())
+        CancelMatchConfirmation(TEXT("Tempo esgotado. Marquem pronto novamente."));
+}
+
+void AShadowGameMode::PublishMatchConfirmation()
+{
+    if (AShadowGameState* State=GetGameState<AShadowGameState>())
+    {
+        State->RefreshFromAuthority();
+        State->ForceNetUpdate();
+    }
+}
+
+bool AShadowGameMode::StartConfirmedNetworkMatch(const TArray<AShadowHero*>& Players)
+{
     // Separate network arena; default deterministic geometry is rebuilt locally on each peer.
     if (!IsValid(ActiveArena))
     {
@@ -496,7 +613,7 @@ void AShadowGameMode::TryStartNetworkMatch()
         ActiveArena=GetWorld()->SpawnActor<AShadowArena>(AShadowArena::StaticClass(),
             Players[0]->GetActorLocation()+FVector(AShadowArena::HalfMapSize+36000.f,0,-100),FRotator::ZeroRotator,Params);
     }
-    if (!IsValid(ActiveArena)) return;
+    if (!IsValid(ActiveArena)) return false;
     ActiveArena->BuildArena();
     TArray<FVector> Spots;
     for (float D : {-12000.f,-8000.f,-4000.f,4000.f,8000.f,12000.f})
@@ -520,7 +637,7 @@ void AShadowGameMode::TryStartNetworkMatch()
     if (ValidSpawns.Num()<Players.Num())
     {
         UE_LOG(LogTemp,Warning,TEXT("Network match: insufficient free player spawns."));
-        return;
+        return false;
     }
     bMatchStarted=true;
     bBattleRoyaleActive=true;
@@ -552,17 +669,31 @@ void AShadowGameMode::TryStartNetworkMatch()
         State->RefreshFromAuthority();
         State->ForceNetUpdate();
     }
+    return true;
+}
+
+void AShadowGameMode::HandleLeavingPawn(AShadowHero* Hero)
+{
+    if (HasAuthority() && IsNetworkLobby() && bMatchStarted && IsMatchInputAllowed() &&
+        IsValid(Hero) && Hero->bClassSelected)
+        Hero->EliminateDisconnectedPlayer();
 }
 
 void AShadowGameMode::Logout(AController* Exiting)
 {
-    AShadowHero* Hero=Exiting?Cast<AShadowHero>(Exiting->GetPawn()):nullptr;
-    const bool bWasAlive=IsNetworkLobby() && IsMatchInputAllowed() && IsValid(Hero) && Hero->bClassSelected && Hero->Health>0.f;
-    if (bWasAlive) Hero->EliminateDisconnectedPlayer();
+    if (Exiting) HandleLeavingPawn(Cast<AShadowHero>(Exiting->GetPawn()));
     LobbyTransforms.Remove(TWeakObjectPtr<AController>(Exiting));
     Super::Logout(Exiting);
-    if (IsNetworkLobby() && bMatchStarted && GetWorld())
-        GetWorld()->GetTimerManager().SetTimerForNextTick(this,&AShadowGameMode::NotifyElimination);
+    if (IsMatchConfirmationOpen())
+        CancelMatchConfirmation(TEXT("Um jogador saiu. Marquem pronto novamente."));
+    if (!IsNetworkLobby() || !GetWorld()) return;
+
+    // The exiting controller can still be in the world's player list during Logout.
+    FTimerManager& Timers=GetWorldTimerManager();
+    if (bMatchStarted)
+        Timers.SetTimerForNextTick(this,&AShadowGameMode::NotifyElimination);
+    else if (GetNetMode()==NM_ListenServer)
+        Timers.SetTimerForNextTick(this,&AShadowGameMode::TryStartNetworkMatch);
 }
 
 void AShadowGameMode::SpawnArenaMonsters()
@@ -624,7 +755,7 @@ int32 AShadowGameMode::GetAliveBotCount() const
 
 void AShadowGameMode::ChangeNetworkFill(int32 Direction)
 {
-    if (!HasAuthority() || !IsNetworkLobby() || bMatchStarted || Direction==0) return;
+    if (!HasAuthority() || !IsNetworkLobby() || bMatchStarted || IsMatchConfirmationOpen() || Direction==0) return;
     const int32 Presets[]={0,10,20,30,40};
     int32 Index=0;
     for (int32 I=0;I<5;++I)
@@ -725,7 +856,11 @@ void AShadowGameMode::ReturnNetworkPlayersToLobby()
 
 void AShadowGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-    if (GetWorld()) GetWorldTimerManager().ClearTimer(DedicatedLifecycleTimer);
+    if (GetWorld())
+    {
+        GetWorldTimerManager().ClearTimer(DedicatedLifecycleTimer);
+        GetWorldTimerManager().ClearTimer(MatchConfirmationTimer);
+    }
     Super::EndPlay(EndPlayReason);
 }
 

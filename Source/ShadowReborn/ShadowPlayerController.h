@@ -24,6 +24,7 @@ class SHADOWREBORN_API AShadowPlayerController : public APlayerController
 public:
     virtual void Tick(float DeltaSeconds) override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+    virtual void PawnLeavingGame() override;
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;
     bool IsAccountMenuOpen() const { return bAccountMenuOpen; }
     bool IsRegisterMode() const { return bRegisterMode; }
@@ -49,6 +50,8 @@ public:
     void ServerSelectLobbyClass(int32 Index);
     UFUNCTION(Server,Reliable)
     void ServerToggleLobbyReady();
+    UFUNCTION(Server,Reliable)
+    void ServerRespondToMatchConfirmation(const FGuid& ConfirmationId,bool bAccept);
     UFUNCTION(Exec)
     void ShadowJoin(const FString& Address);
     UFUNCTION(Exec)
@@ -67,6 +70,11 @@ private:
     TArray<FShadowCombatFeedback> CombatFeedback;
     TWeakObjectPtr<APawn> FeedbackPawn;
     bool bInventoryOpen=false;
+    bool bMenuCursorActive=false;
+    void UpdateMenuCursor();
+    bool HandleOfflineMenuClick(const FInputKeyEventArgs& Params);
+    void OpenAccountMenu();
+    bool HandleMatchConfirmationInput(const FInputKeyEventArgs& Params);
     void SetInventoryOpen(bool bOpen);
     int32 InventorySelection=0;
     bool bAccountMenuOpen=false;

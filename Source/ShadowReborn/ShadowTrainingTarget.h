@@ -37,6 +37,8 @@ public:
     FString GetMonsterName() const;
     FLinearColor GetMonsterColor() const;
     void ApplyControl(float Stun,float Slow);
+    void ApplyKnightShout(AShadowHero* Source,float Now);
+    void ApplyKnightSlow(float Now);
     bool IsHeavyAttack() const { return bWindingUp && bHeavyAttack; }
 
     UFUNCTION(BlueprintPure, Category="Combat")
@@ -62,6 +64,10 @@ private:
     float NextControlAt=0.f;
     TWeakObjectPtr<AShadowHero> AttackTarget;
     TWeakObjectPtr<AShadowHero> ChaseTarget;
+    TWeakObjectPtr<AShadowHero> KnightTauntSource;
+    float KnightTauntedUntil=0.f;
+    float KnightWeakenedUntil=0.f;
+    float KnightSlowedUntil=0.f;
     float NextTargetSearch=0.f;
     void RefreshChaseTarget(float Now);
     float BaseDamage=16.f;

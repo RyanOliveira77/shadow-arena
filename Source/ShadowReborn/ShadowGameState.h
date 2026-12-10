@@ -6,7 +6,7 @@
 UENUM(BlueprintType)
 enum class EShadowMatchPhase : uint8
 {
-    Waiting, Active, Finished
+    Waiting, Active, Finished, Confirming
 };
 
 // Public server-authoritative match information. No hidden chest positions or bot decisions.
@@ -56,6 +56,16 @@ struct FShadowMatchSnapshot
     float OutsideDamageMultiplier=1.f;
     UPROPERTY(BlueprintReadOnly, Category="Match")
     FString WinnerName;
+    UPROPERTY(BlueprintReadOnly, Category="Match")
+    FGuid ConfirmationId;
+    UPROPERTY(BlueprintReadOnly, Category="Match")
+    double ConfirmationDeadline=0.0;
+    UPROPERTY(BlueprintReadOnly, Category="Match")
+    int32 ConfirmationAccepted=0;
+    UPROPERTY(BlueprintReadOnly, Category="Match")
+    int32 ConfirmationTotal=0;
+    UPROPERTY(BlueprintReadOnly, Category="Match")
+    FString ConfirmationNotice;
 };
 
 UCLASS()
