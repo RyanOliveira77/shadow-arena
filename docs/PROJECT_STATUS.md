@@ -77,3 +77,7 @@ Registro fraco de loot criado em partida e monstros gerados pelo modo; limpeza d
 
 ## Arte modular — branch experimental art/modular-heroes
 Cinco conjuntos GLB externos (quatro novos reabertos como malhas), cavaleiro com dois loadouts; staging Blender em scripts/stage_modular_heroes.py. Não integrado em runtime, sem teste Blender/UE. Commit de staging c10e7834a22f78cab086403281d3d5921b77796c; guia docs/MODULAR_HEROES.md. Retomar validando primeiro o cavaleiro e os pesos/pivôs, depois clipes e catálogo das demais classes. Branch separada, sem alterar main.
+
+
+## Arte modular — rig e clipes preliminares
+Pacote ShadowReborn_Herois_Rigged.zip gerado externamente: 11 GLBs, 18 ossos, 13 clipes cada, testes estruturais e numéricos passaram. Conversor FBX 852a076d4c3df8a5ed781c71824ddacaa982f861; helper de catálogo 94145cd746f5418251be522707ff10f449cf920a. Ver [RIGGED_HEROES.md](RIGGED_HEROES.md). Próximo checkpoint: executar Blender, importar e revisar todos os assets, testar UE; sem runtime ou build validado. Main intacta.
