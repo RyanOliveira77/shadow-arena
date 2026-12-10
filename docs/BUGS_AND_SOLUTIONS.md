@@ -103,3 +103,7 @@ GLB estático não atende diretamente ao perfil esquelético do runtime. Script 
 
 ### Arte rigged — validação parcial
 Validação numérica dos GLBs passou; Blender/Unreal ausentes, conversor e helper não executados. Riscos: nomes de enum refletidos, exportação FBX, skeleton, deformações, textura, pivôs e poses. Capa e arco não animados fisicamente; variante duelista não selecionável em runtime. Manter fallback e não ativar catálogo até testar.
+
+
+### Arte modular — importador automatizado
+Acesso ao Editor local indisponível. Sem evidência de execução do commandlet, importador FBX, enums refletidos ou salvamento de catálogo. Em falha, consultar Saved/ContentPipeline/RiggedImport.log, preservar conteúdo parcial e revisar manualmente. O comprovante é escrito apenas após importação e salvamento; não representa validação visual ou gameplay. Nenhuma alteração de balanceamento.
