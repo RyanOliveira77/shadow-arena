@@ -99,3 +99,7 @@ Menu principal ocultava a cena; preview lobby não atualizava rig procedural. v0
 
 ### Arte modular — riscos pendentes
 GLB estático não atende diretamente ao perfil esquelético do runtime. Script de staging cria pesos preliminares e pivôs aproximados; não foi executado nesta sessão. Conferir penetração, orientação, materiais e rig no Blender, depois importação, clipes e fallback no UE. Sem regressão de gameplay confirmada ou corrigida nesta branch.
+
+
+### Arte rigged — validação parcial
+Validação numérica dos GLBs passou; Blender/Unreal ausentes, conversor e helper não executados. Riscos: nomes de enum refletidos, exportação FBX, skeleton, deformações, textura, pivôs e poses. Capa e arco não animados fisicamente; variante duelista não selecionável em runtime. Manter fallback e não ativar catálogo até testar.
