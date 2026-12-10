@@ -41,3 +41,5 @@ Versões descrevem entregas de código; testes só quando explicitamente confirm
 - v0.3.11: intenção de esquiva em rede validada, direção visual preservada em bloqueio, cancelamento ao atordoar/morrer e teste DodgeDirection. CI Python da v0.3.10 confirmado; UE pendente.
 
 - v0.3.12: cache de direção dos bots, recuo de classes à distância diante de ameaça próxima, teste BotSteering. CI Python da v0.3.11 aprovado; UE/benchmark pendentes.
+
+- v0.3.13: limpeza de rodada por identidade, descarte ao desconectar, apresentação 3D de menu/lobby, câmera animada, palco local, HUD lateral e teste MenuPresentation. CI anterior aprovado; build e visual pendentes.

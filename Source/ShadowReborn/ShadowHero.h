@@ -99,6 +99,7 @@ public:
     void StartNetworkClass(EShadowHeroClass NewClass);
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
     void StopForMatchEnd();
+    void EliminateDisconnectedPlayer();
     void ResetGameplayCamera();
 
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -196,6 +197,11 @@ private:
     int32 LastLobbyAppearance=INDEX_NONE;
     bool bClassPreview=false;
     void UpdateClassPreview();
+    void CreateMenuStage();
+    void ClearMenuStage();
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UStaticMeshComponent>> MenuStage;
+    float MenuPreviewStarted=0.f;
     void UpdateCameraVisibility();
     bool bOwnerCameraHidden=false;
     UPROPERTY(Replicated)

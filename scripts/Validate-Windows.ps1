@@ -40,7 +40,7 @@ $Index = Join-Path $Report 'index.json'
 if (!(Test-Path $Index)) { throw "Relatorio nao encontrado. Testes nao confirmados." }
 $Results = Get-Content $Index -Raw | ConvertFrom-Json
 $Tests = @($Results.tests | Where-Object { $_.fullTestPath -like 'ShadowReborn.Rules.*' })
-$Required = @('Zone','Progression','Loot','RoomCode','CombatFreedom','InventoryLayout','Feedback','HitResolution','VisualTiming','VisualTransitions','InventoryIdentity','DodgeDirection','BotSteering')
+$Required = @('Zone','Progression','Loot','RoomCode','CombatFreedom','InventoryLayout','Feedback','HitResolution','VisualTiming','VisualTransitions','InventoryIdentity','DodgeDirection','BotSteering','MenuPresentation')
 foreach ($Name in $Required) {
     if (!($Tests | Where-Object { $_.fullTestPath -eq "ShadowReborn.Rules.$Name" })) {
         throw "Teste obrigatorio ausente: $Name"

@@ -186,3 +186,8 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [x] Confirmar CI da v0.3.11.
 - [x] Reduzir consultas de direção dos bots e priorizar recuo sob ameaça.
 - [ ] Build/13 testes UE, medir CPU e confirmar navegação/comportamento em jogo.
+
+## v0.3.13
+- [x] Revisar limpeza de rodada e desconexão.
+- [x] Implementar apresentação 3D inicial e lobby, mantendo teclado.
+- [ ] Validar 14 testes UE, 3 rodadas LAN e visual de menu; depois interação mouse, áudio e arte final.

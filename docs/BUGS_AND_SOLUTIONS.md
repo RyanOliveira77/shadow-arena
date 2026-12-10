@@ -26,6 +26,9 @@ Status: confirmado resolvido = evidência de teste; mitigado/pendente = alteraç
 | SR-020 | Bot repete consultas de chão/obstáculo por frame | Mitigado no código; benchmark pendente |
 | SR-021 | Recuo à distância perde prioridade para ataque/aproximação | Mitigado no código; gameplay pendente |
 
+| SR-022 | Limpeza por posição e loot de desconexão | Mitigado; LAN pendente |
+| SR-023 | Menu principal sem apresentação 3D e idle procedural | Mitigado; visual pendente |
+
 ## Registro inicial — 09/12/2026
 ### SR-001 — UE 5.8
 InputKey atualizado para FInputKeyEventArgs, correção de const no GameMode e setters de replicação em atores. Proprietário confirmou compilação Win64 v0.2.4. Não extrapolar para versões posteriores.
@@ -86,3 +89,9 @@ Inspeção: servidor lia GetLastMovementInputVector ao receber ação 10, potenc
 
 ### SR-020/021 — movimento de bots
 Inspeção confirmou até seis pares de consultas de chão/obstáculo por frame por bot em deslocamento; v0.3.12 conserva direção por 0,10–0,15s, reavalia ao decidir/destino mudar e mantém colisão da cápsula por frame. Pode haver reação mais lenta a obstáculos móveis; conferir em jogo e perfil CPU. Recuo de arqueiro/mago durante windup de herói próximo, preservando a zona, priorizado antes de atacar; não altera atributos/duração/recargas. Teste BotSteering cobre janela, destino, chegada e condição de recuo, não a navegação real. Sem benchmark ou UE executados. CI Python anterior v0.3.11: run 48435704609/job 148773811947, todos os passos aprovados.
+
+### SR-022 — limpeza e desconexão
+Limpeza antiga por coordenadas podia ignorar recursos deslocados ou apagar loot de outra origem dentro da arena. v0.3.13 rastreia atores de rodada e elimina por referência fraca; logout ativo solta itens, não concede kill; StopForMatchEnd zera esquiva. Verificar loot/monstros de três rodadas, desconexão do último humano e recursos manuais. Não confirmado em runtime.
+
+### SR-023 — menu 3D
+Menu principal ocultava a cena; preview lobby não atualizava rig procedural. v0.3.13 mostra cenário, pose idle e câmera animada; limpar palco e restaurar câmera ao sair. Verificar cobertura do HUD, composição 720p/1080p, transições, conta e classes. Risco de obstrução de câmera por cenário do mapa local; assets finais ausentes. Teste MenuPresentation só cobre parâmetros, não renderização. CI v0.3.12 aprovado (48437376660).

@@ -16,7 +16,7 @@
 ## Documentos específicos
 - [Design e arquitetura](PROJECT_BIBLE.md), [classes](CLASSES.md), [progressão](PROGRESSION.md), [combate e inventário](COMBAT_INVENTORY.md), [loot](LOOT.md).
 - [Arena e zona](ARENA.md), [PvE](MONSTERS.md), [Battle Royale](BATTLE_ROYALE.md).
-- [Lobby](LOBBY.md), [rede LAN](NETWORK_LOBBY.md), [servidor dedicado](DEDICATED_SERVER.md).
+- [Apresentação 3D do menu](MENU_PRESENTATION.md), [Lobby](LOBBY.md), [rede LAN](NETWORK_LOBBY.md), [servidor dedicado](DEDICATED_SERVER.md).
 - [Perfis](PLAYER_PROFILES.md), [autenticação](AUTHENTICATION.md).
 - [Playtest](PLAYTEST.md), [setup MCP](UNREAL_MCP_SETUP.md), [guia MCP original](UE5_MCP_GUIDE.md).
 - [Pipeline de conteúdo e licenças](CONTENT_PIPELINE.md), [catálogo visual de heróis](HERO_VISUALS.md), [gerador do cavaleiro](KNIGHT_GENERATOR.md).

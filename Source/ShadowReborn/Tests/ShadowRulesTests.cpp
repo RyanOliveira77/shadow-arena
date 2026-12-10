@@ -9,6 +9,7 @@
 #include "../ShadowCombatFeedback.h"
 #include "../ShadowHitRules.h"
 #include "../ShadowBotRules.h"
+#include "../ShadowMenuPresentation.h"
 #include "../ShadowHeroVisualCatalog.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -282,6 +283,21 @@ bool FShadowBotSteeringTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Melee stays engaged"),ShadowBotRules::ShouldRetreat(false,true,200.f));
     TestFalse(TEXT("No windup"),ShadowBotRules::ShouldRetreat(true,false,200.f));
     TestFalse(TEXT("Distant windup"),ShadowBotRules::ShouldRetreat(true,true,400.f));
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowMenuPresentationTest,"ShadowReborn.Rules.MenuPresentation",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FShadowMenuPresentationTest::RunTest(const FString& Parameters)
+{
+    for (int32 I=0;I<120;++I)
+    {
+        const FRotator R=ShadowMenuPresentation::CameraRotation(static_cast<float>(I),false);
+        TestTrue(TEXT("Bounded main camera"),FMath::Abs(R.Yaw-180.f)<=13.01f && FMath::Abs(R.Pitch+5.f)<=2.01f);
+        const float Arm=ShadowMenuPresentation::ArmLength(static_cast<float>(I),true);
+        TestTrue(TEXT("Bounded lobby distance"),Arm>=307.99f && Arm<=332.01f);
+    }
+    TestTrue(TEXT("Lobby centered"),ShadowMenuPresentation::SocketOffset(true).IsNearlyZero());
+    TestTrue(TEXT("Main character offset"),ShadowMenuPresentation::SocketOffset(false).Y<0.f);
     return true;
 }
 #endif

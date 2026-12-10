@@ -1,4 +1,5 @@
 #include "ShadowLoot.h"
+#include "ShadowGameMode.h"
 #include "Net/UnrealNetwork.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -32,6 +33,7 @@ void AShadowLoot::BeginPlay()
     {
         if (!bInitialized) InitializeLoot(Kind,Tier);
         SetLifeSpan(90.f);
+        if (AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>()) Mode->RegisterRoundLoot(this);
     }
     else OnRepLoot();
 }

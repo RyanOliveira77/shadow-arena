@@ -557,15 +557,11 @@ void AShadowGameMode::TryStartNetworkMatch()
 void AShadowGameMode::Logout(AController* Exiting)
 {
     AShadowHero* Hero=Exiting?Cast<AShadowHero>(Exiting->GetPawn()):nullptr;
-    const bool bWasAlive=IsNetworkLobby() && bMatchStarted && IsValid(Hero) && Hero->Health>0.f;
-    if (bWasAlive)
-    {
-        Hero->Health=0.f;
-        Hero->StopForMatchEnd();
-    }
+    const bool bWasAlive=IsNetworkLobby() && IsMatchInputAllowed() && IsValid(Hero) && Hero->bClassSelected && Hero->Health>0.f;
+    if (bWasAlive) Hero->EliminateDisconnectedPlayer();
     LobbyTransforms.Remove(TWeakObjectPtr<AController>(Exiting));
     Super::Logout(Exiting);
-    if (IsNetworkLobby() && bMatchStarted)
+    if (IsNetworkLobby() && bMatchStarted && GetWorld())
         GetWorld()->GetTimerManager().SetTimerForNextTick(this,&AShadowGameMode::NotifyElimination);
 }
 
@@ -599,6 +595,7 @@ void AShadowGameMode::SpawnArenaMonsters()
             Monster->Rank=Rank;
             Monster->bArenaMonster=true;
             UGameplayStatics::FinishSpawningActor(Monster,Transform);
+            if (IsValid(Monster)) RoundMonsters.Add(Monster);
         }
     }
 }
@@ -638,6 +635,13 @@ void AShadowGameMode::ChangeNetworkFill(int32 Direction)
         State->RefreshFromAuthority();
         State->ForceNetUpdate();
     }
+}
+
+void AShadowGameMode::RegisterRoundLoot(AShadowLoot* Loot)
+{
+    if (!HasAuthority() || !IsValid(Loot) || !IsMatchInputAllowed() || !bMatchStarted) return;
+    RoundLoot.RemoveAllSwap([](const TWeakObjectPtr<AShadowLoot>& Entry){ return !Entry.IsValid(); });
+    RoundLoot.AddUnique(TWeakObjectPtr<AShadowLoot>(Loot));
 }
 
 void AShadowGameMode::ReturnNetworkPlayersToLobby()
@@ -688,22 +692,16 @@ void AShadowGameMode::ReturnNetworkPlayersToLobby()
         if (IsValid(Hero.Get())) Hero->Destroy();
     for (const auto& Chest : MatchChests)
         if (IsValid(Chest.Get())) Chest->Destroy();
-    TArray<AActor*> Cleanup;
-    if (IsValid(ActiveArena))
-    {
-        const FVector Origin=ActiveArena->GetActorLocation();
-        auto InArena=[Origin](const FVector& Location)
-        {
-            const FVector Delta=Location-Origin;
-            return FMath::Abs(Delta.X)<=AShadowArena::HalfMapSize+1000.f &&
-                FMath::Abs(Delta.Y)<=AShadowArena::HalfMapSize+1000.f;
-        };
-        for (TActorIterator<AShadowTrainingTarget> It(GetWorld());It;++It)
-            if (It->bArenaMonster && InArena(It->GetActorLocation())) Cleanup.Add(*It);
-        for (TActorIterator<AShadowLoot> It(GetWorld());It;++It)
-            if (InArena(It->GetActorLocation())) Cleanup.Add(*It);
-    }
-    for (AActor* Actor : Cleanup) if (IsValid(Actor)) Actor->Destroy();
+    // Clean only actors spawned by this round, irrespective of current position.
+    // Move the lists out before destruction to avoid invalidating iteration.
+    auto OldMonsters=MoveTemp(RoundMonsters);
+    auto OldLoot=MoveTemp(RoundLoot);
+    RoundMonsters.Reset();
+    RoundLoot.Reset();
+    for (const auto& Entry : OldMonsters)
+        if (AShadowTrainingTarget* Monster=Entry.Get()) Monster->Destroy();
+    for (const auto& Entry : OldLoot)
+        if (AShadowLoot* Item=Entry.Get()) Item->Destroy();
 
     Competitors.Reset();
     MatchChests.Reset();
@@ -714,6 +712,7 @@ void AShadowGameMode::ReturnNetworkPlayersToLobby()
     bBattleRoyaleActive=false;
     bMatchStarted=false;
     bMatchFinished=false;
+    bOfflineResultRecorded=false;
     DedicatedResetTime=0.f;
     MenuScreen=EShadowMenuScreen::Main;
     if (AShadowGameState* State=GetGameState<AShadowGameState>())

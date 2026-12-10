@@ -1,6 +1,7 @@
 #include "ShadowHero.h"
 #include "ShadowProgression.h"
 #include "ShadowHitRules.h"
+#include "ShadowMenuPresentation.h"
 #include "Engine/OverlapResult.h"
 #include "ShadowGameMode.h"
 #include "ShadowGameState.h"
@@ -517,7 +518,7 @@ void AShadowHero::Tick(float DeltaSeconds)
     }
     if (!bClassSelected)
     {
-        if (bClassPreview) UpdateSkeletalPose(Now);
+        if (bClassPreview) UpdatePrototypePose(DeltaSeconds,Now);
         return;
     }
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
@@ -631,6 +632,13 @@ void AShadowHero::UpdatePrototypePose(float DeltaSeconds,float Now)
     FRotator Torso(Weight*8.f,0,Stride*.06f),ArmR(-12.f-Stride*.7f,0,8),ArmL(-12.f+Stride*.7f,0,-8);
     FRotator LegR(Stride,0,0),LegL(-Stride,0,0),Weapon(0,0,0);
     FVector RootOffset(0,0,Idle+FMath::Abs(FMath::Sin(GaitPhase))*3.f*Weight);
+    if (bClassPreview && !bClassSelected)
+    {
+        const float T=FMath::Max(0.f,Now-MenuPreviewStarted);
+        Torso.Yaw=FMath::Sin(T*.8f)*5.f;
+        ArmR.Pitch+=FMath::Sin(T*1.1f)*6.f;
+        ArmL.Pitch+=FMath::Sin(T*.9f+1.f)*4.f;
+    }
     const auto Smooth=[](float V){ V=FMath::Clamp(V,0.f,1.f); return V*V*(3.f-2.f*V); };
     const bool bDodge=Health>0.f && Now<DodgeEnds;
     const bool bRoll=bDodge && (HeroClass==EShadowHeroClass::Knight || HeroClass==EShadowHeroClass::Fighter);
@@ -1022,10 +1030,22 @@ FString AShadowHero::GetCompetitorName() const
     return bIsBot?FString::Printf(TEXT("Bot %02d - %s"),BotNumber,ClassData().Name):FString(TEXT("Jogador"));
 }
 
+void AShadowHero::EliminateDisconnectedPlayer()
+{
+    if (!HasAuthority() || Health<=0.f) return;
+    Health=0.f;
+    StopForMatchEnd();
+    SetActorEnableCollision(false);
+    DropEquipment();
+    ForceNetUpdate();
+}
+
 void AShadowHero::StopForMatchEnd()
 {
     bAttacking=bHitPending=bComboQueued=bSprinting=bGuarding=false;
+    DodgeEnds=0.f;
     DodgeDirection=FVector::ZeroVector;
+    bDodgeTravelBlocked=false;
     bBotMove=false;
     GetCharacterMovement()->StopMovementImmediately();
     GetCharacterMovement()->DisableMovement();
@@ -1351,24 +1371,70 @@ bool AShadowHero::UpdateSkeletalPose(float Now)
     return true;
 }
 
+void AShadowHero::CreateMenuStage()
+{
+    if (!MenuStage.IsEmpty() || GetNetMode()!=NM_Standalone || !IsLocallyControlled() || !Sword->GetStaticMesh()) return;
+    auto Add=[this](const FVector& Location,const FVector& Scale,const FLinearColor& Color)
+    {
+        UStaticMeshComponent* Part=NewObject<UStaticMeshComponent>(this);
+        if (!Part) return;
+        AddInstanceComponent(Part);
+        Part->SetupAttachment(GetRootComponent());
+        Part->SetStaticMesh(Sword->GetStaticMesh());
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetGenerateOverlapEvents(false);
+        Part->SetRelativeLocation(Location);
+        Part->SetRelativeScale3D(Scale);
+        Part->RegisterComponent();
+        if (UMaterialInstanceDynamic* MID=Part->CreateDynamicMaterialInstance(0))
+            MID->SetVectorParameterValue(TEXT("Color"),Color);
+        MenuStage.Add(Part);
+    };
+    const FLinearColor Stone(.15f,.17f,.19f),Trim(.36f,.26f,.13f),Banner(.25f,.045f,.065f);
+    Add(FVector(0,0,-107),FVector(2.6,2.6,.16),Stone);
+    Add(FVector(-210,-170,20),FVector(.42,.48,2.6),Stone);
+    Add(FVector(-210,170,20),FVector(.42,.48,2.6),Stone);
+    Add(FVector(-210,0,145),FVector(.55,3.9,.22),Trim);
+    Add(FVector(-220,-95,52),FVector(.06,.65,1.4),Banner);
+    Add(FVector(-220,95,52),FVector(.06,.65,1.4),Banner);
+}
+
+void AShadowHero::ClearMenuStage()
+{
+    for (UStaticMeshComponent* Part : MenuStage)
+        if (IsValid(Part)) Part->DestroyComponent();
+    MenuStage.Reset();
+}
+
 void AShadowHero::UpdateClassPreview()
 {
     if (!IsLocallyControlled() || GetNetMode()!=NM_Standalone) return;
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
-    const bool bPreview=Mode && Mode->GetMenuScreen()==EShadowMenuScreen::Lobby && !bClassSelected;
-    if (bPreview)
+    const bool bLobby=Mode && Mode->GetMenuScreen()==EShadowMenuScreen::Lobby;
+    const AShadowPlayerController* PC=Cast<AShadowPlayerController>(GetController());
+    const bool bMain=Mode && Mode->GetMenuScreen()==EShadowMenuScreen::Main && (!PC || !PC->IsAccountMenuOpen());
+    if ((bMain || bLobby) && !bClassSelected)
     {
         const int32 Index=Mode->GetLobbyClass();
-        if (LastLobbyAppearance!=Index) { ApplyClassAppearance(static_cast<EShadowHeroClass>(Index)); LastLobbyAppearance=Index; }
+        if (LastLobbyAppearance!=Index)
+        {
+            ApplyClassAppearance(static_cast<EShadowHeroClass>(Index));
+            LastLobbyAppearance=Index;
+        }
         if (!bClassPreview)
         {
+            MenuPreviewStarted=GetWorld()->GetTimeSeconds();
             CameraBoom->bUsePawnControlRotation=false;
-            CameraBoom->SetRelativeRotation(FRotator(-5,165,0));
-            CameraBoom->TargetArmLength=300.f;
-            CameraBoom->SocketOffset=FVector(0,0,0);
-            FollowCamera->FieldOfView=50.f;
             bClassPreview=true;
+            CreateMenuStage();
         }
+        const float T=FMath::Max(0.f,GetWorld()->GetTimeSeconds()-MenuPreviewStarted);
+        const float Delta=GetWorld()->GetDeltaSeconds();
+        CameraBoom->SetRelativeRotation(ShadowMenuPresentation::CameraRotation(T,bLobby));
+        CameraBoom->TargetArmLength=FMath::FInterpTo(CameraBoom->TargetArmLength,ShadowMenuPresentation::ArmLength(T,bLobby),Delta,5.f);
+        CameraBoom->SocketOffset=FMath::VInterpTo(CameraBoom->SocketOffset,ShadowMenuPresentation::SocketOffset(bLobby),Delta,5.f);
+        CameraBoom->SetRelativeLocation(FVector(0,0,10));
+        FollowCamera->FieldOfView=FMath::FInterpTo(FollowCamera->FieldOfView,50.f,Delta,5.f);
     }
     else if (bClassPreview) ResetGameplayCamera();
 }
@@ -1376,6 +1442,7 @@ void AShadowHero::UpdateClassPreview()
 void AShadowHero::ResetGameplayCamera()
 {
     if (!CameraBoom || !FollowCamera || !IsLocallyControlled()) return;
+    ClearMenuStage();
     CameraBoom->SetRelativeLocation(FVector(0,0,55));
     CameraBoom->SetRelativeRotation(FRotator::ZeroRotator);
     CameraBoom->bUsePawnControlRotation=true;

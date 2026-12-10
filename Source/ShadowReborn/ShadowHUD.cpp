@@ -185,6 +185,16 @@ void AShadowHUD::DrawHUD()
             DrawRect(FLinearColor(.025f,.025f,.04f,.95f),Canvas->SizeX*.69f,0,Canvas->SizeX*.31f,H);
             DrawRect(FLinearColor(.025f,.025f,.04f,.90f),0,H*.79f,Canvas->SizeX,H*.21f);
         }
+        else if (Screen==EShadowMenuScreen::Main && !(Cast<AShadowPlayerController>(PlayerOwner) && Cast<AShadowPlayerController>(PlayerOwner)->IsAccountMenuOpen()))
+        {
+            const float W=Canvas->SizeX;
+            DrawRect(FLinearColor(.012f,.016f,.026f,.96f),0,0,W*.43f,H);
+            for (int32 I=0;I<8;++I)
+                DrawRect(FLinearColor(.012f,.016f,.026f,.48f*(1.f-I/8.f)),W*(.43f+I*.014f),0,W*.014f,H);
+            DrawRect(FLinearColor(.66f,.46f,.19f,.9f),Left,H*.17f,W*.25f,2.f);
+            DrawRect(FLinearColor(.012f,.016f,.026f,.82f),W*.55f,H*.88f,W*.45f,H*.12f);
+            DrawText(TEXT("SHADOW REBORN  /  PREVIA 3D"),Gold,W*.59f,H*.91f,nullptr,.85f);
+        }
         else DrawRect(FLinearColor(.025f,.025f,.04f,.97f),0,0,Canvas->SizeX,H);
         DrawText(TEXT("SHADOW REBORN"),Gold,Left,Top,nullptr,1.75f);
         if (Screen==EShadowMenuScreen::Main)
@@ -222,10 +232,17 @@ void AShadowHUD::DrawHUD()
                 DrawText(TEXT("[ESC] Voltar | Use apenas credenciais descartaveis."),Muted,Left,H*.91f,nullptr,.8f);
                 return;
             }
-            DrawText(TEXT("Battle Royale medieval"),Muted,Left,H*.21f);
-            DrawText(TEXT("[ENTER] Jogar offline"),Gold,Left,H*.34f,nullptr,1.25f);
-            DrawText(TEXT("[O] Multiplayer online"),FLinearColor::White,Left,H*.45f);
-            DrawText(TEXT("[H] Controles      [F8] Conta de teste"),FLinearColor::White,Left,H*.56f);
+            DrawText(TEXT("BATTLE ROYALE  /  PvPvE"),Muted,Left,H*.21f,nullptr,.9f);
+            const float ButtonWidth=Canvas->SizeX*.30f;
+            for (int32 I=0;I<3;++I)
+            {
+                const float Y=H*(.32f+I*.09f);
+                DrawRect(I==0?FLinearColor(.23f,.16f,.07f,.95f):FLinearColor(.07f,.08f,.10f,.9f),Left-8,Y-5,ButtonWidth,H*.07f);
+                DrawRect(I==0?Gold:Muted,Left-8,Y-5,2.f,H*.07f);
+            }
+            DrawText(TEXT("[ENTER] Jogar offline"),Gold,Left,H*.32f,nullptr,1.12f);
+            DrawText(TEXT("[O] Multiplayer LAN"),FLinearColor::White,Left,H*.41f);
+            DrawText(TEXT("[H] Controles  [F8] Conta"),FLinearColor::White,Left,H*.50f);
             if (const UShadowGameInstance* Instance=Cast<UShadowGameInstance>(GetWorld()->GetGameInstance()))
             {
                 if (const UShadowLocalProfile* Profile=Instance->GetLocalProfile())
@@ -235,7 +252,7 @@ void AShadowHUD::DrawHUD()
                         FLinearColor::White,Left,H*.71f,nullptr,.9f);
                     DrawText(Profile->BestPlacement>0?FString::Printf(TEXT("Melhor colocacao: %d"),Profile->BestPlacement):TEXT("Melhor colocacao: --"),
                         Muted,Left,H*.76f,nullptr,.9f);
-                    DrawText(TEXT("Console: ShadowProfileName APELIDO | Perfil offline separado"),Muted,Left,H*.82f,nullptr,.8f);
+                    DrawText(TEXT("Perfil offline separado"),Muted,Left,H*.82f,nullptr,.8f);
                     if (!Instance->WasProfileSaved()) DrawText(TEXT("Perfil ainda nao salvo ou indisponivel para gravacao."),Muted,Left,H*.87f,nullptr,.8f);
                 }
             }

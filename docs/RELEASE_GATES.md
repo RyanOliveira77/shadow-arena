@@ -3,7 +3,7 @@ Critério: código publicado não equivale a funcionalidade validada. Continuar 
 
 | Gate | Entrega | Condição de aprovação | Estado |
 |---|---|---|---|
-| 1 | Build e testes de regras/Python | Win64 UE 5.8, treze testes UE, cinco backend, onze conteúdo | Python aprovado na v0.3.11; UE pendente |
+| 1 | Build e testes de regras/Python | Win64 UE 5.8, quatorze testes UE, cinco backend, onze conteúdo | Python aprovado na v0.3.12; UE pendente |
 | 2 | Regressão offline | Cinco classes, inventário, esquiva sem vigor, zona e vitória | Pendente |
 | 3 | Arte | Cavaleiro original/licenciado, mesh+rig+13 clips, materiais e sockets | Bloqueado por assets/Editor |
 | 4 | Conteúdo/UI | Demais classes, itens/monstros, VFX, áudio, menu clicável | Pendente |
@@ -33,3 +33,5 @@ CI confirmado em 09/12/2026: [run 48431568180](https://github.com/RyanOliveira77
 CI v0.3.10: [run 48432628970](https://github.com/RyanOliveira77/shadow-arena/actions/runs/48432628970), todos os passos aprovados. DodgeDirection da v0.3.11 aumenta para 12 testes UE previstos.
 
 CI v0.3.11: [run 48435704609](https://github.com/RyanOliveira77/shadow-arena/actions/runs/48435704609), todos os passos aprovados. v0.3.12 acrescenta BotSteering (13 UE previstos).
+
+CI v0.3.12: [run 48437376660](https://github.com/RyanOliveira77/shadow-arena/actions/runs/48437376660) aprovado. MenuPresentation acrescentado; teste manual obrigatório de layout, câmera e revanche.

@@ -7,6 +7,8 @@
 class AShadowArena;
 class AShadowHero;
 class AShadowLegendaryChest;
+class AShadowLoot;
+class AShadowTrainingTarget;
 
 UENUM(BlueprintType)
 enum class EShadowMenuScreen : uint8
@@ -55,6 +57,7 @@ public:
     int32 GetStartingCount() const { return Competitors.Num(); }
     const AShadowHero* GetWinner() const { return Winner.Get(); }
     void NotifyElimination();
+    void RegisterRoundLoot(AShadowLoot* Loot);
     float GetOutgoingDamageMultiplier(const FVector& Position) const;
     const AShadowArena* GetActiveArena() const { return ActiveArena.Get(); }
     AShadowLegendaryChest* GetLegendaryChest() const { return LegendaryChest.Get(); }
@@ -92,6 +95,8 @@ private:
     bool bLegendaryChestSpawned=false;
     UPROPERTY()
     TArray<TObjectPtr<AShadowLegendaryChest>> MatchChests;
+    TArray<TWeakObjectPtr<AShadowLoot>> RoundLoot;
+    TArray<TWeakObjectPtr<AShadowTrainingTarget>> RoundMonsters;
     void SpawnLegendaryChest();
     void SpawnOrdinaryChests();
     AShadowLegendaryChest* TrySpawnChest(const FVector& Site,int32 Tier);
