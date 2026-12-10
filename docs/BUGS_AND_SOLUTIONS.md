@@ -95,3 +95,7 @@ Limpeza antiga por coordenadas podia ignorar recursos deslocados ou apagar loot 
 
 ### SR-023 — menu 3D
 Menu principal ocultava a cena; preview lobby não atualizava rig procedural. v0.3.13 mostra cenário, pose idle e câmera animada; limpar palco e restaurar câmera ao sair. Verificar cobertura do HUD, composição 720p/1080p, transições, conta e classes. Risco de obstrução de câmera por cenário do mapa local; assets finais ausentes. Teste MenuPresentation só cobre parâmetros, não renderização. CI v0.3.12 aprovado (48437376660).
+
+
+### Arte modular — riscos pendentes
+GLB estático não atende diretamente ao perfil esquelético do runtime. Script de staging cria pesos preliminares e pivôs aproximados; não foi executado nesta sessão. Conferir penetração, orientação, materiais e rig no Blender, depois importação, clipes e fallback no UE. Sem regressão de gameplay confirmada ou corrigida nesta branch.
