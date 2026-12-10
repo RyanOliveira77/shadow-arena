@@ -73,3 +73,7 @@ Cache de direção de movimento dos bots por janela curta; reavaliação imediat
 
 ## v0.3.13
 Registro fraco de loot criado em partida e monstros gerados pelo modo; limpeza de revanche sem depender de coordenadas. Desconexão durante partida elimina sem atribuir kill e solta itens; fim da partida zera esquiva. Apresentação 3D no menu inicial offline/lobby, palco local de seis peças primitivas e câmera oscilante, animação idle procedural ou catálogo esquelético. HUD lateral; comandos ainda teclado. Novo teste MenuPresentation. UE pendente.
+
+
+## Arte modular — branch experimental art/modular-heroes
+Cinco conjuntos GLB externos (quatro novos reabertos como malhas), cavaleiro com dois loadouts; staging Blender em scripts/stage_modular_heroes.py. Não integrado em runtime, sem teste Blender/UE. Commit de staging c10e7834a22f78cab086403281d3d5921b77796c; guia docs/MODULAR_HEROES.md. Retomar validando primeiro o cavaleiro e os pesos/pivôs, depois clipes e catálogo das demais classes. Branch separada, sem alterar main.
