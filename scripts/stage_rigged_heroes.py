@@ -2,6 +2,7 @@
 Blender 4.2 LTS, background only. Does not modify Unreal Content.
 Usage: blender --background --python-exit-code 1 --python scripts/stage_rigged_heroes.py -- <extracted ShadowReborn_Rigged directory>
 """
+import argparse
 import json
 import struct
 import sys
@@ -83,9 +84,14 @@ def activate_single_clip(rig):
 def main():
     if not bpy.app.background:
         raise RuntimeError("Only use background Blender")
-    if "--" not in sys.argv or len(sys.argv[sys.argv.index("--")+1:]) != 1:
+    if "--" not in sys.argv:
         raise ValueError("Supply extracted package path after --")
-    root = Path(sys.argv[sys.argv.index("--")+1]).resolve()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("package", type=Path)
+    parser.add_argument("--knight", choices=("Guardiao","Duelista"), default="Guardiao")
+    args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
+    root = args.package.resolve()
+    HEROES["knight"] = ("Cavaleiro",args.knight)
     specs = {}
     for id, (name, variant) in HEROES.items():
         p = root/name/(name+"_"+variant+"_Rig.glb")
