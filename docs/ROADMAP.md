@@ -176,3 +176,8 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [x] Confirmar CI v0.3.9 (16 testes Python).
 - [x] Implementar identidade de seleção e teste InventoryIdentity.
 - [ ] Build/11 testes UE e regressão LAN com atraso/soltar/recoletar.
+
+## v0.3.11
+- [x] Conferir CI da v0.3.10.
+- [x] Validar intenção de esquiva e preservar direção de animação.
+- [ ] Build/12 testes UE e regressão LAN.

@@ -33,6 +33,25 @@ const FShadowClassData& GetShadowClassData(EShadowHeroClass HeroClass);
 
 namespace ShadowCombatRules
 {
+    // Only a horizontal direction or zero is accepted from a client. It never
+    // specifies distance, destination, immunity or duration.
+    inline bool IsValidDodgeIntent(const FVector& Intent)
+    {
+        return !Intent.ContainsNaN() && FMath::Abs(Intent.Z)<=.001 &&
+            Intent.SizeSquared2D()<=1.01;
+    }
+
+    inline FVector ChooseDodgeDirection(bool bRanged,const FVector& Facing,const FVector& Intent)
+    {
+        FVector Forward=Facing.GetSafeNormal2D();
+        if (Forward.IsNearlyZero()) Forward=FVector::ForwardVector;
+        const FVector Direction=IsValidDodgeIntent(Intent)?Intent.GetSafeNormal2D():FVector::ZeroVector;
+        if (!bRanged) return Direction.IsNearlyZero()?Forward:Direction;
+        const FVector Right=FVector::CrossProduct(FVector::UpVector,Forward);
+        const double Side=FVector::DotProduct(Direction,Right);
+        return FMath::Abs(Side)>.5?(Side>0?Right:-Right):-Forward;
+    }
+
     inline bool IsDodgeProtected(float Now,float End,float Duration)
     {
         if (Duration<=0.f || End<=0.f || Now>=End) return false;

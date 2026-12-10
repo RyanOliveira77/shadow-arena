@@ -22,6 +22,7 @@ Status: confirmado resolvido = evidência de teste; mitigado/pendente = alteraç
 | SR-016 | Entradas inválidas no manifesto e CSV | Corrigido no código; testes pendentes |
 | SR-017 | CI sem execução confirmada | Resolvido para v0.3.9 |
 | SR-018 | RPC de inventário com índice desatualizado | Mitigado no código; LAN pendente |
+| SR-019 | Direção de esquiva LAN baseada no input do servidor | Mitigado no código; LAN pendente |
 
 ## Registro inicial — 09/12/2026
 ### SR-001 — UE 5.8
@@ -77,3 +78,6 @@ Run 48431568180, job 148759262015, commit 0e1d5369b573c365b7176fe066174c4fa252a9
 
 ### SR-018 — seleção de inventário em rede
 Inspeção: RPC envia apenas índice; após descarte a lista desloca, podendo equipar/soltar outra peça com comando atrasado. v0.3.10 adiciona token por aquisição, verificado no servidor com índice e equipamento válido. Recoleta mantém atributos mas renova token. Teste InventoryIdentity prevê índice inválido, token incorreto, descarte e recoleta. Ainda não reproduzido nem testado em UE/LAN; não declarar regressão resolvida até validar.
+
+### SR-019 — esquiva em rede
+Inspeção: servidor lia GetLastMovementInputVector ao receber ação 10, potencialmente diferente do input local. v0.3.11 transmite direção normalizada, rejeita vetores inválidos e mantém cálculos de distância/tempo no servidor. Bloqueio conserva direção visual até fim; stun/morte zeram janela. Teste DodgeDirection escrito, não executado. Verificar com clientes LAN e obstáculos; não há reprodução comprovada nem teste runtime.

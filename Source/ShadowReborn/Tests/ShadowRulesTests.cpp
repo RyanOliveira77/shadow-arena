@@ -247,4 +247,23 @@ bool FShadowInventoryIdentityTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Invalid equipment"),ShadowInventoryRules::MatchesSelection(Items,0,A.InventoryToken));
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowDodgeDirectionTest,"ShadowReborn.Rules.DodgeDirection",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FShadowDodgeDirectionTest::RunTest(const FString& Parameters)
+{
+    const FVector Forward=FVector::ForwardVector;
+    const FVector Right=FVector::RightVector;
+    TestTrue(TEXT("Idle intent valid"),ShadowCombatRules::IsValidDodgeIntent(FVector::ZeroVector));
+    TestTrue(TEXT("Side intent valid"),ShadowCombatRules::IsValidDodgeIntent(Right));
+    TestFalse(TEXT("Oversized intent rejected"),ShadowCombatRules::IsValidDodgeIntent(FVector(2,0,0)));
+    TestFalse(TEXT("Vertical intent rejected"),ShadowCombatRules::IsValidDodgeIntent(FVector(0,0,1)));
+    TestTrue(TEXT("Melee idle rolls forward"),ShadowCombatRules::ChooseDodgeDirection(false,Forward,FVector::ZeroVector).Equals(Forward));
+    TestTrue(TEXT("Melee can roll backward"),ShadowCombatRules::ChooseDodgeDirection(false,Forward,-Forward).Equals(-Forward));
+    TestTrue(TEXT("Ranged idle retreats"),ShadowCombatRules::ChooseDodgeDirection(true,Forward,FVector::ZeroVector).Equals(-Forward));
+    TestTrue(TEXT("Ranged forward intent retreats"),ShadowCombatRules::ChooseDodgeDirection(true,Forward,Forward).Equals(-Forward));
+    TestTrue(TEXT("Ranged right step"),ShadowCombatRules::ChooseDodgeDirection(true,Forward,Right).Equals(Right));
+    TestTrue(TEXT("Ranged left step"),ShadowCombatRules::ChooseDodgeDirection(true,Forward,-Right).Equals(-Right));
+    TestTrue(TEXT("Direction follows rotated facing"),ShadowCombatRules::ChooseDodgeDirection(true,Right,-Forward).Equals(-Forward));
+    return true;
+}
 #endif

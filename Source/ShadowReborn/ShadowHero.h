@@ -201,6 +201,7 @@ private:
     UPROPERTY(Replicated)
     FVector DodgeDirection=FVector::ZeroVector;
     float DodgeTravel=0.f;
+    bool bDodgeTravelBlocked=false;
     float AttackTravel=0.f;
     FVector AttackDirection=FVector::ZeroVector;
     void UpdateCombatTravel(float Now);
@@ -283,6 +284,7 @@ private:
     void StartGuard();
     void StopGuard();
     void Dodge();
+    void StartDodgeFromIntent(const FVector& Intent);
     void SkillQ();
     void SkillE();
     void SkillF();
@@ -291,7 +293,7 @@ private:
     void BeginAttack(float Damage, float Reach, float Radius, float Windup, float Duration);
     void ResolveHit();
     UFUNCTION(Server,Reliable)
-    void ServerCombatAction(uint8 Action,FRotator Aim);
+    void ServerCombatAction(uint8 Action,FRotator Aim,FVector DodgeIntent);
     bool ForwardCombatAction(uint8 Action);
     float CombatClock() const;
     float NextNetworkAction=0.f;

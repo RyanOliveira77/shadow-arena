@@ -291,28 +291,26 @@ float AShadowHero::DodgeDuration() const
 void AShadowHero::Dodge()
 {
     if (ForwardCombatAction(10)) return;
-    if (!CanMove() || !GetCharacterMovement()->IsMovingOnGround()) return;
+    StartDodgeFromIntent(GetLastMovementInputVector().GetSafeNormal2D());
+}
+
+void AShadowHero::StartDodgeFromIntent(const FVector& Intent)
+{
+    if (!HasAuthority() || !ShadowCombatRules::IsValidDodgeIntent(Intent) ||
+        !CanMove() || !GetCharacterMovement()->IsMovingOnGround()) return;
     if (bGuarding) StopGuard();
     const FVector Forward=Controller?FRotator(0,Controller->GetControlRotation().Yaw,0).Vector():GetActorForwardVector();
-    FVector Direction=GetLastMovementInputVector().GetSafeNormal2D();
-    if (HeroClass==EShadowHeroClass::Archer || HeroClass==EShadowHeroClass::Mage)
-    {
-        const FVector Right=FVector::CrossProduct(FVector::UpVector,Forward);
-        const double Side=FVector::DotProduct(Direction,Right);
-        Direction=FMath::Abs(Side)>.5?(Side>0?Right:-Right):-Forward;
-        SetActorRotation(Forward.Rotation());
-    }
-    else
-    {
-        if (Direction.IsNearlyZero()) Direction=Forward;
-        SetActorRotation(FRotator(0.f,Direction.Rotation().Yaw,0.f));
-    }
+    const bool bRanged=ClassData().bRanged;
+    const FVector Direction=ShadowCombatRules::ChooseDodgeDirection(bRanged,Forward,Intent);
+    SetActorRotation(FRotator(0.f,(bRanged?Forward:Direction).Rotation().Yaw,0.f));
     const float Now=GetWorld()->GetTimeSeconds();
     DodgeEnds=Now+DodgeDuration();
     GetCharacterMovement()->StopMovementImmediately();
-    DodgeDirection=Direction.GetSafeNormal2D();
+    DodgeDirection=Direction;
     DodgeTravel=0.f;
+    bDodgeTravelBlocked=false;
     RefreshSpeed();
+    ForceNetUpdate();
 }
 
 void AShadowHero::BasicAttack()
@@ -569,6 +567,9 @@ float AShadowHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEven
     if (Health <= 0.f)
     {
         bAttacking=bHitPending=bComboQueued=bSprinting=bGuarding=false;
+        DodgeEnds=0.f;
+        DodgeDirection=FVector::ZeroVector;
+        bDodgeTravelBlocked=false;
         WeaponPivot->SetRelativeRotation(FRotator::ZeroRotator);
         GetCharacterMovement()->StopMovementImmediately();
         GetCharacterMovement()->DisableMovement();
@@ -612,6 +613,7 @@ void AShadowHero::ResetTraining()
     ComboStep=0;
     ComboExpires=AttackStart=HitAt=AttackEnds=DodgeEnds=0.f;
     DodgeDirection=FVector::ZeroVector;
+    bDodgeTravelBlocked=false;
     DodgeTravel=AttackTravel=0.f;
     for (float& Time : NextSkill) Time=0.f;
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
@@ -950,7 +952,9 @@ void AShadowHero::ApplyControl(float Stun,float Slow)
     bAttacking=bHitPending=bComboQueued=bSprinting=false;
     ComboStep=0;
     ComboExpires=0.f;
+    DodgeEnds=0.f;
     DodgeDirection=FVector::ZeroVector;
+    bDodgeTravelBlocked=false;
     StopGuard();
     GetCharacterMovement()->StopMovementImmediately();
 }
@@ -1423,9 +1427,11 @@ void AShadowHero::UpdateCombatTravel(float Now)
         const float Length=HeroClass==EShadowHeroClass::Knight?260.f:HeroClass==EShadowHeroClass::Fighter?285.f:
             HeroClass==EShadowHeroClass::Assassin?340.f:240.f;
         const float Target=Length*Phase*Phase*(3.f-2.f*Phase);
-        const bool bBlocked=Target>DodgeTravel && !MoveCombatStep(DodgeDirection,Target-DodgeTravel);
+        if (!bDodgeTravelBlocked && Target>DodgeTravel)
+            bDodgeTravelBlocked=!MoveCombatStep(DodgeDirection,Target-DodgeTravel);
         DodgeTravel=Target;
-        if (bBlocked || Phase>=1.f) DodgeDirection=FVector::ZeroVector;
+        // Keep the original direction for replicated animation while blocked.
+        if (Phase>=1.f) DodgeDirection=FVector::ZeroVector;
     }
     if (bAttacking && !ClassData().bRanged && bHitPending)
     {
@@ -1457,11 +1463,12 @@ bool AShadowHero::ForwardCombatAction(uint8 Action)
 {
     if (HasAuthority()) return false;
     if (IsLocallyControlled() && bClassSelected && Health>0.f && Controller)
-        ServerCombatAction(Action,Controller->GetControlRotation());
+        ServerCombatAction(Action,Controller->GetControlRotation(),
+            Action==10?GetLastMovementInputVector().GetSafeNormal2D():FVector::ZeroVector);
     return true;
 }
 
-void AShadowHero::ServerCombatAction_Implementation(uint8 Action,FRotator Aim)
+void AShadowHero::ServerCombatAction_Implementation(uint8 Action,FRotator Aim,FVector DodgeIntent)
 {
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
     if (!Mode || !Mode->IsNetworkLobby() || !Mode->IsMatchInputAllowed() ||
@@ -1470,6 +1477,7 @@ void AShadowHero::ServerCombatAction_Implementation(uint8 Action,FRotator Aim)
     // Releases are not throttled, avoiding stuck guard/sprint.
     if (Action==6) { StopGuard(); return; }
     if (Action==8) { StopSprint(); return; }
+    if (Action==10 && !ShadowCombatRules::IsValidDodgeIntent(DodgeIntent)) return;
     if (Now<NextNetworkAction) return;
     NextNetworkAction=Now+.06f;
     Controller->SetControlRotation(FRotator(FMath::Clamp(FRotator::NormalizeAxis(Aim.Pitch),-80.f,80.f),
@@ -1481,7 +1489,7 @@ void AShadowHero::ServerCombatAction_Implementation(uint8 Action,FRotator Aim)
         case 5: StartGuard(); break;
         case 7: StartSprint(); break;
         case 9: TryCombatJump(); break;
-        case 10: Dodge(); break;
+        case 10: StartDodgeFromIntent(DodgeIntent); break;
         case 11: CollectLoot(); break;
         case 12: DrinkPotion(); break;
         case 13: case 14: case 15: case 16: UpgradeSkill(Action-13); break;
