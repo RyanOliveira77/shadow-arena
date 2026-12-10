@@ -81,3 +81,7 @@ Cinco conjuntos GLB externos (quatro novos reabertos como malhas), cavaleiro com
 
 ## Arte modular — rig e clipes preliminares
 Pacote ShadowReborn_Herois_Rigged.zip gerado externamente: 11 GLBs, 18 ossos, 13 clipes cada, testes estruturais e numéricos passaram. Conversor FBX 852a076d4c3df8a5ed781c71824ddacaa982f861; helper de catálogo 94145cd746f5418251be522707ff10f449cf920a. Ver [RIGGED_HEROES.md](RIGGED_HEROES.md). Próximo checkpoint: executar Blender, importar e revisar todos os assets, testar UE; sem runtime ou build validado. Main intacta.
+
+
+## Automação de importação — art/modular-heroes
+Conferidos os 11 GLBs do pacote: 18 joints e os 13 nomes de clipes em cada arquivo. Blender/UE não instalados no ambiente de chat; nenhuma conversão ou importação efetivamente executada. Staging suporta Guardiao/Duelista (f4aae541), importador com validação por Skeleton (3df2ea31), enums tolerantes a underscore (2688124a) e instalador Windows (30a59026). Executar Install-RiggedHeroes.ps1 conforme RIGGED_HEROES.md no PC, verificar comprovante, revisar catálogo e testar antes de ativar. Main intacta.
