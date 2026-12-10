@@ -17,6 +17,13 @@ def one_asset(id,cls):
     if len(matches)!=1: raise RuntimeError("Expected exactly one "+cls.__name__+" in "+id)
     return matches[0]
 
+def enum_value(enum_cls, name):
+    target=name.replace("_","").lower()
+    for candidate in dir(enum_cls):
+        if candidate.replace("_","").lower()==target:
+            return getattr(enum_cls,candidate)
+    raise RuntimeError("Missing reflected enum: "+enum_cls.__name__+"."+name)
+
 def create_review_catalog():
     if unreal.EditorAssetLibrary.does_asset_exist(DEST+"/"+NAME):
         raise RuntimeError("Review catalog already exists; will not replace")
@@ -35,9 +42,9 @@ def create_review_catalog():
             entry=unreal.ShadowVisualAnimation()
             entry.set_editor_property("sequence",seq)
             entry.set_editor_property("impact_phase",0.5)
-            clips[getattr(unreal.ShadowVisualClip,enum_name)]=entry
+            clips[enum_value(unreal.ShadowVisualClip,enum_name)]=entry
         profile=unreal.ShadowClassVisual()
-        profile.set_editor_property("hero_class",getattr(unreal.ShadowHeroClass,class_name))
+        profile.set_editor_property("hero_class",enum_value(unreal.ShadowHeroClass,class_name))
         profile.set_editor_property("mesh",mesh)
         profile.set_editor_property("clips",clips)
         profiles.append(profile)
