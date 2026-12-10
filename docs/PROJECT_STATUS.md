@@ -1,10 +1,10 @@
 # Estado atual e retomada
-09/12/2026 — v0.3.11 (esquiva em rede), baseline anterior b72490c72f75dafdbf584787e6d83b77bd745964; documentação consolidada em a1e25c3ef6b04fa2348ff0634c816f4ff9d079a7; ver HEAD para o novo código.
+09/12/2026 — v0.3.12 (direção e desempenho dos bots), baseline anterior b72490c72f75dafdbf584787e6d83b77bd745964; documentação consolidada em a1e25c3ef6b04fa2348ff0634c816f4ff9d079a7; ver HEAD para o novo código.
 | Área | Evidência |
 |---|---|
 | Win64 UE 5.8 e quatro testes v0.2.4 | aprovados no PC do proprietário antes das alterações v0.3.x |
-| API local | mensagem de inicialização 127.0.0.1:8765 confirmada; 16 testes Python aprovados no CI v0.3.10; cliente UE pendente |
-| v0.3.0–0.3.11 | código no GitHub, compilação e gameplay pendentes |
+| API local | mensagem de inicialização 127.0.0.1:8765 confirmada; 16 testes Python aprovados no CI v0.3.11; cliente UE pendente |
+| v0.3.0–0.3.12 | código no GitHub, compilação e gameplay pendentes |
 | Tela verde | arqueiro relatado, lutador cenário estranho, mago normal, cavaleiro aparentemente normal; mitigação v0.3.1 sem confirmação |
 | Vigor | v0.3.2 remove custos legados e espera de 2s; confirmação local pendente |
 | Inventário mouse | código implementado; foco, cursor, cliques e resolução pendentes |
@@ -18,7 +18,7 @@ git status
 git pull --ff-only origin main
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Validate-Windows.ps1
 ```
-Se configurações locais impedirem pull, preserve com git stash push -m "Backup configuracoes locais" antes de atualizar; revise diff antes de reaplicar (não git reset --hard, não stash pop às cegas). Conferir git stash list. Script exige Zone, Progression, Loot, RoomCode, CombatFreedom, InventoryLayout, Feedback, HitResolution, VisualTiming, VisualTransitions, InventoryIdentity, DodgeDirection; logs Saved/Validation/<data>/. SDK Win64 válido é relevante; SDKs de outras plataformas não são necessários. Enviar primeiro erro e log. Aviso include order UE5.6 não bloqueou compilação anterior.
+Se configurações locais impedirem pull, preserve com git stash push -m "Backup configuracoes locais" antes de atualizar; revise diff antes de reaplicar (não git reset --hard, não stash pop às cegas). Conferir git stash list. Script exige Zone, Progression, Loot, RoomCode, CombatFreedom, InventoryLayout, Feedback, HitResolution, VisualTiming, VisualTransitions, InventoryIdentity, DodgeDirection, BotSteering; logs Saved/Validation/<data>/. SDK Win64 válido é relevante; SDKs de outras plataformas não são necessários. Enviar primeiro erro e log. Aviso include order UE5.6 não bloqueou compilação anterior.
 Abrir Invoke-Item .\ShadowReborn.uproject, salvar/configurar mapa Basic local com piso/PlayerStart e ShadowGameMode (mapa .umap não está no Git); jogar Standalone. Backend em terminal separado: python backend/server.py; teste: python -m unittest discover -s backend -p "test_*.py" -v. Health Invoke-RestMethod http://127.0.0.1:8765/health. Não usar senhas reais.
 
 ## Validação prioritária
@@ -33,7 +33,7 @@ Abrir Invoke-Item .\ShadowReborn.uproject, salvar/configurar mapa Basic local co
 - [ ] Verificar pacote Windows (ainda não produzido).
 
 ## Próxima etapa — ponto de retomada
-v0.3.11: intenção de esquiva horizontal enviada com RPC, validada no servidor; deslocamento continua autoritativo. CI da v0.3.10 confirmado (run 48432628970, job 148763022337, todos os passos aprovados). Executar scripts/Validate-Windows.ps1 -IncludePython: doze testes UE e dezesseis Python. Testar esquivas LAN esquerda/direita/recuo, obstáculos, atordoamento e morte, sem vigor ou recarga extra. Build e gameplay não confirmados; não acumular mudanças sem validação. Arte depende de mesh/rig. Último checkpoint [sessão 2026-12-09-09](sessions/2026-12-09-09.md); [gates](RELEASE_GATES.md).
+v0.3.12: direção dos bots reavaliada em intervalos de 0,10–0,15s, ou a cada nova decisão/alteração relevante do destino; colisão e movimentação continuam por frame. Recuo de arqueiro/mago em preparação de ataque próximo, apenas dentro da zona. CI da v0.3.11 confirmado (run 48435704609, job 148773811947, passos aprovados). Executar scripts/Validate-Windows.ps1 -IncludePython: 13 testes UE e 16 Python. Verificar bots em paredes, bordas, obstáculos, luta, FPS e LAN. Não há compilação ou ganho de desempenho comprovado. Último checkpoint [sessão 2026-12-09-10](sessions/2026-12-09-10.md); [gates](RELEASE_GATES.md).
 
 ## Integração Unreal MCP
 Guia original e setup local adicionados. ModelContextProtocol e AllToolsets opcionais, somente Editor. Conexão, disponibilidade dos plugins e testes visuais MCP pendentes no PC; nenhuma alteração de gameplay. Ver [setup](UNREAL_MCP_SETUP.md).
@@ -67,3 +67,6 @@ Cada aquisição recebe FGuid gerado no servidor, replicado dentro do item no in
 
 ## v0.3.11
 RPC de combate recebe intenção de esquiva unitária horizontal ou zero. Servidor verifica validade, classe, estado e chão; mantém distância/duração/colisão anteriores. Bloqueio de deslocamento não apaga direção visual antes do fim; atordoamento/morte cancelam esquiva. Novo teste DodgeDirection. CI anterior aprovado; novo C++ não compilado.
+
+## v0.3.12
+Cache de direção de movimento dos bots por janela curta; reavaliação imediata em decisão ou destino alterado, limpeza quando não podem mover ou chegam ao objetivo. Testes de chão/obstáculo preservados na reavaliação; cápsula mantém colisão durante todo movimento. Recuo de classes à distância priorizado em ameaça próxima. Teste BotSteering acrescentado. UE e benchmark pendentes.

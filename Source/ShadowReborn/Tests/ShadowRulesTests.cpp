@@ -8,6 +8,7 @@
 #include "../ShadowInventoryLayout.h"
 #include "../ShadowCombatFeedback.h"
 #include "../ShadowHitRules.h"
+#include "../ShadowBotRules.h"
 #include "../ShadowHeroVisualCatalog.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -264,6 +265,23 @@ bool FShadowDodgeDirectionTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Ranged right step"),ShadowCombatRules::ChooseDodgeDirection(true,Forward,Right).Equals(Right));
     TestTrue(TEXT("Ranged left step"),ShadowCombatRules::ChooseDodgeDirection(true,Forward,-Right).Equals(-Right));
     TestTrue(TEXT("Direction follows rotated facing"),ShadowCombatRules::ChooseDodgeDirection(true,Right,-Forward).Equals(-Forward));
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShadowBotSteeringTest,"ShadowReborn.Rules.BotSteering",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FShadowBotSteeringTest::RunTest(const FString& Parameters)
+{
+    const FVector Origin=FVector::ZeroVector;
+    TestTrue(TEXT("Arrival ignores elevation"),ShadowBotRules::HasArrived(Origin,FVector(30,0,200)));
+    TestFalse(TEXT("Not arrived"),ShadowBotRules::HasArrived(Origin,FVector(66,0,0)));
+    TestFalse(TEXT("Reuse steering before deadline"),ShadowBotRules::NeedsSteering(1.f,1.1f,Origin,Origin));
+    TestTrue(TEXT("Refresh at deadline"),ShadowBotRules::NeedsSteering(1.1f,1.1f,Origin,Origin));
+    TestTrue(TEXT("Goal change refreshes immediately"),ShadowBotRules::NeedsSteering(1.f,1.1f,FVector(100,0,0),Origin));
+    TestFalse(TEXT("Small goal change can reuse"),ShadowBotRules::NeedsSteering(1.f,1.1f,FVector(20,0,0),Origin));
+    TestTrue(TEXT("Ranged retreats from close windup"),ShadowBotRules::ShouldRetreat(true,true,200.f));
+    TestFalse(TEXT("Melee stays engaged"),ShadowBotRules::ShouldRetreat(false,true,200.f));
+    TestFalse(TEXT("No windup"),ShadowBotRules::ShouldRetreat(true,false,200.f));
+    TestFalse(TEXT("Distant windup"),ShadowBotRules::ShouldRetreat(true,true,400.f));
     return true;
 }
 #endif

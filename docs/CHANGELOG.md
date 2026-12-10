@@ -39,3 +39,5 @@ Versões descrevem entregas de código; testes só quando explicitamente confirm
 - v0.3.10: token de aquisição de inventário validado pelo servidor, proteção contra seleção atrasada, validação de equipamento/drop, novo teste InventoryIdentity. CI Python anterior confirmado (16 testes). Build UE e LAN pendentes.
 
 - v0.3.11: intenção de esquiva em rede validada, direção visual preservada em bloqueio, cancelamento ao atordoar/morrer e teste DodgeDirection. CI Python da v0.3.10 confirmado; UE pendente.
+
+- v0.3.12: cache de direção dos bots, recuo de classes à distância diante de ameaça próxima, teste BotSteering. CI Python da v0.3.11 aprovado; UE/benchmark pendentes.

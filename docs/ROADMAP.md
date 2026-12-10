@@ -181,3 +181,8 @@ Cada etapa exige teste local antes de ser considerada concluída. Priorizar sens
 - [x] Conferir CI da v0.3.10.
 - [x] Validar intenção de esquiva e preservar direção de animação.
 - [ ] Build/12 testes UE e regressão LAN.
+
+## v0.3.12
+- [x] Confirmar CI da v0.3.11.
+- [x] Reduzir consultas de direção dos bots e priorizar recuo sob ameaça.
+- [ ] Build/13 testes UE, medir CPU e confirmar navegação/comportamento em jogo.

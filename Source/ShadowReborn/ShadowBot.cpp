@@ -1,5 +1,6 @@
 #include "ShadowHero.h"
 #include "ShadowHitRules.h"
+#include "ShadowBotRules.h"
 #include "ShadowArena.h"
 #include "ShadowGameMode.h"
 #include "ShadowLoot.h"
@@ -36,33 +37,56 @@ bool AShadowHero::BotHasSight(const AActor* Target) const
 
 void AShadowHero::BotMoveTowards(const FVector& Goal)
 {
-    if (!CanMove()) return;
+    if (!CanMove()) { BotNextSteerAt=0.f; BotSteerDirection=FVector::ZeroVector; return; }
     const FVector Here=GetActorLocation();
     const FVector Direction=(Goal-Here).GetSafeNormal2D();
-    if (FVector::DistSquared2D(Here,Goal)<FMath::Square(65.f) || Direction.IsNearlyZero()) return;
-    FCollisionQueryParams Query;
-    Query.AddIgnoredActor(this);
-    const float Angles[]={0.f,45.f*BotSteerSign,-45.f*BotSteerSign,90.f*BotSteerSign,-90.f*BotSteerSign,135.f*BotSteerSign};
-    for (float Angle : Angles)
+    if (ShadowBotRules::HasArrived(Here,Goal) || Direction.IsNearlyZero())
     {
-        const FVector Step=Direction.RotateAngleAxis(Angle,FVector::UpVector);
-        const FVector Ahead=Here+Step*160.f;
-        FHitResult Floor;
-        if (!GetWorld()->LineTraceSingleByChannel(Floor,Ahead+FVector(0,0,20),Ahead-FVector(0,0,150),ECC_Visibility,Query)) continue;
-        if (Floor.ImpactNormal.Z<.65f || FMath::Abs(Floor.ImpactPoint.Z+96.f-Here.Z)>45.f) continue;
-        FHitResult Block;
-        if (GetWorld()->SweepSingleByProfile(Block,Here,Ahead,FQuat::Identity,TEXT("Pawn"),
-            FCollisionShape::MakeCapsule(40.f,90.f),Query)) continue;
-        AddMovementInput(Step,1.f,true);
+        BotNextSteerAt=0.f;
+        BotSteerDirection=FVector::ZeroVector;
         return;
     }
-    BotSteerSign=-BotSteerSign;
-    BotWanderUntil=0.f;
+    const float Now=GetWorld()->GetTimeSeconds();
+    if (ShadowBotRules::NeedsSteering(Now,BotNextSteerAt,Goal,BotSteerGoal))
+    {
+        BotNextSteerAt=Now+FMath::FRandRange(ShadowBotRules::MinSteerInterval,ShadowBotRules::MaxSteerInterval);
+        BotSteerGoal=Goal;
+        BotSteerDirection=FVector::ZeroVector;
+        FCollisionQueryParams Query;
+        Query.AddIgnoredActor(this);
+        const float Angles[]={0.f,45.f*BotSteerSign,-45.f*BotSteerSign,90.f*BotSteerSign,-90.f*BotSteerSign,135.f*BotSteerSign};
+        for (float Angle : Angles)
+        {
+            const FVector Step=Direction.RotateAngleAxis(Angle,FVector::UpVector);
+            const FVector Ahead=Here+Step*160.f;
+            FHitResult Floor;
+            if (!GetWorld()->LineTraceSingleByChannel(Floor,Ahead+FVector(0,0,20),Ahead-FVector(0,0,150),ECC_Visibility,Query)) continue;
+            if (Floor.ImpactNormal.Z<.65f || FMath::Abs(Floor.ImpactPoint.Z+96.f-Here.Z)>45.f) continue;
+            FHitResult Block;
+            if (GetWorld()->SweepSingleByProfile(Block,Here,Ahead,FQuat::Identity,TEXT("Pawn"),
+                FCollisionShape::MakeCapsule(40.f,90.f),Query)) continue;
+            BotSteerDirection=Step;
+            break;
+        }
+        if (BotSteerDirection.IsNearlyZero())
+        {
+            BotSteerSign=-BotSteerSign;
+            BotWanderUntil=0.f;
+        }
+    }
+    // Movement and capsule collision still run normally every frame.
+    if (!BotSteerDirection.IsNearlyZero()) AddMovementInput(BotSteerDirection,1.f,true);
 }
 
 void AShadowHero::TickBot(float DeltaSeconds,float Now)
 {
-    if (!HasAuthority() || !CanMove()) return;
+    if (!HasAuthority()) return;
+    if (!CanMove())
+    {
+        BotNextSteerAt=0.f;
+        BotSteerDirection=FVector::ZeroVector;
+        return;
+    }
     const AShadowGameMode* Mode=GetWorld()->GetAuthGameMode<AShadowGameMode>();
     const AShadowArena* Arena=Mode?Mode->GetActiveArena():nullptr;
     if (!IsValid(Arena)) return;
@@ -73,6 +97,7 @@ void AShadowHero::TickBot(float DeltaSeconds,float Now)
     }
     BotThinkAt=Now+FMath::FRandRange(.20f,.38f);
     bBotMove=false;
+    BotNextSteerAt=0.f;
     bSprinting=false;
     const FVector Here=GetActorLocation();
     const FVector Center=Arena->GetActorLocation();
@@ -167,6 +192,18 @@ void AShadowHero::TickBot(float DeltaSeconds,float Now)
         const FVector To=Target->GetActorLocation()-Here;
         const float Distance=To.Size2D();
         SetActorRotation(FRotator(0,To.Rotation().Yaw,0));
+        const AShadowHero* Enemy=Cast<AShadowHero>(Target);
+        if (ShadowBotRules::ShouldRetreat(Data.bRanged,Enemy && Enemy->bAttacking && Enemy->bHitPending,Distance))
+        {
+            const FVector Retreat=Here-To.GetSafeNormal2D()*350.f;
+            if (!Arena->IsOutsideSafeZone(Retreat))
+            {
+                BotMoveGoal=Retreat;
+                bBotMove=true;
+                BotMoveTowards(BotMoveGoal);
+                return;
+            }
+        }
         if (CanAct())
         {
             for (int32 I : {3,2,1,0})
@@ -178,15 +215,15 @@ void AShadowHero::TickBot(float DeltaSeconds,float Now)
             }
             if (Distance<=Data.BasicReach+30.f) { BasicAttack(); return; }
         }
-        if (Distance>Data.BasicReach*.75f)
-        {
-            BotMoveGoal=Target->GetActorLocation();
-            bBotMove=true;
-        }
-        else if (Data.bRanged && Distance<400.f)
+        if (Data.bRanged && Distance<400.f)
         {
             const FVector Retreat=Here-To.GetSafeNormal2D()*350.f;
             if (!Arena->IsOutsideSafeZone(Retreat)) { BotMoveGoal=Retreat; bBotMove=true; }
+        }
+        else if (Distance>Data.BasicReach*.75f)
+        {
+            BotMoveGoal=Target->GetActorLocation();
+            bBotMove=true;
         }
         if (bBotMove) BotMoveTowards(BotMoveGoal);
         return;

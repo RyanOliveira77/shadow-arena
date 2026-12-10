@@ -226,6 +226,9 @@ private:
     FVector BotMoveGoal=FVector::ZeroVector;
     bool bBotMove=false;
     float BotSteerSign=1.f;
+    float BotNextSteerAt=0.f;
+    FVector BotSteerGoal=FVector::ZeroVector;
+    FVector BotSteerDirection=FVector::ZeroVector;
     void TickBot(float DeltaSeconds,float Now);
     bool BotHasSight(const AActor* Target) const;
     void BotMoveTowards(const FVector& Goal);

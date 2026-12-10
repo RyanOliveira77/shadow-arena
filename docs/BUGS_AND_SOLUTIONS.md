@@ -19,10 +19,12 @@ Status: confirmado resolvido = evidência de teste; mitigado/pendente = alteraç
 | SR-013 | Encaixes e blend dependem de configuração de assets/AnimBP | Aberto |
 | SR-014 | Geração Blender e importação FBX do primeiro herói não executadas | Aberto |
 | SR-015 | Busca de heróis por monstro a cada frame | Mitigado; benchmark pendente |
-| SR-016 | Entradas inválidas no manifesto e CSV | Corrigido no código; testes pendentes |
+| SR-016 | Entradas inválidas no manifesto e CSV | Testes Python aprovados; Editor pendente |
 | SR-017 | CI sem execução confirmada | Resolvido para v0.3.9 |
 | SR-018 | RPC de inventário com índice desatualizado | Mitigado no código; LAN pendente |
 | SR-019 | Direção de esquiva LAN baseada no input do servidor | Mitigado no código; LAN pendente |
+| SR-020 | Bot repete consultas de chão/obstáculo por frame | Mitigado no código; benchmark pendente |
+| SR-021 | Recuo à distância perde prioridade para ataque/aproximação | Mitigado no código; gameplay pendente |
 
 ## Registro inicial — 09/12/2026
 ### SR-001 — UE 5.8
@@ -81,3 +83,6 @@ Inspeção: RPC envia apenas índice; após descarte a lista desloca, podendo eq
 
 ### SR-019 — esquiva em rede
 Inspeção: servidor lia GetLastMovementInputVector ao receber ação 10, potencialmente diferente do input local. v0.3.11 transmite direção normalizada, rejeita vetores inválidos e mantém cálculos de distância/tempo no servidor. Bloqueio conserva direção visual até fim; stun/morte zeram janela. Teste DodgeDirection escrito, não executado. Verificar com clientes LAN e obstáculos; não há reprodução comprovada nem teste runtime.
+
+### SR-020/021 — movimento de bots
+Inspeção confirmou até seis pares de consultas de chão/obstáculo por frame por bot em deslocamento; v0.3.12 conserva direção por 0,10–0,15s, reavalia ao decidir/destino mudar e mantém colisão da cápsula por frame. Pode haver reação mais lenta a obstáculos móveis; conferir em jogo e perfil CPU. Recuo de arqueiro/mago durante windup de herói próximo, preservando a zona, priorizado antes de atacar; não altera atributos/duração/recargas. Teste BotSteering cobre janela, destino, chegada e condição de recuo, não a navegação real. Sem benchmark ou UE executados. CI Python anterior v0.3.11: run 48435704609/job 148773811947, todos os passos aprovados.
