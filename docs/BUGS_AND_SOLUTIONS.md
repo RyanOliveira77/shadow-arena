@@ -142,3 +142,6 @@ A arte de menu e carregamento usa referências independentes. O menu usa a image
 
 ### Guardião — interrupção e reinício
 A recarga do Q acompanha o estado do combo. A Investida resolve colisão no servidor e limpa seu escudo ao parar. Carga, escudos, lentidão e provocação pertencem à rodada. Build e playtest ainda pendentes. Conferir colisão contra monstros de treino, interrupção e alvo atrás de parede.
+
+### Build Win64 5.8 — playtest 53dfd47
+O MSVC rejeitou dois ternários que misturavam TObjectPtr com ponteiro bruto e quatro declarações que ocultavam variáveis ou membros. A correção explicita .Get() nos dois ternários e renomeia as variáveis locais. A mensagem de ordem de includes é um aviso. Compilação da correção ainda pendente no PC.

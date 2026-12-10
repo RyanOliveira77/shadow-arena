@@ -33,7 +33,7 @@ Abrir Invoke-Item .\ShadowReborn.uproject, salvar/configurar mapa Basic local co
 - [ ] Verificar pacote Windows (ainda não produzido).
 
 ## Próxima etapa — ponto de retomada
-v0.3.22: roteiro [Guardião](GUARDIAO_PLAYTEST.md). Validar build Win64, teste KnightKit e as cinco habilidades em Standalone e LAN. Último checkpoint [sessão 2026-12-09-24](sessions/2026-12-09-24.md).
+v0.3.22: build Win64 do commit de playtest 53dfd47 falhou com C2445, C4456 e C4458. Correções aplicadas no código; recompilação Win64 e playtest pendentes. Ver [sessão 2026-12-10-01](sessions/2026-12-10-01.md) e [roteiro do Guardião](GUARDIAO_PLAYTEST.md).
 
 ## Integração Unreal MCP
 Guia original e setup local adicionados. ModelContextProtocol e AllToolsets opcionais, somente Editor. Conexão, disponibilidade dos plugins e testes visuais MCP pendentes no PC; nenhuma alteração de gameplay. Ver [setup](UNREAL_MCP_SETUP.md).

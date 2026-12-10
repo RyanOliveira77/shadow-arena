@@ -127,9 +127,9 @@ AShadowHero::AShadowHero()
     };
     UStaticMesh* CubeMesh = nullptr;
     if (Cube.Succeeded()) CubeMesh = Cube.Object;
-    UStaticMesh* RoundMesh=Sphere.Succeeded()?Sphere.Object:CubeMesh;
+    UStaticMesh* RoundMesh=Sphere.Succeeded()?Sphere.Object.Get():CubeMesh;
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-    UStaticMesh* LimbMesh=Cylinder.Succeeded()?Cylinder.Object:RoundMesh;
+    UStaticMesh* LimbMesh=Cylinder.Succeeded()?Cylinder.Object.Get():RoundMesh;
     RightArm = MakePivot(TEXT("RightArm"), FVector(0,36,40));
     LeftArm = MakePivot(TEXT("LeftArm"), FVector(0,-36,40));
     RightLeg = MakePivot(TEXT("RightLeg"), FVector(0,15,-18));
@@ -1473,12 +1473,12 @@ bool AShadowHero::ShowMenuKnight()
     if (!bMenuKnightLoadAttempted)
     {
         bMenuKnightLoadAttempted=true;
-        if (UStaticMesh* Mesh=MenuKnightMesh.LoadSynchronous())
+        if (UStaticMesh* ShowcaseMesh=MenuKnightMesh.LoadSynchronous())
         {
             MenuKnight=NewObject<UStaticMeshComponent>(this);
             AddInstanceComponent(MenuKnight);
             MenuKnight->SetupAttachment(GetRootComponent());
-            MenuKnight->SetStaticMesh(Mesh);
+            MenuKnight->SetStaticMesh(ShowcaseMesh);
             MenuKnight->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             MenuKnight->SetGenerateOverlapEvents(false);
             MenuKnight->SetRelativeLocationAndRotation(FVector(0,0,-96),FRotator(0,-90,0));

@@ -360,15 +360,15 @@ void AShadowPlayerController::UpdateMenuCursor()
     if (bOpen)
     {
         if (AShadowHero* Hero=Cast<AShadowHero>(GetPawn())) Hero->ReleaseHeldInputs();
-        FInputModeGameAndUI Mode;
-        Mode.SetHideCursorDuringCapture(false);
-        Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-        SetInputMode(Mode);
+        FInputModeGameAndUI InputMode;
+        InputMode.SetHideCursorDuringCapture(false);
+        InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+        SetInputMode(InputMode);
     }
     else
     {
-        FInputModeGameOnly Mode;
-        SetInputMode(Mode);
+        FInputModeGameOnly InputMode;
+        SetInputMode(InputMode);
     }
 }
 
@@ -382,8 +382,8 @@ bool AShadowPlayerController::HandleMatchConfirmationInput(const FInputKeyEventA
     if (!bClick && Params.Key!=EKeys::Enter && Params.Key!=EKeys::Escape) return false;
 
     if (Params.Event!=IE_Pressed) return true;
-    const AShadowPlayerState* PlayerState=GetPlayerState<AShadowPlayerState>();
-    if (!PlayerState || PlayerState->HasAcceptedMatchConfirmation(Match.ConfirmationId) ||
+    const AShadowPlayerState* LocalPlayerState=GetPlayerState<AShadowPlayerState>();
+    if (!LocalPlayerState || LocalPlayerState->HasAcceptedMatchConfirmation(Match.ConfirmationId) ||
         !ShadowMatchConfirmation::CanRespond(Match.ConfirmationId,Match.ConfirmationId,
             State->GetServerWorldTimeSeconds(),Match.ConfirmationDeadline)) return true;
     if (!bClick)
